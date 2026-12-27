@@ -23,13 +23,16 @@ can change what a block means: it only chooses packages and installs them on psi
 3. **No compiled or generated output is tracked.** Everything built or fetched goes under
    `out/`, which git ignores.
 4. **The pin is a commit the public psibase repository has**, on the branch named in
-   `.gitmodules`.
+   `.gitmodules`. It moves by one commit here that moves the submodule and `psibase.lock`
+   together.
 
 ## What is here
 
 | Path | What it is |
 |---|---|
 | `psibase/` | psibase at the pinned commit (a submodule; read only) |
+| `psibase.lock` | the pin, and the sha256 of each built output psinet takes from psibase |
+| `tools/check-outputs.sh` | refuses a folder of built outputs that is not what the lock says |
 | `out/` | not tracked: everything built or fetched |
 
 ## Getting the tree
@@ -52,5 +55,25 @@ A boot needs three things that psinet does not make:
   runs on, built from the same commit;
 - the apps a psinet chain adds to the base set, each built by psibase's app build.
 
-The steps that check those files and boot a chain from them are added to this tree one at a
-time; this page says how each is run when it is here.
+`psibase.lock` names the files of the first two and what each must hash to. They are put in
+one folder under `out/`, laid out as psibase's own build directory is (`share/psibase/...`,
+`rust/release/psibase`, `rust/rust-node-target/release/psinode-rs`), and the folder is held to
+the lock:
+
+```sh
+sh tools/check-outputs.sh out/<folder>
+```
+
+It refuses the folder, and names the file, when a file the lock names is missing or differs
+by one byte. Today the lock's hashes are of an older commit than the pin, and it holds no hash
+for the node program and the `psibase` tool: the lock says why at each place, and the check
+says both every time it runs.
+
+## Moving the pin
+
+1. Wait for the commit to be in the public repository, and for a package set built from it.
+2. `git -C psibase fetch origin` and `git -C psibase checkout --detach <commit>`.
+3. In `psibase.lock`: `[pin] commit`, `[built] commit` and `sums`, and every hash, taken from
+   the folder of the new set (`shasum -a 256`).
+4. `sh tools/check-outputs.sh out/<folder of the new set>` passes.
+5. One commit: `git add psibase psibase.lock`.
