@@ -34,6 +34,7 @@ can change what a block means: it only chooses packages and installs them on psi
 | `psibase.lock` | the pin, and the sha256 of each built output psinet takes from psibase |
 | `network.toml` | the parts list of a psinet chain: each part and where it comes from |
 | `tools/check-outputs.sh` | refuses a folder of built outputs that is not what the lock says |
+| `tools/boot.sh` | boots one test chain from such a folder with psibase's own tools |
 | `out/` | not tracked: everything built or fetched |
 
 ## Getting the tree
@@ -63,7 +64,7 @@ one folder under `out/`, laid out as psibase's own build directory is (`share/ps
 the lock:
 
 ```sh
-sh tools/check-outputs.sh out/<folder>
+sh tools/check-outputs.sh out/<outputs>
 ```
 
 It refuses the folder, and names the file, when a file the lock names is missing or differs
@@ -71,11 +72,37 @@ by one byte. Today the lock's hashes are of an older commit than the pin, and it
 for the node program and the `psibase` tool: the lock says why at each place, and the check
 says both every time it runs.
 
+Then one chain is booted on this machine, and removed again:
+
+```sh
+sh tools/boot.sh out/<outputs> <tree> <set> [<package>...]
+sh tools/boot.sh stop
+```
+
+`<tree>` is a psibase tree at the commit the lock's hashes are of: its own boot script
+(`tools/page-load/boot-chain.sh`) is what runs. `<set>` is the package set the chain is booted
+with; each `<package>` is installed after the boot, from the same folder, by the folder's
+`psibase install`. Then the node's sign-up service is asked for its status through the port,
+as psibase's boot script asks it. The chain is a test node at
+`https://psinet-first.localhost:8921`.
+
+`boot.sh` refuses to mix commits: the tree, the lock's hashes and the folder's programs
+(`<outputs>/rust/BUILT-FROM`, one line: the commit they were built from) must be one commit.
+When that commit is the pin, `<tree>` is `psibase`. Until a set has been built from the pin it
+is a copy of psibase at the older commit under `out/`, and the two programs are built from
+that copy with cargo.
+
+Everything the boot prints goes to `out/boot.log`, which holds the node's one-time admin
+password. `boot.sh stop` stops the node by its process id and removes the chain's folder, the
+log and the two certificate files the boot made.
+
 ## Moving the pin
 
-1. Wait for the commit to be in the public repository, and for a package set built from it.
+1. The commit is in the public repository, on the pinned branch.
 2. `git -C psibase fetch origin` and `git -C psibase checkout --detach <commit>`.
-3. In `psibase.lock`: `[pin] commit`, `[built] commit` and `sums`, and every hash, taken from
-   the folder of the new set (`shasum -a 256`).
-4. `sh tools/check-outputs.sh out/<folder of the new set>` passes.
+3. In `psibase.lock`: `[pin] commit`.
+4. When a package set built from that commit is here: `[built] commit` and `sums`, and every
+   hash, taken from the folder of the new set (`shasum -a 256`); then
+   `sh tools/check-outputs.sh out/<folder of the new set>` passes. Until then `[built]` stays
+   where it is, the check says that it is not the pin, and nothing boots with the pin's tools.
 5. One commit: `git add psibase psibase.lock`.
