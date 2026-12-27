@@ -127,15 +127,19 @@ for package in "$@"; do
 done
 
 # The first question, over the node's own socket (plain http; the service is
-# named by the host of the address): the head, asked twice.
+# named by the host of the address): the head, asked twice. The answer is one
+# packed record, not text: it is compared as hex digits.
 head_now() {
-    curl -sS --max-time 10 --unix-socket "$chain/socket" "http://transact.$host/common/tapos/head"
+    curl -sS -f --max-time 10 --unix-socket "$chain/socket" \
+        "http://transact.$host/common/tapos/head" 2>> "$log" | od -An -tx1 | tr -d ' \n'
 }
-silent="the chain did not answer over its socket"
-first=$(head_now 2>&1) || refuse "$silent: $first. Then: boot.sh stop"
+silent="the chain did not say where its head is (out/boot.log says why). Then: boot.sh stop"
+first=$(head_now)
+[ -n "$first" ] || refuse "$silent"
 sleep 4
-second=$(head_now 2>&1) || refuse "$silent: $second. Then: boot.sh stop"
-[ -n "$first" ] && [ "$first" != "$second" ] ||
+second=$(head_now)
+[ -n "$second" ] || refuse "$silent"
+[ "$first" != "$second" ] ||
     refuse "the chain's head did not move in 4 seconds. Then: boot.sh stop"
 say "the chain's head moves"
 
