@@ -1,0 +1,4 @@
+[submodule "psibase"]
+	path = psibase
+	url = https://github.com/gofractally/psibase.git
+	branch = bytemaster/next
