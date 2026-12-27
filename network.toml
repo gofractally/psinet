@@ -1,0 +1,202 @@
+# network.toml: THE PARTS LIST of a psinet chain.
+#
+# One table for each part a psinet chain launches with. Kept true by hand. Nothing reads this
+# file yet: it is the list the build and the boot are to be made from.
+#
+# A part has
+#   says        the word for it in the launch list
+# and EXACTLY ONE source:
+#   base        the named package set of the pinned psibase installs it
+#   folder      a folder of this tree                             (no part yet)
+#   repository  with `commit`: one commit of a repository          (no part yet)
+#   not-placed  no source is decided; the text says where the part is today
+# and, where they apply,
+#   packages    its packages, by the names the pinned psibase's build gives them
+#   needs       the packages it names as needed that the set Minimal does not install
+#   note        what is known beside that
+#
+# How to read a place:
+# - "psibase:<path>" is a path of the pinned commit (psibase.lock).
+# - "psibase@ca1951cb05:<path>" is a path of the last commit of the pinned branch that holds
+#   what has since left the tree (psibase:tools/basesdk/removed-paths.txt is the record).
+# - "gofractally/<name>" is a public repository. Only its name and the day of its last push
+#   were read (on 2026-12-27), never its content: no commit can be named from that.
+#
+# The sets of the pin (psibase:CMakeLists.txt): Minimal is the smallest boot, 37 packages with
+# what its packages name in turn, with no billing, no token service and no store. ProdDefault
+# and DevDefault are larger; DevDefault adds AuthAny, under which an account is anybody's.
+# psibase:tools/basesdk/ties-to-billing-and-wallet.txt counts the billing service, the token
+# service, Nft and the store as content of a launched network that stays in psibase's tree
+# "until it has a home". Those four are "not-placed" here, though the pin still builds them;
+# so is Credentials, whose place is open with the invite service's.
+
+# ---- in the smallest set of the pin ---------------------------------------------------------
+
+[part.files]
+says = "files"
+base = "Minimal"
+packages = ["Ipfs"]
+note = "psibase:packages/user/Ipfs. gofractally/ipfs exists too (last push 2026-12-27)."
+
+[part.producers]
+says = "Producers"
+base = "Minimal"
+packages = ["Producers"]
+note = """
+psibase:packages/system/Producers: the service that holds who the producers are, and its \
+plugin. It has no pages. The producers' app for approvals is the part `producers-app`."""
+
+# ---- in the larger sets of the pin ----------------------------------------------------------
+
+[part.home]
+says = "home"
+base = "ProdDefault"
+packages = ["Home"]
+note = "psibase:packages/user/Home. Names no package outside Minimal. Also in DevDefault."
+
+[part.profile]
+says = "profile"
+base = "ProdDefault"
+packages = ["Profiles"]
+note = """
+psibase:packages/user/Profiles. Names no package outside Minimal. Also in DevDefault. \
+gofractally/profiles exists too (last push 2026-12-27)."""
+
+[part.shared-accounts]
+says = "SharedAccount"
+base = "ProdDefault"
+packages = ["MultiAuth", "Roles"]
+needs = ["AppStore", "Profiles", "Tokens", "VirtualServer"]
+note = """
+psibase:packages/system/MultiAuth (the auth service of a shared account, with its pages) and \
+psibase:packages/system/Roles. MultiAuth names AppStore, and AppStore names Profiles, Tokens \
+and VirtualServer: it installs only where the store, the token service and billing are."""
+
+# ---- no source decided: still built by the pin ----------------------------------------------
+
+[part.billing]
+says = "billing"
+not-placed = "psibase:packages/system/VirtualServer"
+packages = ["VirtualServer"]
+needs = ["Tokens"]
+note = """
+The pin builds it (sets TestDefault, DevDefault, ProdDefault). What switched billing on at a \
+boot and made the network's token was the package Genesis, which has left: \
+psibase@ca1951cb05:packages/user/Genesis."""
+
+[part.tokens]
+says = "tokens"
+not-placed = "psibase:packages/user/Tokens"
+packages = ["Tokens"]
+note = """
+The pin builds it (sets TestDefault, DevDefault, ProdDefault). Names no package outside \
+Minimal. gofractally/tokens exists too (last push 2026-12-27)."""
+
+[part.nft]
+says = "nft"
+not-placed = "psibase:packages/user/Nft"
+packages = ["Nft"]
+note = """
+The pin builds it (sets TestDefault, DevDefault, ProdDefault). Names no package outside \
+Minimal. No repository of that name."""
+
+[part.credentials]
+says = "(not in the launch list: the invite service gives its invites as credentials)"
+not-placed = "psibase:packages/system/Credentials"
+packages = ["Credentials"]
+needs = ["Tokens", "VirtualServer", "Nft", "Base64"]
+note = "The pin builds it (sets DevDefault, ProdDefault). No repository of that name."
+
+[part.app-store]
+says = "app store"
+not-placed = "psibase:packages/user/AppStore"
+packages = ["AppStore"]
+needs = ["Profiles", "Tokens", "VirtualServer"]
+note = """
+The pin builds it (sets DevDefault, ProdDefault). gofractally/appstore exists too (last push \
+2026-12-27)."""
+
+# ---- no source decided: left the pin's tree -------------------------------------------------
+
+[part.invite]
+says = "invite"
+not-placed = "psibase@ca1951cb05:packages/user/Invite"
+note = """
+Left psibase's tree for psinet (removed-paths.txt, group "psinet"). There it named \
+Credentials, Nft, Tokens and Base64 as needed. The node's sign-up service in the pin \
+(psibase:packages/local/XSignup) still asks an invite service where a chain has one. No \
+repository of that name."""
+
+[part.psi]
+says = "psi"
+not-placed = "gofractally/psi (last push 2026-12-27)"
+note = """
+The network's token as its issuer runs it. Left psibase's tree for a repository of its own; \
+last at psibase@ca1951cb05:packages/user/Psi, where it named AppStore and Tokens as needed."""
+
+[part.ex]
+says = "ex"
+not-placed = "gofractally/exchange (last push 2026-12-27)"
+note = """
+The exchange. Left psibase's tree for a repository of its own; last at \
+psibase@ca1951cb05:packages/user/Ex, where it named AppStore and Tokens as needed."""
+
+[part.powerplay]
+says = "PoWerPlay"
+not-placed = "gofractally/powerplay (last push 2026-12-27)"
+note = """
+Left psibase's tree for a repository of its own; last at \
+psibase@ca1951cb05:packages/user/PowerPlay, where it named AppStore, Tokens and \
+VirtualServer as needed."""
+
+[part.btc-merge-miner]
+says = "btc merge miner"
+not-placed = "psibase@ca1951cb05:packages/user/Mining and rust/psibase_mining_proxy"
+note = """
+TAKEN HERE to be the mining app (proofs of work that commit to this chain's blocks) and the \
+proxy that answers a mining pool's calls for an auxiliary chain: to be confirmed. Both left \
+psibase's tree for a repository of their own; no repository is named for them. There the \
+app named AppStore, Tokens and VirtualServer as needed. gofractally/bitcoin and \
+gofractally/btc-relay (last push 2026-12-27) are the bitcoin bridge and the header relay, \
+which are other apps."""
+
+[part.contacts]
+says = "ai contacts"
+not-placed = "gofractally/contacts (last push 2026-12-27)"
+note = """
+The launch list says "ai contacts" with no comma: read here as two parts, `ai` and this \
+one: to be confirmed. Left psibase's tree for a repository of its own; last at \
+psibase@ca1951cb05:packages/user/Contacts, where it named AppStore as needed."""
+
+# ---- no source decided: never in the pin's tree ---------------------------------------------
+
+[part.ai]
+says = "ai contacts"
+not-placed = "nowhere found"
+note = """
+No folder of the pin or of psibase@ca1951cb05 and no public repository is named for it. \
+See the part `contacts` for how the list's words were read."""
+
+[part.pside]
+says = "pside"
+not-placed = "gofractally/pside (last push 2026-12-27)"
+note = """
+Not in the pin's tree. psibase:NEXT.md ("Since round 5, for PsiDE") says the pinned branch \
+takes it in by a merge of a branch of its own, which has not been made."""
+
+[part.git]
+says = "git"
+not-placed = "gofractally/git (last push 2026-12-26)"
+note = "Not in the pin's tree."
+
+[part.github]
+says = "github"
+not-placed = "gofractally/github (last push 2026-12-26)"
+note = "Not in the pin's tree."
+
+[part.producers-app]
+says = "Producer's app for multi-sig"
+not-placed = "nowhere found"
+note = """
+No folder of the pin and no public repository is named for it. What the pin has is the \
+service of the part `producers`, with a plugin and no pages."""

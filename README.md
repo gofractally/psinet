@@ -32,6 +32,7 @@ can change what a block means: it only chooses packages and installs them on psi
 |---|---|
 | `psibase/` | psibase at the pinned commit (a submodule; read only) |
 | `psibase.lock` | the pin, and the sha256 of each built output psinet takes from psibase |
+| `network.toml` | the parts list of a psinet chain: each part and where it comes from |
 | `tools/check-outputs.sh` | refuses a folder of built outputs that is not what the lock says |
 | `out/` | not tracked: everything built or fetched |
 
@@ -53,7 +54,8 @@ A boot needs three things that psinet does not make:
   machine: this tree cannot build psibase's C++ services);
 - a node program (`psinode-rs`) and the `psibase` command-line tool for the machine the chain
   runs on, built from the same commit;
-- the apps a psinet chain adds to the base set, each built by psibase's app build.
+- the apps a psinet chain adds to the base set (`network.toml`), each built by psibase's app
+  build. Most parts have no source decided yet; the list says where each is today.
 
 `psibase.lock` names the files of the first two and what each must hash to. They are put in
 one folder under `out/`, laid out as psibase's own build directory is (`share/psibase/...`,
