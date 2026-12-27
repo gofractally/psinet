@@ -1,184 +1,19 @@
-# psibase.lock: what psinet takes from psibase, exactly.
+# psibase.lock: the fixed formula of a psinet chain.
 #
-# Written by hand. Read by tools/check-outputs.sh, which refuses a folder of
-# built outputs unless every file named here is in it with the sha256 given
-# here. Nothing is built from this file and nothing is fetched by it.
+# Written by hand. Nothing is fetched by this file.
 
 # THE PIN: the commit of psibase the submodule psibase/ is at. It is a commit
-# the public repository has, on the branch named.
+# the public repository has, on the branch named. Everything a psinet chain
+# takes from psibase is built from this commit and no other.
 [pin]
 repository = "https://github.com/gofractally/psibase.git"
 branch = "bytemaster/next"
-commit = "5c0bbc002f56ec2d3f9c29842dcc4269b318cb10"
+commit = "becb3265e6d1c9854b3ae8d80a005c6088356b3d"
 
-# THE BUILT OUTPUTS psinet takes: the base package set, the node program and
-# the `psibase` tool. psinet builds none of them.
+# NO OFFICIAL SET OF THE PIN IS RECORDED YET. An official set is the pin's
+# packages built by the wasm compilers of psibase's SDK, with the sha256 of
+# each file written here. Until there is one this file names the commit and
+# no bytes.
 #
-# `commit` is the commit of psibase the hashes below are of.
-# TODAY IT IS NOT THE PIN. No package set has been built from the pin yet
-# (its sets are built on the Linux build machine, and that build has not been
-# made). The hashes below are of the one set of this branch that could be held
-# against a real folder: built on the Linux build machine on 2026-12-26 from
-# 78c6020377, a commit in the pin's own history, 1848 commits before the pin
-# and from before billing, the token service and the apps left the base.
-# `sums` is the sha256 of the checksum list (SHA256SUMS) that the build wrote
-# beside the set. A chain is booted from these files only with the tools of a
-# tree at this same commit, never with the pin's.
-#
-# When a set of the pin exists: `commit` becomes the pin, every hash below is
-# replaced from that set, and this comment goes.
-[built]
-commit = "78c6020377f0a8b9480d0b69b9f95b9c48e64d07"
-sums = "a7b884c9c5fd6130dd3fbb47347abc4cb67614b9887349954ac40ea4d2b96595"
-
-# HOW A FILE IS NAMED. A table with `folder` names files: each line
-# "<file>" = "<sha256>" is the file <folder>/<file> of the folder of outputs.
-# The folder of outputs is laid out as psibase's own build directory is, which
-# is where the pin's boot script looks for each file.
-
-# The node program and the `psibase` tool, a table for each kind of machine.
-# Only the table of the machine the check runs on is read.
-# NO HASH IS FILLED: psibase publishes no built program, of any commit, for
-# any machine. Each is built from a tree of the commit above with cargo, and
-# a build made on one machine is not byte for byte another's. The check says
-# of each of these files that it is there and was NOT held to a hash.
-[programs.macos-arm64]
-folder = "rust"
-"release/psibase" = ""
-"rust-node-target/release/psinode-rs" = ""
-
-[programs.linux-x86_64]
-folder = "rust"
-"release/psibase" = ""
-"rust-node-target/release/psinode-rs" = ""
-
-# What the node reads beside its packages.
-[share]
-folder = "share/psibase"
-"config.in" = "045fcf23c7e4f16d7e0ea2200b2c8792c002b2c87a4e727e536018d513bbf6d0"
-
-# The base package set: index.json and the 121 packages it names.
-[packages]
-folder = "share/psibase/packages"
-"index.json" = "8c3bcd7578cf4408ef59c53d9636e09a0db36545bd71ecab332a73434b0281a8"
-"Accounts.psi" = "0ba8d72f9415a3b31b7d5d22ff8b3bc49340febb80aed71ecc44ebe174ff73ed"
-"AccountsService.psi" = "a055b702d04b25adf7bccd625cbf3c6e53b44b3e21a16bdeb7fdcf2fe0c91875"
-"Activity.psi" = "9ebe85bb37d5d10b7cb3e9285ccbfb0826b298dcf352115c464262336ffa0803"
-"Aes.psi" = "f6600d6a99310eb1ce47714127977aa4bceecc2abf4eb17d17f307ba899b211b"
-"AppStore.psi" = "32b579ccc5a26a45f6991fdb834843c40ecb8b4d4631617d6ebadeff9688ebdd"
-"AuthAny.psi" = "b7307326403bc23a6bdd915946f99e4c9b941ccf24518f3467ce321f2d9a9104"
-"AuthDelegate.psi" = "ad2200a69aa6065fc966639f1dd480ec0c73aad092d3b22dc099f93a23d0fccc"
-"AuthDelegateService.psi" = "8a09a3b0cd3c1b5d63f53c1582502414efa0e95c13bc0ef019ad9e0a6c85d1d7"
-"AuthDyn.psi" = "33c60c88139e9d6adaacbf32c4e1f043e7c341ac277560945322437274cf501c"
-"AuthNone.psi" = "e61b101ea5faf24c9d78155e5f35f6159c7103bd757b61f7a1c68ea90e8e07a6"
-"AuthRecover.psi" = "cc395a547d4196553d04b1052504605311be08351db983dd53311662b616394c"
-"AuthSig.psi" = "efd2b8cdbcb724fd0d7b36ffa29af109724ef7e20b6d9767ee787c99a5e62a72"
-"AuthSigService.psi" = "3cc545f23f6a71fd4fdf2079b1bb2f1fdf872f8b99c06b678f452997a9ab7ded"
-"Base64.psi" = "850be5916d67606da62761b950ae9f721defee77e511faae8aba2e6cd442f8a0"
-"Branding.psi" = "390d3b4b8054a421f4ea6113aeecf7a4e8db7620fdfb0d19da485ffe7e991fa8"
-"Bridge.psi" = "b833f073b1bf5ff00b4d8769a8447e1ee44edd3e795307f030e1e099b0042a96"
-"BrotliCodec.psi" = "261745d56fd90badd4fdf0a65386d50e2b610dcbdc29fd9d31b72cc230661235"
-"BrotliSvc.psi" = "989070a9e13ae21394d40208b0ce766c5177bba7da9e115c02515cca6771ff94"
-"Chat.psi" = "69236cb13bfa6b7b2433a9196fcb5d547fa417eff1ee7c1ff23ad8554a6068e8"
-"Cli.psi" = "19f9dde18f581442b2973f925c8d9ffda19b43ad404a4610daf85630479364c1"
-"ClientData.psi" = "30a27b75798162066d564f1c661524c7eac99bdf9353494f6c1df21b8f3b3d0d"
-"CommonApi.psi" = "4117caf463a88a1c2a78b43afa86a1e5e9ae7c16b668db842e3309cf1fdb3e8d"
-"Config.psi" = "5d77e929c0ad3100925686bd394e3174266ea974d488780fb424a72177d834bf"
-"Contacts.psi" = "e7503b808fb8c8b42b993e8ff2b28e82db1a50e52a24ebbbffaa9da4ce214c7c"
-"CpuLimit.psi" = "a4e36aac75c2f882228cddcebb36c74507d4df5ba80096109afb5fa35e5551fa"
-"Credentials.psi" = "7a5422f6aa4ee1cc6532b1bf3da14771d6f34f9e8b2b236233ae6bb044a5b34d"
-"Db.psi" = "e6bdfc522fc11d5a912c6b1bb7c8e6db3dd4bf38559b8d098e51f1fc8bf9600e"
-"DevDefault.psi" = "9122da253283cd9b2ad8b4a56a4f06398943c77b4a11f4abb2e3f3250e265310"
-"DiffAdjust.psi" = "d50da37285ea49e18a27d6111ff307d2436b8dfcd62d1ff77c838cb8e2a683b6"
-"Docs.psi" = "c3261836200a8ef0f3bd1ebe08455f3935bff2ef90cad72d471e503369e5f575"
-"DynLd.psi" = "1551f2f2d69b4bdfe5ca23efaacb7817f4f18b5c4a631b5b80e3d8e39e4c2109"
-"Escrow.psi" = "52f7cc62aeb05b8cde62dc015d5ca35656b1a31fbbbe5ec59d9c569560472e18"
-"Evaluations.psi" = "6a295a011465610ffd7db2a1ddc78d37ce3f763daab722151516b621fbe2fba5"
-"Events.psi" = "86ad7d48d83fc720449fee2e6874b465c7e43cd0f696e5a3dd9baa0ff6676af8"
-"EventsService.psi" = "15af83cc068c33c8e5493eaff2639047c6d18398571d743a8466dbb79fb75bd8"
-"Ex.psi" = "705d6f8cae093797d9e5ba03e8b7f040ed0a441c1631d8449bbac036462f341d"
-"Explorer.psi" = "7bc0a475afce19d9cc1a82dc37a392b382370cb8cf5d46ffd882ffe49cd904b4"
-"Favor.psi" = "7b2cbb7da63ae65dbd1bb681c4ddcf97b69008185ad854343719097a57dc5ae8"
-"Forum.psi" = "4c4139eafec636b5ef10db6304efe0e3188ad1e1effd892ddda97b324543492f"
-"Genesis.psi" = "6047c85ed63cc62f6d50eeb4796d40fea6c50889c948cf10b03fe228c1abf102"
-"Home.psi" = "e6c49fe5bc61a941ae145436afc68ca40e63bf90b9786e9bd2b80b001df1a7f5"
-"Host.psi" = "3eae4d4d44526d97fd7bde9d4ad0cafafa48e29260a6849a5cf369224ebc45e3"
-"HostLoginPrompt.psi" = "931773aa85ea0bb0355c9f2bc35539c0e2e5923994b99a5c15c2341deaefa96b"
-"Hosts.psi" = "fc4ff940e0b2769bf491e76b664e73719f438ce5a9e91e92cf5a86194fc26997"
-"HttpServer.psi" = "18ce4729ed72e40447a968e7144cf14d82ddfdf7c981516db897b1dc3c86b5a0"
-"Identity.psi" = "5f058ea10b11372a1f45b8b93ebf1d3748119b82bc4903061262274fea6f88fa"
-"Invite.psi" = "eeb8f03a07b19b6d587fb5c36f7b57ea6b75857e6bcac5167fccab6808e3ae99"
-"InviteService.psi" = "bc49a8a79ddd1a016cf307b9559849e46505a077c3baf971f4f1408148ea5a57"
-"Ipfs.psi" = "8cd649c33d47206e870a464f407510883f63ba3438a262f3a3745a0b4dcaba01"
-"Kdf.psi" = "00fc132f7e99d12f0ac0547a041fec4c2dc5c884accc0efced3101c9328e4533"
-"KeyNotes.psi" = "7ab90a2f55a87f5acdecc6e765c30c5a72046b520b8c774aecb11b9beeed864a"
-"KeyRoots.psi" = "e672545a131cf44d6b96e6a59a2ae5f7468b864a841b6da5e31c73d01600e3a7"
-"Kvtests.psi" = "956a2190ffd229f399bf197b839522ccf2f880a6a4fc6d67da3fc9ad0dc48849"
-"Mail.psi" = "7c9769aa095f37f85a2c0690efed0effc950c72a4b30eabbe6e40df99cc490d8"
-"Mailbox.psi" = "a93a2c2608d02f4ab508217a220f9b31d33fbf9b2574c4ad8fe6745e786e58b6"
-"Merkle.psi" = "5d13639f1c56ee95aaca6b0b7b6f3e458e4298d29b4b41f2fb21162d5dd741df"
-"Minimal.psi" = "dcefeb157a60cfe24eb9c516d9be7134bdb562aaeb83e28521015d6f31445586"
-"Mining.psi" = "e32c5b906313cd2a53584f1905cb2056ef12c3ea72aac55d25cec83ce6fa5caf"
-"MultiAuth.psi" = "7eecfe4ae989089d74641b33b5d7cfb5ab14abb981fa5952d95ca29582554590"
-"Nft.psi" = "a9a4ea080d97a99d672c9dd207a632dea8fa84857819b5a264e56f750894b4f9"
-"Nop.psi" = "02899f0fc4f09a4948cb9f920636f0a4058ea5908e0e1d12853b15d80249572f"
-"Packages.psi" = "f61384074e709a1385af82ecb042db7030e2f06eeaf97c51cdb4dbf2cfee45ed"
-"Permissions.psi" = "8eed29efbfb305a2d4f4623fb61d05412715b9f051a047345f411d651943a61e"
-"PowerPlay.psi" = "d2a16a5b3126ef15a9ac22b4ae6c3030d093f26ccf1944cbe831529aea245d50"
-"PrivDefault.psi" = "964dfba3b8000a6bcd44a3ec1cd12c71799cfc62c17b5a8a28752f0a78615a7f"
-"ProdDefault.psi" = "add21f6b8dd45d83451fbfa3faedd56c8490b5d38c9ecbc76e77da20fbe3719b"
-"Producers.psi" = "b45f551dad0e4eaeeba345df53ad6032c00d189c0dcfc7e6769d6ff3cfd8cf91"
-"Profiles.psi" = "0d6a48f49c400b26395610018e7da8333c30b5db6f33baeb0c09dede41fb0fa8"
-"Psi.psi" = "c2e243e586d0037b2d010be57487723eafd199ddd4e67a5e3b3fc5153f7ca520"
-"Registry.psi" = "8be851dc850e1fd7fec3f2d02e1f04e4f6c00ad6c096cb7f036df35962438e03"
-"Relay.psi" = "930febf432da2920c0f10b4f4fb63b91467030cea0c33b4ca00cf2001c43098b"
-"RelayTest.psi" = "40f1218c5ac703b0c771b595363bf8c36ec1ad9315472ceb39e0ec6a241dbadb"
-"ReservedNames.psi" = "1fd50097874f097f08fd776151b7f4d9dc65e2f23ad91a6b2ae9e7be6d555e1a"
-"Roles.psi" = "3908b291297720a32cfe3047e795defe4ab1f0bb7ea5b1b9215026e62de3f51d"
-"SetCode.psi" = "110a5fe0dd183cacd7614b81973805241f7e0093ac7a21daf88046cac0d8c76e"
-"SingleProd.psi" = "2971b7f6f2c66ba4a48c4a4058c9526203e85c7d0e95a2d217155ed76f131e89"
-"Sites.psi" = "9468e9bf62a1e69b0752db5a2ab8176eeb38b8c5aba8501c4778899f4070145d"
-"StagedTx.psi" = "30626fc0a2179e53ae32cb33e5b3ab8e7752b803707ad3306616bc563b16251d"
-"Subgroups.psi" = "cc484a286507f2d693c3ccc7fc9c5143fcde6ad93ba5595863e8d4fd3b34ff98"
-"Supervisor.psi" = "65db1fd1177f44220081fcdfabe217672fb201efd05dd9b929605ce3b6ca0ed9"
-"Teams.psi" = "a5e19cd2ac71dd8ceb54048a2baf04b0e66e3b84dccce00eeaea8fedbfb21a80"
-"TestDefault.psi" = "8c0eae09a758059e745db899fe97dd968ad50018acbe588d6c2c56531cbf077b"
-"TestDefiner.psi" = "72cabcc3eda40ad933555b2f3c062937bfbe914cea22db5917c1ddeef3ad7bca"
-"TestIssuers.psi" = "0100ef7fb5aa8a7e78db0334ebf1ddc0745aa337cafef682727e588535d32d6c"
-"TestStorage.psi" = "f65a3005ae32ba7a5e59700dfa0c271cd6b9ee5aa123409d21c68c516f4a8dea"
-"TestUsers.psi" = "616d3205cb4f0d7600e0eb1921f9ac2ce36dd52c86950a525a8cfd747442800b"
-"Tokens.psi" = "f54b5a3f3f4aa244f1f8f3f64c161d4079b54184a79786327888cf242c535235"
-"Transact.psi" = "eec628a054d957556ef649a2191f83ea3696a5c5c2a5b29113467b15315319a9"
-"TransactService.psi" = "a140c2dffd10883d96fadcd28ba5645c1efeedc71e4d53a79e319bb2b9f7e854"
-"UnionVote.psi" = "fc1c6dcddc654b41c44c24d69eb035a3ed1998d1387d24c16bbf363039515bcd"
-"Vault.psi" = "80158ca2e491824bac95c60eeade14cdfaa8a77962d692b7cb3aae0e38589ff0"
-"VerifyBls.psi" = "23b9980d15e9f873a6b23a0172a07a765828ef86ba963bfb6b2ad284aa71f36e"
-"VerifyBr1.psi" = "bc40a47ff3e20d83649571c2b7c5d8e34bc2af4b5e0456ca326c71ea6b5e1326"
-"VerifyK1.psi" = "64a0fd6a63a138327370206c38d0be07c4de65d19bbca246dc4271b84920c180"
-"VerifyP384.psi" = "7458241d79db3696322f9a47b1e756abec366b3fa547eb64c46fb0ffc2c3f579"
-"VerifyP384Listing.psi" = "2d9492a48538998c20b87e416e67c35ffaeb778cecf1069107be9d6aac45fb43"
-"VerifyR1.psi" = "df4b601b96447a07537dcc556e9388e1753b5c44b55f86c29fe390c4d1338862"
-"VirtualServer.psi" = "f3b6629eb314aa1f0e604b9ff81b566a2e943ccc843a0d4e0dfb47fe77187e43"
-"WebCrypto.psi" = "1b265809e2a7302bbb54d610539b43eb6844712416ca099388806fa768387d0b"
-"Workshop.psi" = "67b985516f33fa078de542e041efac7501da6de430fdb7c35b8d4b9d862eb097"
-"WsAuth.psi" = "a7e9e840ace4fe78661981a8f31774d9bfde548857d46c2eb5f68e31ffe5a297"
-"Www.psi" = "8c42659e77e923470267552afa016c62edb7ebda395ea885aa44c54fed66d70b"
-"XAdmin.psi" = "5886c426bec5759f415253c31759e7c5f374f6a88d296f8484c68d645ef58807"
-"XCommonApi.psi" = "b294d77aa80c99b5aca839208203455f7b590e39c870d83a260a1bd9d809a677"
-"XDb.psi" = "ac6862ce3ab18e27e9fb0ce586e899d6d8b9b66e4f5f3e3c1fa2376478ecc70a"
-"XDefault.psi" = "9e2e5d6c8bcd8ad2a58320656cda474412f2786a91b97761c5b1122b92baf8e9"
-"XEvents.psi" = "ed7a0ffde236fae767043eded666f9f68b74da6ae39587e163e9f76a6d7db6b1"
-"XHttp.psi" = "7d12903ae29d34441cee2b896937898e9126d4f85e79e7b064565b8ea972fe15"
-"XIndex.psi" = "07d920eef36253d29fd6283fed953c2aad1db5a05a22d4fcd1f8455d2c69736d"
-"XIntro.psi" = "4d7535313e359094f831d98833e964e49f74def22b1d3566b1029fe756e9f2f3"
-"XIpfs.psi" = "e6592e2bed1cb7b24151986846f9134766b24cc40bb5865da8b537e259633271"
-"XKeys.psi" = "444bb978f69369833bd52511146c54900a07691218e8e71519a2216f0e64669d"
-"XPackages.psi" = "b1abc29df2687cd880c58d6c7b58b21e4d5114a24f6b82dc9d00514d1541df6c"
-"XPeers.psi" = "0a3de1c550ebfb7e7ac52d9f75e621e6f67ecc0c32aca9d52430f2a3a5fa2cc1"
-"XProxy.psi" = "10948a8f745daea8cdd1cde662795ce8d819aa463baddb5cda26c42bfbb39b5b"
-"XRun.psi" = "acfbdc97785b5156932a82439aa7af4643abac8de3f975870c4b9d26e336b82b"
-"XSignup.psi" = "270a4d5439155d2c21d4030271ef32cdf9ce32824d36e3056342d06f1b48df9b"
-"XSites.psi" = "f34dadf07532f7ad2822f90ebdd0eebf2ad0dd972a0f488ede961f9522b11cb9"
-"XTimer.psi" = "170bbf71cfa7a6f40e0a41da64de9aa61f86347beb1105318d30fe217e7893c9"
-"XTransact.psi" = "6be971def94d1f5103c692687580ad48f4a1cfaea2a27c9de20956e1ddf375a6"
-"XUsage.psi" = "cd8d528fbd932048d9f957803a90816c7a8e9c5ded4f403970abc408135d7c87"
+# A development build is not held to this file: two builds of one commit
+# need not be the same bytes, and a build is not refused for that.
