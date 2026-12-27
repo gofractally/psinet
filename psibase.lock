@@ -1,6 +1,7 @@
 # psibase.lock: the fixed formula of a psinet chain.
 #
-# Written by hand. Nothing is fetched by this file.
+# Written by hand. tools/build.sh, tools/boot.sh and tools/check-outputs.sh
+# read the pin here: what is built, cached and booted is of that commit.
 
 # THE PIN: the commit of psibase the submodule psibase/ is at. It is a commit
 # the public repository has, on the branch named. Everything a psinet chain
@@ -17,3 +18,18 @@ commit = "becb3265e6d1c9854b3ae8d80a005c6088356b3d"
 #
 # A development build is not held to this file: two builds of one commit
 # need not be the same bytes, and a build is not refused for that.
+#
+# WHEN THERE IS ONE it is recorded below as these tables, and
+# `tools/check-outputs.sh --official` then refuses a cache that is not it:
+#
+#   [official]
+#   commit = "<the commit the set was built from: the pin>"
+#
+#   [official.share]
+#   folder = "share/psibase"
+#   "config.in" = "<sha256>"
+#
+#   [official.packages]
+#   folder = "share/psibase/packages"
+#   "index.json" = "<sha256>"
+#   "<Name>.psi" = "<sha256>"        one line for each package of index.json
