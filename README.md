@@ -96,6 +96,35 @@ Everything the boot prints goes to `out/boot.log`, which holds the node's one-ti
 password. `boot.sh stop` stops the node by its process id and removes the chain's folder, the
 log and the two certificate files the boot made.
 
+## Building an app
+
+An app is described by a hand-written `app.toml` in its own folder. psibase's app build
+(`psibase/rust/app-build`) reads it, compiles the app's parts and makes the folder that is
+deployed. psinet is to build each part of `network.toml` that way. So far it was tried on one
+real app of the pin, `packages/system/AuthAny` (one Rust service, the account `auth-any`):
+
+```sh
+app-build plan   psibase/packages/system/AuthAny
+CARGO_PSIBASE_PSITEST=<psitest-rs> \
+app-build build  <copy>/packages/system/AuthAny out/app/auth-any/built <target> <cargo-psibase>
+app-build layout psibase/packages/system/AuthAny out/app/auth-any/built out/app/auth-any/folder
+```
+
+What that takes at the pin:
+
+- `app-build`, `cargo-psibase` and the tester `psitest-rs` are built first, each by a cargo
+  command of its own, in three cargo workspaces of psibase. No one command makes them.
+- cargo cannot run in the submodule as it is checked out: psibase's crates name psio at
+  `external/psio`, which git does not carry. So `<copy>` is a copy of the pinned tree under
+  `out/` with psio put there, and `build` runs in the copy. `plan` and `layout` read the
+  submodule.
+- `build` compiles Rust services only. An app with a client plugin, a terminal view or a C++
+  part is refused whole; pages are built by their own command.
+- What comes out is a folder for a running chain (`psibase files upload`, then
+  `psibase files deploy`), not a package that `psibase boot` or `psibase install` takes.
+
+Each of these is a shortcoming of the SDK, to be raised on psibase, not worked around here.
+
 ## Moving the pin
 
 1. The commit is in the public repository, on the pinned branch.
