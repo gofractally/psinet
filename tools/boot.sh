@@ -79,6 +79,8 @@ from=$(cat "$outputs/rust/BUILT-FROM" 2>/dev/null || true)
     refuse "the programs of $outputs say they were built from '$from', not $built"
 script=$tree/tools/page-load/boot-chain.sh
 [ -f "$script" ] || refuse "no boot script at $script"
+git -C "$tree" diff --quiet HEAD -- tools/page-load tools/signup ||
+    refuse "the boot scripts of $tree are not as that commit has them"
 [ ! -e "$log" ] || refuse "$log is there: an earlier chain was not stopped (boot.sh stop)"
 
 sh "$here/check-outputs.sh" "$outputs" "$lock" || refuse "the folder is not what the lock says"

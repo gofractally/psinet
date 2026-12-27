@@ -119,7 +119,7 @@ What that takes at the pin:
   `out/` with psio put there, and `build` runs in the copy. `plan` and `layout` read the
   submodule.
 - `build` compiles Rust services only. An app with a client plugin, a terminal view or a C++
-  part is refused whole; pages are built by their own command.
+  part is refused whole, and pages are not built by it.
 - What comes out is a folder for a running chain (`psibase files upload`, then
   `psibase files deploy`), not a package that `psibase boot` or `psibase install` takes.
 
