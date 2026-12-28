@@ -48,6 +48,13 @@
 #     2 GiB of scratch, 600 seconds of processor time), and three jobs at
 #     most (-j 3). A lower memory limit of ours (--max-memory 4GiB) stopped
 #     the Dev Store's build half way, so the tool's own figure is the one.
+#     A build under these limits is a clean one each time: by the tool's
+#     help, "Metering bypasses the project cache" (its log says "Cache
+#     Clean build" and "disk disabled"). So this script names no folder for
+#     the tool's compile cache (PSIDE_CACHE_DIR): nothing would be kept in
+#     it. Measured on a Mac of 18 cores, 28 Dec 2026: the Dev Store, two
+#     services, a client plugin and pages, 18 seconds each time, the 32
+#     files the same bytes from one run to the next.
 # Whether the project is one this SDK builds is the tool's to say: what it
 # says is passed on, and nothing else is tried.
 #
