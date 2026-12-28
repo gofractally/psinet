@@ -55,6 +55,9 @@
 # changed builds the parts it was asked for again and takes every other part
 # built from the tree OUT of the cache. It does nothing only when the tree
 # is byte for byte what the manifest was written for.
+# A part taken out is not removed: its folder is moved aside, to
+# out/cache.before/<cache>.<folder>.<time>.<number of the run>, and stays
+# there until a person looks at it and removes it.
 # --packages-from-pin takes the packages of the pin's cache unchanged, for an
 # edit that is in the programs alone; the manifest then says that the
 # packages are the pin's, and so does tools/boot.sh at every boot.
@@ -121,6 +124,86 @@ set -u
 export GIT_OPTIONAL_LOCKS=0
 here=$(cd "$(dirname "$0")" && pwd -P)
 top=$(cd "$here/.." && pwd -P)
+# --- safe_remove: begin ------------------------------------------------------
+# THE ONLY REMOVAL IN THIS SCRIPT. The same text, line for line, is in every
+# script of tools/ that removes anything (psinet's scripts read no file of
+# shell text, so each holds its own); tools/test-safe-remove.sh tries it and
+# holds the scripts to that.
+#   safe_remove folder <path> <last name>    a folder and all that is in it
+#   safe_remove file <path> <last name>      one plain file
+# It removes only what lies below out/ of the psinet this script is part of.
+# The path must be whole (from /, no ".." in it), must not be a link, must
+# be of the kind said and have the last name said; and the path the system
+# resolves it to must be the path as it was given (so no link is on the
+# way) and must begin with $safe_remove_below/. That is the folder out/
+# beside this script's own folder, worked out when the script started and
+# then fixed (readonly): no argument, no setting of the caller and no later
+# line can name another. Anything else is refused: status 1, and nothing is
+# removed.
+safe_remove_below=$(CDPATH= cd "$(dirname "$0")/.." && pwd -P)/out
+readonly safe_remove_below
+safe_remove_refused() {
+    echo "safe_remove: REFUSED, nothing removed: $*" >&2
+    return 1
+}
+safe_remove() {
+    safe_remove_kind=${1:-}
+    safe_remove_path=${2:-}
+    safe_remove_last=${3:-}
+    case $safe_remove_below in
+        /?*/out) ;;
+        *) safe_remove_refused "this script does not know where psinet's out/ is" ||
+            return 1 ;;
+    esac
+    [ -f "${safe_remove_below%/out}/psibase.lock" ] ||
+        safe_remove_refused "${safe_remove_below%/out} is not the top of a psinet" ||
+        return 1
+    [ -n "$safe_remove_path" ] || safe_remove_refused "no path was given" || return 1
+    [ -n "$safe_remove_last" ] ||
+        safe_remove_refused "no last name was given for $safe_remove_path" || return 1
+    case $safe_remove_path in
+        /*) ;;
+        *) safe_remove_refused "$safe_remove_path is not a path from /" || return 1 ;;
+    esac
+    case /$safe_remove_path/ in
+        */../*) safe_remove_refused "$safe_remove_path holds '..'" || return 1 ;;
+    esac
+    [ ! -L "$safe_remove_path" ] ||
+        safe_remove_refused "$safe_remove_path is a link" || return 1
+    [ "$(basename "$safe_remove_path")" = "$safe_remove_last" ] ||
+        safe_remove_refused "the last name of $safe_remove_path is not" \
+            "$safe_remove_last" || return 1
+    case $safe_remove_kind in
+        folder)
+            [ -d "$safe_remove_path" ] ||
+                safe_remove_refused "$safe_remove_path is not a folder" || return 1
+            safe_remove_is=$(CDPATH= cd "$safe_remove_path" 2> /dev/null && pwd -P) ||
+                safe_remove_refused "$safe_remove_path could not be entered" || return 1 ;;
+        file)
+            [ -f "$safe_remove_path" ] ||
+                safe_remove_refused "$safe_remove_path is not a plain file" || return 1
+            safe_remove_is=$(CDPATH= cd "$(dirname "$safe_remove_path")" 2> /dev/null &&
+                pwd -P) ||
+                safe_remove_refused "the folder of $safe_remove_path could not be" \
+                    "entered" || return 1
+            safe_remove_is=$safe_remove_is/$safe_remove_last ;;
+        *) safe_remove_refused "'$safe_remove_kind' is neither folder nor file" ||
+            return 1 ;;
+    esac
+    case $safe_remove_is in
+        "$safe_remove_below"/?*) ;;
+        *) safe_remove_refused "$safe_remove_path is $safe_remove_is, which is not" \
+            "below $safe_remove_below/" || return 1 ;;
+    esac
+    [ "$safe_remove_is" = "$safe_remove_path" ] ||
+        safe_remove_refused "$safe_remove_path is $safe_remove_is when resolved: a" \
+            "link is on the way, or the path is not written plainly" || return 1
+    case $safe_remove_kind in
+        folder) rm -r "$safe_remove_is" ;;
+        file) rm "$safe_remove_is" ;;
+    esac
+}
+# --- safe_remove: end --------------------------------------------------------
 tree=$top/psibase
 say() { echo "build: $*"; }
 refuse() { echo "build: REFUSED: $*" >&2; exit 1; }
@@ -288,13 +371,25 @@ record() { # <part> <what built it...>
         done
     } | write_manifest || exit 1
 }
-forget() { # <part>: out of the manifest and out of the cache
+forget() { # <part>: out of the manifest, and its folder out of the cache (moved aside)
     d=$(part_folder "$1")
+    case $d in
+        rust | share) ;;
+        *) refuse "'$1' is not a part of the cache: nothing is taken out" ;;
+    esac
     [ ! -f "$manifest" ] || awk -v p="$1" -v d="$d/" '
         $1 == p || ($1 == "sha256" && index($3, d) == 1) { next }
         $1 == "programs" || $1 == "packages" || $1 == "sha256"' "$manifest" | write_manifest ||
         exit 1
-    [ ! -e "$cache/$d" ] || rm -r "$cache/$d" || refuse "could not remove $cache/$d"
+    # SAFE: nothing is removed. The part's folder (rust or share, no other name)
+    # is moved to out/cache.before/ under the cache's name, the time and the run.
+    if [ -e "$cache/$d" ]; then
+        part_before=$top/out/cache.before/$name.$d.$(date +%Y%m%d-%H%M%S).$$
+        mkdir -p "$top/out/cache.before" || refuse "could not make out/cache.before"
+        [ ! -e "$part_before" ] || refuse "$part_before is there already"
+        mv "$cache/$d" "$part_before" || refuse "could not move $cache/$d to $part_before"
+        say "moved $cache/$d aside: it is now $part_before"
+    fi
 }
 programs_missing() { # the programs the cache does not hold, by the manifest
     for n in $program_names; do
@@ -350,7 +445,9 @@ copy_source() {
     git -C "$tree" archive --format=tar -o "$src.tar" "$pin" ||
         refuse "git archive of $pin failed"
     tar -x -f "$src.tar" -C "$src.part" || refuse "could not unpack $src.tar"
-    rm "$src.tar"
+    # SAFE: the one archive this run wrote just above, out/src/<commit>.tar;
+    # safe_remove takes a plain file of that name below this psinet's out/ only.
+    safe_remove file "$src.tar" "$name.tar" || refuse "could not remove $src.tar"
     mv "$src.part" "$src" || refuse "could not make $src"
 }
 
@@ -398,12 +495,24 @@ sync_edited() {
             "tree records $commit, and that is what is built"
     done
     # What an earlier copy took from the tree and the tree no longer has.
+    # SAFE: one file of the copy at a time, named by the list this script wrote;
+    # safe_remove takes a plain file below this psinet's out/, and no link.
+    # (rmdir takes an empty folder only, and the name holds no ".." and no /
+    # at its beginning, so it stays inside the copy.)
     if [ -f "$lists/copied" ]; then
         LC_ALL=C comm -23 "$lists/copied" "$lists/new" | while IFS= read -r f; do
             [ -n "$f" ] || continue
-            rm -f "$src/$f"
+            case /$f/ in
+                //* | */../*)
+                    echo "build: REFUSED: '$f' is not the name of a file inside the copy" >&2
+                    exit 1 ;;
+            esac
+            if [ -e "$src/$f" ] || [ -L "$src/$f" ]; then
+                safe_remove file "$src/$f" "$(basename "$f")" || exit 1
+            fi
             (cd "$src" && rmdir -p "$(dirname "$f")" 2> /dev/null)
-        done
+        done || refuse "the copy holds what the tree no longer has, and it was not removed:" \
+            "what was said above says which. Look at it, and remove it by hand"
     fi
     tr '\n' '\0' < "$lists/new" > "$lists/new.z"
     # -c: by content, so that the copy is the tree byte for byte whatever the
@@ -669,7 +778,9 @@ packages_from_pin() {
             mkdir -p "$(dirname "$to")" && cp "$pins/$path" "$to" &&
                 [ "$(sum "$to")" = "$want" ] || exit 1
         done || {
-            rm -r "$cache/share.part"
+            # SAFE: share.part is the half-made folder this run made just above;
+            # safe_remove takes only a real folder of that name below this out/.
+            safe_remove folder "$cache/share.part" share.part
             refuse "a file of the pin's cache is not what its manifest says" \
                 "(sh tools/check-outputs.sh names it). Nothing was taken"
         }

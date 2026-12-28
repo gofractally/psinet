@@ -365,7 +365,8 @@ can name. Its `MANIFEST` says first that it is EDITED, then the commit `psibase/
 pin, and every file that differs from that commit with its sha256; then the usual lines. The
 cache is of one state of the tree. A run that finds the tree changed builds again the parts it
 was asked for and takes every other part that was built from the tree out of the cache; it does
-nothing only when the tree is byte for byte what the manifest was written for.
+nothing only when the tree is byte for byte what the manifest was written for. A part taken
+out is moved aside, to `out/cache.before/`, and stays there until a person removes it.
 
 **`--packages-from-pin`** is for an edit that is in the programs alone: the packages of the
 pin's cache are taken unchanged, the manifest says that they are the pin's, and `boot.sh
