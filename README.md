@@ -42,6 +42,15 @@ change what a block means: it chooses commits and packages, and runs psibase's o
    `.gitmodules`. It moves by one commit here that moves the submodule and `psibase.lock`
    together.
 
+## What these scripts never do
+
+No script of `tools/` removes what a variable has come to name: a folder that is in the way is
+moved aside (to `out/accounts.before/`, `out/chain.before/` or `out/cache.before/`) and stays
+until a person looks at it and removes it, and the few removals that are left (single files,
+and a half-made folder of the same run) go through one function, `safe_remove`, which takes
+only a real file or folder of the name it is told, below this psinet's own `out/`, and which
+`sh tools/test-safe-remove.sh` tries on made-up folders.
+
 ## What is here
 
 | Path | What it is |
@@ -60,6 +69,7 @@ change what a block means: it chooses commits and packages, and runs psibase's o
 | `tools/run-lines.sh` | runs a file of lines: shows each, runs it, stops at the first failure |
 | `tools/fetch.sh` | fetches the files of `psinet.lock` and checks each before it is used |
 | `tools/image.sh` | makes an image of a test chain, and starts a chain from an image |
+| `tools/test-safe-remove.sh` | tries the one removal the scripts have, on made-up folders |
 | `out/` | not tracked: the caches, copies, build folders, accounts, images and the chain |
 
 ## The two commands
