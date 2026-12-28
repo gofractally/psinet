@@ -2,3 +2,7 @@
 	path = psibase
 	url = https://github.com/gofractally/psibase.git
 	branch = bytemaster/next
+[submodule "apps/devstore"]
+	path = apps/devstore
+	url = https://github.com/gofractally/devstore.git
+	branch = main

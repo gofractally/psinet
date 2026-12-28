@@ -1,0 +1,42 @@
+# formula.toml: the accounts of the network, in order, and what each gets.
+#
+# Written by hand: this is the one list a person edits. A table for each
+# account:
+#   account  the account
+#   source   the folder its app is built from: a folder of the pinned
+#            psibase tree (psibase/...), or a submodule of psinet (apps/...)
+#   pin      the commit of the repository the source is in. For a source
+#            under psibase/ it is the pin of psibase.lock, and the tools
+#            refuse another.
+#   new      (only where it is so) "yes": the chain a boot makes does not
+#            have this account, so the lines make it before they deploy to it
+#
+# tools/accounts.sh builds each into out/accounts/<account>/.
+# tools/deploy-lines.sh makes the lines that deploy them, in this order;
+# tools/run-lines.sh runs them.
+
+# Compresses and inflates for other services. One Rust service, no pages.
+[[account]]
+account = "brotli-svc"
+source = "psibase/packages/user/BrotliSvc"
+pin = "becb3265e6d1c9854b3ae8d80a005c6088356b3d"
+
+# Checks secp256k1 signatures. One Rust service, no pages.
+[[account]]
+account = "verify-k1"
+source = "psibase/packages/system/VerifyK1"
+pin = "becb3265e6d1c9854b3ae8d80a005c6088356b3d"
+
+# The permissions app: pages only, by its description at this pin.
+[[account]]
+account = "perms"
+source = "psibase/packages/user/Permissions"
+pin = "becb3265e6d1c9854b3ae8d80a005c6088356b3d"
+
+# The Dev Store, from its own repository: a service, a query service, a
+# client plugin and pages, built by the SDK its lock names.
+[[account]]
+account = "devstore"
+source = "apps/devstore"
+pin = "e3b55e63a0723cd0e8653c2ccf521a44150bd590"
+new = "yes"
