@@ -38,5 +38,5 @@ pin = "becb3265e6d1c9854b3ae8d80a005c6088356b3d"
 [[account]]
 account = "devstore"
 source = "apps/devstore"
-pin = "e3b55e63a0723cd0e8653c2ccf521a44150bd590"
+pin = "4f9f8e29cda3527e2b10ecd1fe9507bb90cc575e"
 new = "yes"
