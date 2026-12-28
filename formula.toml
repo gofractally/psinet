@@ -25,13 +25,13 @@
 [[account]]
 account = "brotli-svc"
 source = "psibase/packages/user/BrotliSvc"
-pin = "e07ae84ffef5cc734c043068f53eae126101c27a"
+pin = "66bf9b1b9394e42a62ead64afc8d6992570eea2a"
 
 # The permissions app: pages only, by its description at this pin.
 [[account]]
 account = "perms"
 source = "psibase/packages/user/Permissions"
-pin = "e07ae84ffef5cc734c043068f53eae126101c27a"
+pin = "66bf9b1b9394e42a62ead64afc8d6992570eea2a"
 
 # The Dev Store, from its own repository: a service, a query service, a
 # client plugin and pages, built by the SDK its lock names.
