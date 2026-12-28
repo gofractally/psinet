@@ -4,12 +4,27 @@
 # account:
 #   account  the account
 #   source   the folder its app is built from: a folder of the pinned
-#            psibase tree (psibase/...), or a submodule of psinet (apps/...)
+#            psibase tree (psibase/...), a submodule of psinet (apps/...),
+#            or a folder of psinet's own tree (fuel)
 #   pin      the commit of the repository the source is in. For a source
 #            under psibase/ it is the pin of psibase.lock, and the tools
-#            refuse another.
-#   new      (only where it is so) "yes": the chain a boot makes does not
-#            have this account, so the lines make it before they deploy to it
+#            refuse another. A folder of psinet's own tree has NO pin
+#            here: it is built as psinet's own commit holds it, and the
+#            note beside what is built names that commit.
+#   new      (only where it is so) the chain a boot makes does not have
+#            this account, so the lines make it before they deploy to it.
+#            "yes": with `psibase create`. "accounts": with the action
+#            accounts.newAccount sent as the account `accounts`, the one
+#            sender a name of under 8 letters is made by.
+#   flags    (only where it is so) "isPrivileged": the lines put that flag
+#            on the account's code row (setcode.setFlags, sent as
+#            `setcode`). Such code may open another service's rows.
+#   bills    (only where it is so) "yes": the lines tell Transact that this
+#            account is the billing service (transact.setBillingService,
+#            sent as `transact`). One account at most.
+# The acts of `new = "accounts"`, `flags` and `bills` are sent as system
+# accounts: that works on a test chain whose accounts are anybody's, and
+# nowhere else (tools/deploy-lines.sh says it at its top).
 #
 # tools/accounts.sh builds each into out/accounts/<account>/.
 # tools/deploy-lines.sh makes the lines that deploy them, in this order;
@@ -40,3 +55,17 @@ account = "devstore"
 source = "apps/devstore"
 pin = "4f9f8e29cda3527e2b10ecd1fe9507bb90cc575e"
 new = "yes"
+
+# The billing service: psibase's own (the account vserver, package
+# VirtualServer), copied into psinet's tree with the account's name turned
+# (fuel/FROM.md lists every change). The chain a boot makes is billed by
+# vserver; the last line of this account names fuel in its place.
+# An image made with no account named (`tools/image.sh make <name> <set>`)
+# takes every account of this file, this one too: such a chain is billed
+# by fuel from the image on. Name the other accounts there to leave it out.
+[[account]]
+account = "fuel"
+source = "fuel"
+new = "accounts"
+flags = "isPrivileged"
+bills = "yes"

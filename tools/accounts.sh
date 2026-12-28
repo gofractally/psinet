@@ -11,7 +11,9 @@
 # the source is in). Nothing of two commits is mixed: a source under
 # psibase/ is built only while its pin, the pin of psibase.lock and the
 # commit psibase/ is at are one commit; a source in a submodule of its own
-# (apps/<name>) only while the submodule is at its pin, with no edit.
+# (apps/<name>) only while the submodule is at its pin, with no edit; a
+# folder of psinet's own tree (any other source) only as psinet's own
+# commit holds it, and it has no pin in the formula.
 #
 # AN APP OF THE PINNED psibase TREE (`source = "psibase/<folder>"`, a folder
 # that holds an app.toml) is built by psibase's own app build, the program
@@ -33,6 +35,32 @@
 # WHAT THIS SCRIPT DOES NOT DO, and app-build says so when it meets it:
 # a part in C++, a client plugin and a terminal view are not compiled by
 # `app-build build` at this pin.
+#
+# AN APP OF psinet's OWN TREE (`source = "<folder>"`, a folder of this
+# repository that holds an app.toml; today: fuel/) is built by the same
+# program, `app-build` of the pin, against the pin's crates. Three things
+# are its own:
+#   - ITS PIN IS psinet's OWN COMMIT. It is built only while git says the
+#     folder holds no change that is not committed, and from the commit's
+#     bytes (git archive), never from the working files. The note beside
+#     the built folder names that commit, the folder's tree in it, and the
+#     pin of psibase it was built against.
+#   - WHERE IT IS BUILT. The folder names psibase's crates by their paths
+#     in the submodule (../psibase/...). The submodule is not built in: it
+#     holds no external/psio (a submodule of psibase's own, which psinet
+#     never fills, as it writes nothing under psibase/). So the build works
+#     in a copy: out/own/<pin>/<account>-<tree>/ holds the folder under its
+#     own name and, beside it, the link `psibase` to the copy of the pin
+#     (out/src/<pin>/, which holds external/psio). The same paths then
+#     name the pin's crates, and nothing is written in psinet's tracked
+#     folders or under psibase/.
+#   - ITS OUTSIDE CRATES. Where the folder holds a Cargo.lock, every crate
+#     in it that comes from outside must be one that a lock of psibase's
+#     own services names at the pin, with the same checksum
+#     (tools/check-lock.sh; packages/system/Cargo.lock and
+#     packages/user/Cargo.lock). And the lock must hold for the folder's
+#     Cargo.toml files: a build after which the copy's lock is no longer
+#     the committed one is refused, and no folder is put in place.
 #
 # AN APP OF ITS OWN REPOSITORY (`source = "apps/<name>"`, a folder that
 # holds a pside.json) is built by the SDK tool `psidk`, a file psinet never
@@ -193,20 +221,18 @@ build_tools() { # the three programs, once: a program that is there is used
     tools_ready=1
 }
 
-from_psibase() { # <account> <folder of the tree> <the folder to make>
-    psibase_is_the_pin
-    project=$src/$2
-    [ -f "$project/app.toml" ] ||
-        refuse "$1: psibase/$2 holds no app.toml at the pin: psibase's app build reads one"
+# What an app of the pinned tree and an app of psinet's own tree share: the
+# plan, the compile of the services, and the folder.
+app_build_makes() { # <account> <project's folder> <what it is, in words> <the folder to make>
     build_tools
     # What the description comes to. The manifest the build writes is the
     # last thing `plan` prints: it says the account, and whether there is code.
-    plan=$("$app_build" plan "$project") || refuse "$1: app-build read no plan of psibase/$2"
+    plan=$("$app_build" plan "$2") || refuse "$1: app-build read no plan of $3"
     manifest=$(echo "$plan" | awk 'found { print } /^psibase.json, as the build writes it:$/ {
         found = 1 }')
-    [ -n "$manifest" ] || refuse "$1: the plan of psibase/$2 holds no psibase.json"
+    [ -n "$manifest" ] || refuse "$1: the plan of $3 holds no psibase.json"
     echo "$manifest" | grep -F -q "\"account\": \"$1\"" ||
-        refuse "$1: the app.toml of psibase/$2 is not of the account $1. It says:" \
+        refuse "$1: the app.toml of $3 is not of the account $1. It says:" \
             "$(echo "$manifest" | grep -F '"account"')"
     built=$top/out/accounts.built/$1
     if echo "$manifest" | grep -F -q '"code": {'; then
@@ -214,16 +240,64 @@ from_psibase() { # <account> <folder of the tree> <the folder to make>
             refuse "local.env names PSINET_CARGO and no PSINET_RUN: the compile of" \
                 "$1's services would start cargo outside this machine's queue"
         fi
-        say "$1: compiling the services of psibase/$2${run:+ (through '$run')}"
-        CARGO_PSIBASE_PSITEST=$tester $run "$app_build" build "$project" "$built" \
+        say "$1: compiling the services of $3${run:+ (through '$run')}"
+        CARGO_PSIBASE_PSITEST=$tester $run "$app_build" build "$2" "$built" \
             "$target/services" "$cargo_psibase" ||
-            refuse "$1: app-build did not build the services of psibase/$2"
+            refuse "$1: app-build did not build the services of $3"
     else
         say "$1: no code to compile (the description names no service)"
     fi
-    "$app_build" layout "$project" "$built" "$3" > /dev/null ||
-        refuse "$1: app-build made no folder of psibase/$2"
+    "$app_build" layout "$2" "$built" "$4" > /dev/null ||
+        refuse "$1: app-build made no folder of $3"
+}
+
+from_psibase() { # <account> <folder of the tree> <the folder to make>
+    psibase_is_the_pin
+    [ -f "$src/$2/app.toml" ] ||
+        refuse "$1: psibase/$2 holds no app.toml at the pin: psibase's app build reads one"
+    app_build_makes "$1" "$src/$2" "psibase/$2" "$3"
     made="psibase's app-build (rust/app-build) of $pin"
+}
+
+# ---- a folder of psinet's own tree ------------------------------------------
+
+from_own() { # <account> <folder of psinet> <the folder to make>
+    psibase_is_the_pin
+    need tar "it unpacks the copy of the committed folder"
+    own_commit=$(git -C "$top" rev-parse --verify -q HEAD) ||
+        refuse "$1: psinet's own tree has no commit: a folder of it is built as a commit holds it"
+    own_tree=$(git -C "$top" rev-parse --verify -q "HEAD:$2") ||
+        refuse "$1: psinet's commit $own_commit holds no folder $2"
+    [ -z "$(git -C "$top" status --porcelain -- "$2")" ] ||
+        refuse "$1: $2/ holds a change that is not committed (git status -- $2 says" \
+            "which). A folder of psinet's own tree is built only as a commit holds it"
+    git -C "$top" cat-file -e "$own_tree:app.toml" 2> /dev/null ||
+        refuse "$1: $2/ holds no app.toml in psinet's commit: psibase's app build reads one"
+    staged=$top/out/own/$pin/$1-$own_tree
+    if [ ! -d "$staged" ]; then
+        [ ! -e "$staged.part" ] ||
+            refuse "$staged.part is there: an earlier copy did not finish"
+        mkdir -p "$staged.part/$2" || refuse "could not make $staged.part/$2"
+        git -C "$top" archive --format=tar "$own_tree" | tar -x -f - -C "$staged.part/$2" ||
+            refuse "$1: could not copy $2 as the commit holds it to $staged.part"
+        ln -s "$src" "$staged.part/psibase" ||
+            refuse "$1: could not make the link to the copy of the pin in $staged.part"
+        mv "$staged.part" "$staged" || refuse "could not make $staged"
+    fi
+    if [ -f "$staged/$2/Cargo.lock" ]; then
+        sh "$here/check-lock.sh" "$staged/$2/Cargo.lock" "$src/packages/system/Cargo.lock" \
+            "$src/packages/user/Cargo.lock" ||
+            refuse "$1: the Cargo.lock of $2 names a crate from outside that no lock of" \
+                "psibase's own services names at the pin"
+    fi
+    app_build_makes "$1" "$staged/$2" "$2 (psinet's own, as $own_commit holds it)" "$3"
+    if [ -f "$staged/$2/Cargo.lock" ]; then
+        git -C "$top" cat-file blob "$own_tree:Cargo.lock" | cmp -s - "$staged/$2/Cargo.lock" ||
+            refuse "$1: the build left another Cargo.lock in the copy than the committed" \
+                "one ($staged/$2/Cargo.lock): the committed lock does not hold for the" \
+                "folder's Cargo.toml files. No folder was put in place"
+    fi
+    made="psibase's app-build (rust/app-build) of $pin, of psinet's own folder $2"
 }
 
 # ---- the SDK ----------------------------------------------------------------
@@ -298,11 +372,20 @@ while read -r account source at_pin; do
     case $source in
         *..* | /* | -) refuse "formula.toml: $account has no source that is a folder of psinet" ;;
     esac
-    case $at_pin in
-        - | *[!0-9a-f]*) refuse "formula.toml: $account has no pin that is a commit" ;;
+    case $source in
+        psibase/* | apps/*)
+            case $at_pin in
+                - | *[!0-9a-f]*) refuse "formula.toml: $account has no pin that is a commit" ;;
+            esac
+            [ ${#at_pin} -eq 40 ] ||
+                refuse "formula.toml: the pin of $account is not a whole commit name" ;;
+        *)
+            [ "$at_pin" = "-" ] ||
+                refuse "formula.toml: $account is a folder of psinet's own tree and has a" \
+                    "pin. Such a folder is built as psinet's own commit holds it: no pin" ;;
     esac
-    [ ${#at_pin} -eq 40 ] || refuse "formula.toml: the pin of $account is not a whole commit name"
     folder=$out/$account
+    noted_more=
     [ ! -e "$folder.part" ] ||
         refuse "$folder.part is there: an earlier build did not finish. Look at it," \
             "remove it, and run this again"
@@ -313,7 +396,11 @@ while read -r account source at_pin; do
             from_psibase "$account" "${source#psibase/}" "$folder.part" ;;
         apps/*)
             from_sdk "$account" "$source" "$at_pin" "$folder.part" ;;
-        *) refuse "formula.toml: the source of $account is under neither psibase/ nor apps/" ;;
+        *)
+            from_own "$account" "$source" "$folder.part"
+            at_pin=$own_commit
+            noted_more="tree $own_tree
+against $pin" ;;
     esac
     [ -f "$folder.part/psibase.json" ] ||
         refuse "$account: the folder that was made holds no psibase.json"
@@ -321,6 +408,7 @@ while read -r account source at_pin; do
         echo "account $account"
         echo "source $source"
         echo "pin $at_pin"
+        [ -z "$noted_more" ] || echo "$noted_more"
         echo "made-by $made"
         (cd "$folder.part" && find . -type f | LC_ALL=C sort) | while read -r file; do
             echo "sha256 $(sum "$folder.part/$file")  ${file#./}"
