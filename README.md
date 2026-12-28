@@ -437,10 +437,18 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
 
 1. The commit is in the public repository, on the pinned branch.
 2. `git -C psibase fetch origin` and `git -C psibase checkout --detach <commit>`.
-3. In `psibase.lock`: `[pin] commit`.
-4. One commit: `git add psibase psibase.lock`.
+3. In `psibase.lock`: `[pin] commit`. In `formula.toml`: the `pin` of each account whose
+   source is under `psibase/`.
+4. One commit: `git add psibase psibase.lock formula.toml`.
 5. `sh tools/build.sh` fills the cache of the new commit. The caches of older commits stay under
    `out/` until somebody removes them.
+
+**The pin today is psibase 88dd4e96ad, one commit behind the head of its branch**, which was
+b39f6bf6a9 on 28 Dec 2026. The package set the cache takes was built from 88dd4e96ad and says
+so in its `BUILT-FROM`, and `build.sh` takes a set only when that commit is the pin. The check
+was not loosened for this: the pin is the set's commit. The one commit between the two changes
+one file, a Rust test
+(`packages/system/VirtualServer/service/src/tests/adjuster_inside.rs`).
 
 ## What is not here yet
 
