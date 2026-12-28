@@ -36,9 +36,10 @@
 # builds: psinet.lock names it and tools/fetch.sh fetches, checks and
 # unpacks it. It is built from a copy of the pinned commit, out/src/<name>-
 # <pin>/ (git archive): nothing is written in the submodule. The SDK is
-# installed from the packs psinet.lock names (`psidk install --offline`),
-# never from the network, into out/sdk-work/, where its caches and scratch
-# are too. The tool is another party's program, so it is run
+# installed from the packs psinet.lock names (`psidk install --offline`,
+# with `--sdk units`: the profile such a project's pside.lock names), never
+# from the network, into out/sdk-work/, where its caches and scratch are
+# too. The tool is another party's program, so it is run
 #   - with the network closed and its writes held to out/sdk-work/ and the
 #     folder it makes, by the machine's own tool for that (macOS:
 #     sandbox-exec). A machine this script knows no such tool for is
@@ -211,10 +212,11 @@ from_psibase() { # <account> <folder of the tree> <the folder to make>
 
 # ---- the SDK ----------------------------------------------------------------
 
-sdk_name=psidk-0.2.0-rc.4
+sdk_release=0.2.0-rc.6
+sdk_name=psidk-$sdk_release
 sdk_tool=$top/out/sdk/$sdk_name-macos-arm64/psidk
 sdk_work=$top/out/sdk-work/$sdk_name
-sdk_packs=$top/out/fetched/psisdk-packs
+sdk_packs=$top/out/fetched/psisdk-packs-$sdk_release
 
 # Runs another party's program with the network closed, and with no write
 # under psinet's tree or the user's own folder but in out/sdk-work/ and in
@@ -255,7 +257,7 @@ from_sdk() { # <account> <submodule> <its pin> <the folder to make>
     export TMPDIR="$sdk_work/tmp" WASM_TOOLKIT_CACHE_DIR="$sdk_work/cache"
     if [ ! -d "$sdk_work/sdk" ]; then
         say "$1: installing the SDK from the packs of out/fetched/ (no network)"
-        closed "$sdk_work" "$sdk_tool" install --offline "$sdk_packs" --sdk rust \
+        closed "$sdk_work" "$sdk_tool" install --offline "$sdk_packs" --sdk units \
             --dest "$sdk_work/sdk" || refuse "$1: psidk did not install its SDK from $sdk_packs"
     fi
     say "$1: psidk build of $2 at $3 (network closed; --sandbox --max-memory 4GiB)"

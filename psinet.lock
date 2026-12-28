@@ -15,33 +15,51 @@
 #   unpack  (an archive that is unpacked) the folder under out/ it is
 #           unpacked into, which holds nothing else
 
-# PsiSDK 0.2 (release candidate 4): the build tool `psidk`, by itself.
-# The sha256 is the one the release's own SHA256SUMS gives.
-# (Release candidate 2, which this file named first, was taken down by its
-# publisher: its address answers 404.)
+# PsiSDK 0.2 (release candidate 6): the build tool `psidk`, by itself, for
+# each of the two machines. Each sha256 is the one the release's own
+# SHA256SUMS gives. (Release candidates 2 and 4, which this file named
+# before, were taken down by their publisher: their addresses answer 404.)
 [[file]]
-name = "psidk-0.2.0-rc.4-macos-arm64.tar.gz"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.2.0-rc.4/psidk-macos-arm64.tar.gz"
-sha256 = "5da410a8bf99dddda405d21c817b89bb4cb56bea64ab506ef73a5203c70f475b"
-bytes = 23290262
+name = "psidk-0.2.0-rc.6-macos-arm64.tar.gz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.2.0-rc.6/psidk-macos-arm64.tar.gz"
+sha256 = "f2eccb68e9e3f1802263eb81cfbd9c482c37db254175c8fd414a8c83be3efd7b"
+bytes = 23303275
 host = "macos-arm64"
-unpack = "sdk/psidk-0.2.0-rc.4-macos-arm64"
+unpack = "sdk/psidk-0.2.0-rc.6-macos-arm64"
 
-# What that tool installs from: the packs of PsiSDK 0.1 (release candidate
-# 1), which release 0.2 still names (its release.json). `psidk install
-# --offline out/fetched/psisdk-packs` reads them from the folder and checks
-# each against the hash compiled into the tool. The C++ pack
-# (psisdk-cpp.tar.xz) is not named: nothing here is built from C++ with it.
 [[file]]
-name = "psisdk-packs/psisdk-common.tar.xz"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.1.0-rc.1/psisdk-common.tar.xz"
-sha256 = "a396e720f10fa4ea4e7f617c799fecb2771d83e7913988a1ae282578207234fe"
-bytes = 21511108
+name = "psidk-0.2.0-rc.6-linux-x86_64.tar.gz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.2.0-rc.6/psidk-linux-x86_64.tar.gz"
+sha256 = "bc0e4100b236b726fc2951501851f8122f43d9f7f9556639787d94d5c94eb795"
+bytes = 27243133
+host = "linux-x86_64"
+unpack = "sdk/psidk-0.2.0-rc.6-linux-x86_64"
+
+# What that tool installs from: the packs of the same release. `psidk
+# install --sdk units --offline out/fetched/psisdk-packs-0.2.0-rc.6` reads
+# them from the folder and checks each against the hash compiled into the
+# tool. The units pack holds the profile the Dev Store is built with; by
+# the tool's README a units installation uses the Rust and common packs
+# too. Two files of the release are not named: the C++ pack
+# (psisdk-cpp.tar.xz), since nothing here is built from C++ with it, and
+# the release's own clpsi, since psinet builds clpsi from the pin.
+[[file]]
+name = "psisdk-packs-0.2.0-rc.6/psisdk-common.tar.xz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.2.0-rc.6/psisdk-common.tar.xz"
+sha256 = "3af0e7f512e772d7163774add48625771e7cd262475d185d528039257449f319"
+bytes = 17615876
 host = "any"
 
 [[file]]
-name = "psisdk-packs/psisdk-rust.tar.xz"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.1.0-rc.1/psisdk-rust.tar.xz"
-sha256 = "fb04b0fcc00b97bf072af5dd472c1b39d4c36ba004295fe4ca3064e1a5e05b17"
-bytes = 148706700
+name = "psisdk-packs-0.2.0-rc.6/psisdk-rust.tar.xz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.2.0-rc.6/psisdk-rust.tar.xz"
+sha256 = "23154015becedfe3877cdb70bbb680e55b651470855c2ddfc057adc86ff98fc6"
+bytes = 127237104
+host = "any"
+
+[[file]]
+name = "psisdk-packs-0.2.0-rc.6/psidk-units.tar.xz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.2.0-rc.6/psidk-units.tar.xz"
+sha256 = "985034c40b10d2bfc53c0d34a3d0310ed0c199cf101d38d76e8778d14fc2fc41"
+bytes = 10561704
 host = "any"
