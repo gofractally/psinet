@@ -46,12 +46,10 @@
 # checkers does the chain name (asked through the cache's clpsi, over the
 # socket). A question that gets no answer makes the exit status 1.
 #
-# `stop` stops that node by its process id and MOVES THE CHAIN'S FOLDER
-# ASIDE, to out/chain.before/psinet-first.<time>.<number of the run>: it is
-# never removed here, and stays until a person looks at it and removes it
-# (it holds the chain's database and the node's own files). Then it removes
-# four single files, each by its own name, through safe_remove (below): the
-# log, the two certificate files and the note of the chain's kind.
+# `stop` stops that node by its process id and removes the chain's folder,
+# the log, the two certificate files and the note of the chain's kind: each
+# by its own name, through safe_remove (below). A finished test chain is
+# removed, not kept: its folder can hold the key its node signed with.
 set -u
 export GIT_OPTIONAL_LOCKS=0
 here=$(cd "$(dirname "$0")" && pwd -P)
@@ -161,18 +159,14 @@ if [ "${1:-}" = stop ]; then
             say "no node of this chain runs as $pid"
         fi
     fi
-    # SAFE: nothing is removed. The chain's folder is moved to out/chain.before/
-    # under its name, the time and this run's number; a person removes it.
-    if [ -d "$chain" ]; then
-        chain_before=$top/out/chain.before/psinet-first.$(date +%Y%m%d-%H%M%S).$$
-        mkdir -p "$top/out/chain.before" || refuse "could not make out/chain.before"
-        [ ! -e "$chain_before" ] || refuse "$chain_before is there already"
-        mv "$chain" "$chain_before" || refuse "could not move $chain to $chain_before"
-        say "moved $chain aside: it is now $chain_before"
-    fi
+    # SAFE: the chain's folder is out/chain/psinet-first, named here in full.
+    # safe_remove takes a real folder of that last name below this out/ only.
+    not_removed=0
+    { [ ! -e "$chain" ] && [ ! -L "$chain" ]; } ||
+        { safe_remove folder "$chain" psinet-first && say "removed $chain"; } ||
+        not_removed=$((not_removed + 1))
     # SAFE: four single files, each named here in full. safe_remove takes a
     # plain file of that last name below this psinet's out/, and nothing else.
-    not_removed=0
     [ ! -e "$log" ] || { safe_remove file "$log" boot.log && say "removed $log"; } ||
         not_removed=$((not_removed + 1))
     [ ! -e "$cert" ] || { safe_remove file "$cert" tls-cert.pem && say "removed $cert"; } ||
@@ -182,8 +176,8 @@ if [ "${1:-}" = stop ]; then
     [ ! -e "$kind" ] || { safe_remove file "$kind" kind && say "removed $kind"; } ||
         not_removed=$((not_removed + 1))
     [ "$not_removed" -eq 0 ] ||
-        refuse "$not_removed of the chain's files were not removed: what was said above" \
-            "says which and why"
+        refuse "$not_removed of the chain's folder and files were not removed: what was" \
+            "said above says which and why"
     exit 0
 fi
 
@@ -335,6 +329,5 @@ else
     say "clpsi DID NOT READ the chain's key checkers (out/boot.log says why)"
     failed=$((failed + 1))
 fi
-say "node $pid, a chain of $of, in $chain. To stop it and set its folder aside:" \
-    "sh tools/boot.sh stop"
+say "node $pid, a chain of $of, in $chain. To stop and remove it: sh tools/boot.sh stop"
 [ "$failed" -eq 0 ] || exit 1

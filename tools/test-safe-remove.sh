@@ -173,6 +173,13 @@ ln -s "$top" "$test_scratch/via-outside" || exit 1
 ln -s "$test_scratch/real2" "$test_scratch/via-inside" || exit 1
 ln -s "$test_scratch/plain" "$test_scratch/link-to-file" || exit 1
 ln -s "$top/README.md" "$test_scratch/file-link-outside" || exit 1
+# A made-up chain's folder, as tools/boot.sh names one, with a file named as
+# a node's config is (the line in it is made up: no key), and a link to the
+# folder above it.
+mkdir -p "$test_scratch/chain/psinet-first/db" || exit 1
+echo "made-up = yes" > "$test_scratch/chain/psinet-first/config"
+echo kept > "$test_scratch/chain/psinet-first/db/a-file"
+ln -s "$test_scratch/chain" "$test_scratch/chain-link" || exit 1
 
 # ---- 3. what is refused -----------------------------------------------------
 
@@ -215,6 +222,8 @@ test_lines=$(
         "$test_scratch/real/" real
     test_refused "a folder: a plain file is there" folder "$test_scratch/plain" plain
     test_refused "a folder: nothing is there" folder "$test_scratch/absent" absent
+    test_refused "a folder: a made-up chain's folder, reached through a link" folder \
+        "$test_scratch/chain-link/psinet-first" psinet-first
     test_refused "a kind that is neither folder nor file" tree "$test_scratch/real" real
     test_refused "a file: an empty value" file "" some-name
     test_refused "a file: a real file outside out/" file "$top/README.md" README.md
@@ -243,6 +252,7 @@ else
 fi
 for test_kept in "$test_scratch/real/inside/a-file" "$test_scratch/real2/keep" \
         "$test_scratch/real2/sub" "$test_scratch/plain" "$top/tools/test-safe-remove.sh" \
+        "$test_scratch/chain/psinet-first/config" "$test_scratch/chain/psinet-first/db/a-file" \
         "$top/README.md" "$top/psibase.lock"; do
     [ -e "$test_kept" ] || test_bad "$test_kept IS GONE"
 done
@@ -261,12 +271,18 @@ if safe_remove file "$test_scratch/plain" plain && [ ! -e "$test_scratch/plain" 
 else
     test_bad "a plain file this run made was NOT removed"
 fi
+if safe_remove folder "$test_scratch/chain/psinet-first" psinet-first &&
+        [ ! -e "$test_scratch/chain/psinet-first" ] && [ -d "$test_scratch/chain" ]; then
+    test_ok "taken whole: a made-up chain's folder, with a config file and a folder in it"
+else
+    test_bad "a made-up chain's folder was NOT removed whole, or the folder above it is gone"
+fi
 [ -e "$test_scratch/real2/keep" ] && [ -L "$test_scratch/link-to-file" ] ||
     test_bad "something beside what was named is gone from the scratch folder"
 # The scratch folder itself. It holds links to tools/, to the top of psinet
 # and to README.md: rm takes the links and never what they point to.
 if safe_remove folder "$test_scratch" "test-safe-remove.$$" && [ ! -e "$test_scratch" ]; then
-    test_ok "taken: the scratch folder of this run (it held six links)"
+    test_ok "taken: the scratch folder of this run (it held seven links)"
 else
     test_bad "the scratch folder of this run was NOT removed: $test_scratch"
 fi

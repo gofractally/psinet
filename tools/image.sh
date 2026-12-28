@@ -3,8 +3,7 @@
 #
 #   tools/image.sh make <name> <set> [<account>...]
 #   tools/image.sh start <name>
-#   tools/boot.sh stop          stops the chain `start` left (its folder is
-#                               moved aside, to out/chain.before/)
+#   tools/boot.sh stop          stops and removes the chain `start` left
 #
 # AN IMAGE IS FOR TESTS AND BENCHMARKS. It is the state of a chain at one
 # block, in one file, with the key that signs the chain's blocks beside it,
@@ -20,8 +19,7 @@
 # the pin's own program, psinode-rs-create-snapshot, which reads the stopped
 # node's database and takes the newest state the producer signed. It prints
 # the chain id, the image's block, the file's length and sha256, and the
-# code each account runs. Then it stops the chain as `boot.sh stop` does:
-# the chain's folder is moved aside, to out/chain.before/, not removed.
+# code each account runs. Then it removes the chain, as `boot.sh stop` does.
 #
 #   out/images/<name>/snapshot    the image: the file the pin's program wrote
 #   out/images/<name>/block.key   the key, which only its owner can read
@@ -56,7 +54,7 @@
 # psinode-rs-load-snapshot, gives it the image's key in the same way, and
 # starts the cache's node on it: a test node, on the host and the port of
 # tools/boot.sh and in the same folder (out/chain/psinet-first), so there is
-# still one chain at a time, and `boot.sh stop` stops it. It prints the
+# still one chain at a time, and `boot.sh stop` removes it. It prints the
 # chain id and the head, as the program that loaded says them and as the
 # running chain answers, and the code each account runs, each held against
 # the image's note; one that differs makes the exit status 1.
@@ -184,7 +182,7 @@ fi
 fail() {
     echo "image: FAILED: $*" >&2
     echo "image: the chain is left as it is; out/boot.log and the node's log in" \
-        "out/chain/psinet-first say more. To stop it: sh tools/boot.sh stop" >&2
+        "out/chain/psinet-first say more. To stop and remove it: sh tools/boot.sh stop" >&2
     [ ! -e "$image.part" ] || echo "image: out/images/$name.part is left too, with the" \
         "key that was made for it: look, then remove that folder" >&2
     exit 1
@@ -437,7 +435,7 @@ make_image() {
         echo "$codes"
     } > "$image.part/IMAGE" || fail "could not write the image's note"
     mv "$image.part" "$image" || fail "could not put out/images/$name in place"
-    sh "$here/boot.sh" stop || refuse "the image is made, and the chain was not stopped"
+    sh "$here/boot.sh" stop || refuse "the image is made, and the chain was not removed"
 
     say "the image $name: out/images/$name/"
     say "    chain id  $id"
@@ -518,7 +516,7 @@ start_image() {
         "its process did not boot): the head stays at block $was_block until then"
     say "AN IMAGE HOLDS NO PAGES: this chain runs the accounts' code and answers 500 for a" \
         "page of any account"
-    say "To stop it and set its folder aside: sh tools/boot.sh stop"
+    say "To stop and remove it: sh tools/boot.sh stop"
     [ "$wrong" -eq 0 ] || exit 1
 }
 
