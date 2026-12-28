@@ -9,8 +9,12 @@
 # tools/build.sh) and every file the manifest lists is in it with the sha256
 # the manifest gives; it says which file is missing or differs. A file of the
 # folder that the manifest does not list is named, and not read.
-# It also says which parts the manifest records: a cache with one part is as
-# its manifest says, and is not whole.
+# It also says which parts the manifest records: a cache with one part, or
+# without one of the three programs, is as its manifest says, and is not
+# whole.
+#
+# A cache of an EDITED tree (out/cache/edited, made by `build.sh --edited`)
+# is checked the same way, and said to be one. It is never an official set.
 #
 # THE OFFICIAL SET. When psibase.lock records an official set of the cache's
 # commit (the tables [official...], described in the lock), each file of the
@@ -53,10 +57,22 @@ fi
 commit=$(awk '$1 == "commit" { print $2; exit }' "$manifest")
 [ -n "$commit" ] || { echo "check-outputs: REFUSED: $manifest names no commit"; exit 1; }
 echo "check-outputs: $folder"
-echo "check-outputs: psibase $commit"
+edited=0
+! grep -q '^EDITED ' "$manifest" || edited=1
+if [ "$edited" = 1 ]; then
+    differs=$(awk '$1 == "differs" { print $2; exit }' "$manifest")
+    echo "check-outputs: an EDITED tree: psibase/ as it stood at $commit," \
+        "where $differs files differ from that commit"
+else
+    echo "check-outputs: psibase $commit"
+fi
 case $(basename "$folder") in
-    "$commit") ;;
     *[!0-9a-f]*) ;;
+    "$commit")
+        [ "$edited" = 0 ] || {
+            echo "check-outputs: REFUSED: the cache of an edited tree, in a commit's folder"
+            exit 1
+        } ;;
     *) echo "check-outputs: REFUSED: the folder's name is another commit than its manifest's"
         exit 1 ;;
 esac
@@ -64,6 +80,18 @@ whole=1
 for part in programs packages; do
     line=$(awk -v p="$part" '$1 == p { sub(/^[^ ]+ /, ""); print; exit }' "$manifest")
     [ -n "$line" ] || whole=0
+    if [ "$part" = programs ] && [ -n "$line" ]; then
+        lacks=
+        for program in rust/rust-node-target/release/psinode-rs rust/release/psibase \
+                rust/release/clpsi; do
+            awk -v f="$program" '$1 == "sha256" && $3 == f { found = 1 }
+                END { exit !found }' "$manifest" || lacks="$lacks ${program##*/}"
+        done
+        [ -z "$lacks" ] || {
+            line="LACKS$lacks: $line"
+            whole=0
+        }
+    fi
     echo "check-outputs:   $part: ${line:-NOT THERE}"
 done
 
@@ -111,6 +139,11 @@ echo "check-outputs: ok: $held files as the manifest says$note"
 
 # ---- the official set, when the lock records one --------------------------
 
+if [ "$edited" = 1 ]; then
+    echo "check-outputs: an edited tree is never an official set: nothing is compared with one"
+    [ "$official" -eq 0 ] || { echo "check-outputs: REFUSED: --official"; exit 1; }
+    exit 0
+fi
 recorded=$(value official commit)
 if [ -z "$recorded" ]; then
     echo "check-outputs: the lock records no official set: nothing is compared with one"

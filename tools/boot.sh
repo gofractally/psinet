@@ -1,42 +1,56 @@
 #!/bin/sh
-# Boots one test chain on this machine from the cache of the pin, with
-# psibase's own boot script, and asks it two questions.
+# Boots one test chain on this machine from a cache, with psibase's own boot
+# script, and asks it three questions.
 #
-#   tools/boot.sh <set> [<package>...]
-#   tools/boot.sh stop
+#   tools/boot.sh <set> [<package>...]            from the cache of the pin
+#   tools/boot.sh --edited <set> [<package>...]   from the cache of the
+#                                                 edited tree
+#   tools/boot.sh stop                            either kind
 #
 #   <set>      the package set the chain is booted with (Minimal, ...)
 #   <package>  packages of the cache installed after the boot, one at a
 #              time. One that is refused is named, the others go on, and
 #              the exit status is 1.
 #
-# The cache is out/cache/<pinned commit>/, which tools/build.sh fills. The
-# boot script is the pinned tree's own, psibase/tools/page-load/boot-chain.sh:
-# it is read there and writes nothing there.
-#
-# NOTHING OF TWO COMMITS IS MIXED. The run is refused unless the pin of
-# psibase.lock, the commit psibase/ is at and the commit of the cache's
+# THE PIN. The cache is out/cache/<pinned commit>/, which tools/build.sh
+# fills. The boot script is the pinned tree's own,
+# psibase/tools/page-load/boot-chain.sh: it is read there and writes nothing
+# there. NOTHING OF TWO COMMITS IS MIXED: the run is refused unless the pin
+# of psibase.lock, the commit psibase/ is at and the commit of the cache's
 # manifest are one commit; unless the cache holds both parts and every file
 # is what the manifest says (tools/check-outputs.sh); and unless the boot
 # scripts of psibase/ are as that commit has them.
 #
+# THE EDITED TREE (--edited). The cache is out/cache/edited/, which
+# `tools/build.sh --edited` fills from psibase/ as it stood; it is used only
+# when this is asked for. The boot script is the one of the copy that was
+# built, out/src/edited/ (the edit may be in it). The run says that the
+# chain is of an EDITED tree, how many files differ from the commit and the
+# first of them, and, when the packages of that cache are the pin's, that
+# the edit is not in them.
+#
 # The chain: https://$PSINET_HOST:$PSINET_PORT (psinet-first.localhost,
-# 8921), a TEST node, in out/chain/psinet-first. The certificate for the host
-# name is made by psibase's script in out/chain/ and signed by the developer
-# certificate authority of this machine ($PSIBASE_CA, ~/.psibase-dev-ca).
-# BOOT_KEY and PSINODE_ARGS are passed on to psibase's script, which says
-# what they are.
+# 8921), a TEST node, in out/chain/psinet-first. There is one chain at a
+# time, of either kind: a second boot is refused until `stop`. The
+# certificate for the host name is made by psibase's script in out/chain/
+# and signed by the developer certificate authority of this machine
+# ($PSIBASE_CA, ~/.psibase-dev-ca). BOOT_KEY and PSINODE_ARGS are passed on
+# to psibase's script, which says what they are.
 #
 # Everything the boot prints goes to out/boot.log, which holds the node's
 # one-time admin password: it is not shown, and `stop` deletes it.
 #
-# The two questions: does the chain's head move (asked twice over the node's
-# own socket), and what does the node's sign-up service answer a visitor
-# (asked through the port, as psibase's boot script asks it).
+# The three questions: does the chain's head move (asked twice over the
+# node's own socket); what does the node's sign-up service answer a visitor
+# (asked through the port, as psibase's boot script asks it); and which key
+# checkers does the chain name (asked through the cache's clpsi, over the
+# socket). A question that gets no answer makes the exit status 1.
 #
 # `stop` stops that node by its process id and removes the chain's folder,
-# the log and the two certificate files, each by its exact path.
+# the log, the two certificate files and the note of the chain's kind, each
+# by its exact path.
 set -u
+export GIT_OPTIONAL_LOCKS=0
 here=$(cd "$(dirname "$0")" && pwd -P)
 top=$(cd "$here/.." && pwd -P)
 host=${PSINET_HOST:-psinet-first.localhost}
@@ -45,6 +59,7 @@ chain=$top/out/chain/psinet-first
 log=$top/out/boot.log
 cert=$top/out/chain/tls-cert.pem
 key=$top/out/chain/tls-key.pem
+kind=$top/out/chain/kind
 ca=${PSIBASE_CA:-$HOME/.psibase-dev-ca}
 say() { echo "boot: $*"; }
 refuse() { echo "boot: REFUSED: $*" >&2; exit 1; }
@@ -64,46 +79,104 @@ if [ "${1:-}" = stop ]; then
         fi
     fi
     [ ! -d "$chain" ] || { rm -r "$chain" && say "removed $chain"; }
-    for f in "$log" "$cert" "$key"; do
+    for f in "$log" "$cert" "$key" "$kind"; do
         [ ! -f "$f" ] || { rm "$f" && say "removed $f"; }
     done
     exit 0
 fi
 
-usage="usage: boot.sh <set> [<package>...]   |   boot.sh stop"
+usage="usage: boot.sh [--edited] <set> [<package>...]   |   boot.sh stop"
+edited=0
+if [ "${1:-}" = --edited ]; then
+    edited=1
+    shift
+fi
 set_name=${1:?$usage}
 shift
+case $set_name in
+    -*) refuse "$usage" ;;
+esac
 
 lock=$top/psibase.lock
 pin=$(awk '/^\[/ { t = ($0 == "[pin]") }
     t && $1 == "commit" { split($0, a, "\""); print a[2]; exit }' "$lock")
-[ -n "$pin" ] || refuse "$lock names no pinned commit"
+case $pin in
+    "" | *[!0-9a-f]*) refuse "$lock names no pinned commit" ;;
+esac
 tree=$top/psibase
-[ -e "$tree/.git" ] || refuse "psibase/ is empty. First: git submodule update --init psibase"
-at=$(git -C "$tree" rev-parse HEAD) || refuse "psibase/ is not a git tree"
-[ "$at" = "$pin" ] || refuse "psibase/ is at $at; psibase.lock pins $pin"
-cache=$top/out/cache/$pin
-manifest=$cache/MANIFEST
-[ -f "$manifest" ] || refuse "there is no cache of the pin ($pin). First: sh tools/build.sh"
-from=$(awk '$1 == "commit" { print $2; exit }' "$manifest")
-[ "$from" = "$pin" ] || refuse "the manifest of $cache says commit '$from', not the pin"
+if [ "$edited" = 1 ]; then
+    cache=$top/out/cache/edited
+    manifest=$cache/MANIFEST
+    build="sh tools/build.sh --edited"
+    [ -f "$manifest" ] ||
+        refuse "there is no cache of the edited tree (out/cache/edited). First: $build"
+    grep -q '^EDITED ' "$manifest" || refuse "$manifest does not say that it is of an edited tree"
+    from=$(awk '$1 == "commit" { print $2; exit }' "$manifest")
+    # The copy that was built holds the boot script. It must be the copy the
+    # manifest was written for: a build that stopped early leaves a newer one.
+    copy=$top/out/src/edited
+    was=$(awk '$1 == "commit" || $1 == "differs" || $1 == "module" || $1 == "differ"' \
+        "$manifest")
+    [ -f "$copy.lists/state" ] && [ "$(cat "$copy.lists/state")" = "$was" ] ||
+        refuse "out/src/edited is not the copy this cache was built from: a later" \
+            "build did not finish. Run again: $build"
+    script=$copy/tools/page-load/boot-chain.sh
+else
+    [ -e "$tree/.git" ] ||
+        refuse "psibase/ is empty. First: git submodule update --init psibase"
+    at=$(git -C "$tree" rev-parse HEAD) || refuse "psibase/ is not a git tree"
+    [ "$at" = "$pin" ] || refuse "psibase/ is at $at; psibase.lock pins $pin." \
+        "(A tree that is not the pin is built and booted with --edited)"
+    cache=$top/out/cache/$pin
+    manifest=$cache/MANIFEST
+    build="sh tools/build.sh"
+    [ -f "$manifest" ] || refuse "there is no cache of the pin ($pin). First: $build"
+    ! grep -q '^EDITED ' "$manifest" || refuse "$manifest is of an edited tree, not of the pin"
+    from=$(awk '$1 == "commit" { print $2; exit }' "$manifest")
+    [ "$from" = "$pin" ] || refuse "the manifest of $cache says commit '$from', not the pin"
+    script=$tree/tools/page-load/boot-chain.sh
+    git -C "$tree" diff --quiet HEAD -- tools/page-load tools/signup ||
+        refuse "the boot scripts of psibase/ are not as the pin has them." \
+            "(A tree with edits is built and booted with --edited)"
+fi
 for part in programs packages; do
     awk -v p="$part" '$1 == p { found = 1 } END { exit !found }' "$manifest" ||
-        refuse "the cache of the pin holds no $part. First: sh tools/build.sh"
+        refuse "the cache holds no $part. First: $build"
 done
-script=$tree/tools/page-load/boot-chain.sh
+for program in rust/rust-node-target/release/psinode-rs rust/release/psibase \
+        rust/release/clpsi; do
+    awk -v f="$program" '$1 == "sha256" && $3 == f { found = 1 } END { exit !found }' \
+        "$manifest" || refuse "the cache lacks the program $program. First: $build programs"
+done
 [ -f "$script" ] || refuse "no boot script at $script"
-git -C "$tree" diff --quiet HEAD -- tools/page-load tools/signup ||
-    refuse "the boot scripts of psibase/ are not as the pin has them"
-[ ! -e "$log" ] && [ ! -e "$cert" ] && [ ! -e "$key" ] ||
-    refuse "$log or a certificate is there: an earlier chain was not stopped (boot.sh stop)"
+if [ -e "$log" ] || [ -e "$cert" ] || [ -e "$key" ] || [ -e "$kind" ]; then
+    up=$(cat "$kind" 2> /dev/null)
+    refuse "a chain is up, or was not stopped${up:+ (it is of $up)}. First: boot.sh stop"
+fi
 [ -f "$ca/ca.pem" ] && [ -f "$ca/ca.key" ] ||
     refuse "no developer certificate authority in $ca (ca.pem, ca.key):" \
         "psibase's boot script signs the chain's certificate with it"
 
 sh "$here/check-outputs.sh" "$cache" "$lock" || refuse "the cache is not what its manifest says"
 
+if [ "$edited" = 1 ]; then
+    differs=$(awk '$1 == "differs" { print $2; exit }' "$manifest")
+    say "THIS CHAIN IS OF AN EDITED TREE: psibase/ as it stood at $from," \
+        "where $differs files differ from that commit"
+    awk '$1 == "differ" { sub(/^differ [^ ]+  /, ""); print "boot:     " $0 }' "$manifest" |
+        sed -n '1,5p'
+    [ "$differs" -le 5 ] || say "    ... (out/cache/edited/MANIFEST names them all)"
+    case $(awk '$1 == "packages" { print $2, $3; exit }' "$manifest") in
+        "THE PIN'S") say "the packages are the pin's: the edit is not in them" ;;
+    esac
+    of="the EDITED tree"
+else
+    of="the pin $pin"
+fi
+say "boot script: ${script#"$top"/}"
+
 mkdir -p "$top/out/chain" "$top/out/tmp"
+echo "$of" > "$kind"
 say "booting $set_name on https://$host:$port (the output is in out/boot.log)"
 # The node and what it reads are the cache's, whatever the caller's
 # environment names.
@@ -149,5 +222,16 @@ answer=$(curl -sS --max-time 20 --cacert "$ca/ca.pem" \
     --resolve "x-signup.$host:$port:127.0.0.1" "https://x-signup.$host:$port/status" 2>&1) ||
     refuse "the sign-up service did not answer through the port: $answer. Then: boot.sh stop"
 say "the sign-up service answers: $answer"
-say "node $pid, chain $chain. To stop and remove it: sh tools/boot.sh stop"
+
+# The third question, through the cache's own terminal client (always by its
+# path in the cache, never by its name): which key checkers the chain names.
+# It needs no sign-in and no vault, and keeps nothing.
+if checkers=$(CLPSI_HOME="$top/out/tmp/clpsi" "$cache/rust/release/clpsi" \
+        -a "http://$host/" --proxy "unix:$chain/socket" checkers 2>> "$log"); then
+    say "clpsi reads the chain's key checkers:" $(echo "$checkers" | awk '{ print $1 }')
+else
+    say "clpsi DID NOT READ the chain's key checkers (out/boot.log says why)"
+    failed=$((failed + 1))
+fi
+say "node $pid, a chain of $of, in $chain. To stop and remove it: sh tools/boot.sh stop"
 [ "$failed" -eq 0 ] || exit 1
