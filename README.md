@@ -183,7 +183,10 @@ every file is what the manifest says.
 
 Then it asks the chain three questions: whether its head moves (asked twice, over the node's own
 socket); what the node's sign-up service answers a visitor through the port; and, through the
-cache's `psicl`, which key checkers the chain names (a read that needs no sign-in).
+cache's `psicl`, which key checkers the chain names (a read that needs no sign-in). `psicl`
+is the terminal client's name since this pin. It ends with status 2 while a variable of its
+earlier name is set ("psicl: CLPSI_HOME is set, and its name is PSICL_HOME now. Rename it, or
+unset it."), so on a machine that still sets one this question gets no answer.
 
 The chain is a test node at `https://psinet-first.localhost:8921` (`PSINET_HOST`,
 `PSINET_PORT`), in `out/chain/psinet-first`. There is one chain at a time: a second boot is
@@ -324,8 +327,8 @@ after a refusal `run-lines.sh` finds no file to run.
 ### `tools/image.sh`: an image of a test chain, and a chain started from one
 
 ```sh
-sh tools/image.sh make h88-dev DevDefault
-sh tools/image.sh start h88-dev
+sh tools/image.sh make c255-dev DevDefault
+sh tools/image.sh start c255-dev
 sh tools/boot.sh stop
 ```
 
@@ -384,26 +387,33 @@ and kept in the chain's folder, in a file only its owner can read
 (`out/chain/psinet-first/admin-enroll-password.txt`); it is printed nowhere and goes with the
 folder. For this `start` needs bash and python3, as psibase's script does.
 
-What a chain started from an image is, as run on 28 Dec 2026 at psibase 88dd4e96ad with the
-three commands above (an image of `DevDefault` with the two accounts of the formula: 26895395
-bytes, of block 62; `make` took 88 seconds, each of three starts 5 or 6). Every answer was
-held against a chain of `boot.sh DevDefault` from the same cache, on which the same deploy
-lines had been run:
+What a chain started from an image is, as run on 28 Dec 2026 at psibase c255d855f1 with the
+three commands above (an image of `DevDefault` with the two accounts of the formula: 26900001
+bytes, of block 62; `make` took 87 seconds, `start` 6). Every answer was held against a
+chain of `boot.sh DevDefault` from the same cache, on which the same deploy lines had been
+run:
 
-- **It makes blocks at once.** The first block after the image's was seen 2.1 and 2.7
-  seconds after `start` began (two starts, the head read every 0.1 second); the head then
-  moved a block a second. The node's log says: "--skip-consensus-record-wait was given: it
-  signs without waiting, on its operator's word that it has signed nothing that is still
-  undecided". An action sent as the producer's account answered "Ok" in 2 seconds, and a
-  query read its row back.
+- **It makes blocks at once.** The first block after the image's was seen 3.0 seconds after
+  `start` began (the head read every 0.1 second; 2.1 and 2.7 seconds in two starts at the
+  pin before); the head then moved a block a second. The node's log says:
+  "--skip-consensus-record-wait was given: it signs without waiting, on its operator's word
+  that it has signed nothing that is still undecided". An action sent as the producer's
+  account answered "Ok" in 2 seconds, and a query read its row back.
+- **A transaction is billed in two calls.** `transact`, asked which service bills
+  (`getBillingService`), answers `vserver`, the service of the package `VirtualServer`, which
+  `DevDefault` carries. The record of one transaction that made an account (`psibase create
+  ... --trace json`) holds 25 calls, the same on both chains, among them these in this
+  order: `vserver::startTransaction` before the first check of an authority, then the
+  transaction's own actions, `cpu-limit::getCpuTime`, `vserver::endTransaction` and
+  `events::saveMerkle`.
 - **It has its pages.** The snapshot file of this pin carries the bytes of the file store's
-  replicated chunks (the loading program said: 511 chunks, 13455836 bytes).
+  replicated chunks (the loading program said: 511 chunks, 13457172 bytes).
 - **To a visitor it is a chain of `boot.sh`.** Eleven addresses were asked of both chains in
   three ways (through the port with nothing that says who asks; over the node's socket; over
   the socket as the node itself), and every answer was the same on both: the status, the
   number of bytes and the kind. A visitor gets 401, "sign-in required", for the pages of
   `accounts`, `ipfs`, `perms` and the Dev Store (its page and its script), and for
-  `producers` and `brotli-svc`, which have no page; and 200 for Home's page (3505 bytes),
+  `producers` and `brotli-svc`, which have no page; and 200 for Home's page (3507 bytes),
   the supervisor's (786), `common-lib.js` of `common-api` (86448) and the page of `x-admin`
   (580). Asked as the node itself, the pages that are 401 to a visitor are there: those of
   `accounts` (887 bytes), `ipfs` (534), `perms` (201) and the Dev Store (513, and its script
@@ -502,7 +512,7 @@ takes a set only when that commit is the pin.
   formula needs it today.
 - **The schema of a deployed service is registered by a line of its own.** psibase's deploy
   registers none (<https://github.com/gofractally/psibase/issues/3537>), so
-  `deploy-lines.sh` adds a line that sends `packages.setSchema`. At psibase 88dd4e96ad the
+  `deploy-lines.sh` adds a line that sends `packages.setSchema`. At psibase c255d855f1 the
   seven lines of the two accounts ran on a chain booted with `DevDefault`, and again when
   the image was made. The Dev Store's account was made, and its folder (32 files, with the
   query service `+1`, the client plugin and the `source/` folder the SDK adds) was uploaded

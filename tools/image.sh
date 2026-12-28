@@ -97,7 +97,7 @@
 # (out/chain/psinet-first/admin-enroll-password.txt). It is never printed and
 # is on no command line, and `boot.sh stop` removes it with the folder.
 # For this `start` needs bash and python3, which psibase's script needs.
-# AT psibase 88dd4e96ad psibase's script does not open sign-up, on a chain
+# AT psibase c255d855f1 psibase's script does not open sign-up, on a chain
 # of tools/boot.sh as on this one: it asks the chain's service `genesis`
 # for the network's token, and no package set of that pin has the service.
 # The sign-up service then names its provider and its inviting account and
@@ -502,7 +502,7 @@ make_image() {
 # THE NODE'S OWN THINGS, which are in no image: what psibase's boot script
 # (psibase/tools/page-load/boot-chain.sh) puts on a node after a boot, put on
 # the node of `start` by the same calls in the same order. The lines named
-# are that script's at psibase 88dd4e96ad. (The one-time password of the
+# are that script's at psibase c255d855f1. (The one-time password of the
 # admin page, :128-133 and :211, is made before the node starts: see
 # start_image.)
 node_things() {
