@@ -76,6 +76,8 @@
 # build (CMake) in the copy: the target `package-index`, which is index.json
 # and every package it names. That build needs many tools; they are looked
 # for before anything is started, and each one missing is named.
+# So far this was run on macOS (Apple silicon) only, and through --target:
+# the same steps, with the copy into the cache left out.
 # psibase's build starts builds of its own (cargo, make, ninja, yarn):
 # PSINET_JOBS bounds the outer one only; CMAKE_BUILD_PARALLEL_LEVEL and
 # CARGO_BUILD_JOBS, read by psibase's build and by cargo, bound most of the
@@ -271,13 +273,14 @@ record() { # <part> <what built it...>
                 part_sums "$p"
             fi
         done
-    } | write_manifest
+    } | write_manifest || exit 1
 }
 forget() { # <part>: out of the manifest and out of the cache
     d=$(part_folder "$1")
     [ ! -f "$manifest" ] || awk -v p="$1" -v d="$d/" '
         $1 == p || ($1 == "sha256" && index($3, d) == 1) { next }
-        $1 == "programs" || $1 == "packages" || $1 == "sha256"' "$manifest" | write_manifest
+        $1 == "programs" || $1 == "packages" || $1 == "sha256"' "$manifest" | write_manifest ||
+        exit 1
     [ ! -e "$cache/$d" ] || rm -r "$cache/$d" || refuse "could not remove $cache/$d"
 }
 programs_missing() { # the programs the cache does not hold, by the manifest
@@ -307,7 +310,15 @@ fresh_folder() { # <part>: its folder of the cache must not be there half made
 packages_kind() { # of the edited cache: none, built (from the tree), pins, other-pins
     case $(part_line packages) in
         "") echo none ;;
-        "THE PIN'S ($pin)"*) echo pins ;;
+        "THE PIN'S ($pin)"*)
+            # (the pin's, while they are the files the pin's cache holds now)
+            pins_manifest=$top/out/cache/$pin/MANIFEST
+            if [ -f "$pins_manifest" ] && [ "$(part_sums packages)" = "$(awk '
+                    $1 == "sha256" && index($3, "share/") == 1' "$pins_manifest")" ]; then
+                echo pins
+            else
+                echo other-pins
+            fi ;;
         "THE PIN'S"*) echo other-pins ;;
         *) echo built ;;
     esac
@@ -804,7 +815,7 @@ if [ "$edited" = 1 ]; then
     [ "$(manifest_state)" = "$state" ] || stale=1
     if [ "$(packages_kind)" = other-pins ]; then
         forget packages
-        say "packages: taken out of the edited cache: they were another pin's"
+        say "packages: taken out of the edited cache: they are not what the pin's cache holds"
     fi
     # The packages part is of the kind that is asked for, or it is made again.
     kind=$(packages_kind)
@@ -835,7 +846,7 @@ if [ "$edited" = 1 ]; then
         done
         # The manifest is of the tree as it is now, whatever is built below.
         { [ ! -f "$manifest" ] || awk '$1 == "programs" || $1 == "packages" ||
-            $1 == "sha256"' "$manifest"; } | write_manifest
+            $1 == "sha256"' "$manifest"; } | write_manifest || exit 1
     elif [ "$remake" = 1 ]; then
         forget packages
         say "packages: taken out of the edited cache: the other kind is asked for"
