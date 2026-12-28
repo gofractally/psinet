@@ -292,7 +292,9 @@ changed. Who (`--sender`) and where (`--api`, `--proxy`) are on every line. No k
 line: on a test chain booted without a key nothing signs, and the lines do not yet say who
 signs on a chain where something does.
 
-`deploy-lines.sh <account>...` makes the lines of those accounts only.
+`deploy-lines.sh <account>...` makes the lines of those accounts only. An account gets lines
+only when its folder is there and its `.from` says it was built at the pin the formula gives
+the account now: a folder left from the pin before is refused, and no line is written.
 
 ## An image, for tests
 

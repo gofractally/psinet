@@ -34,6 +34,12 @@
 # NO KEY IS ON A LINE: on a chain booted without a key nothing signs. A
 # chain whose accounts hold keys needs lines that say who signs, and these
 # do not yet.
+#
+# NOTHING OF TWO COMMITS IS MIXED. An account gets its lines only when its
+# folder is there and the note beside it (out/accounts/<account>.from,
+# written by tools/accounts.sh) says that it was built at the pin the
+# formula gives the account now. A folder left from the pin before is
+# refused, and so is an account that was never built: no line is written.
 set -u
 here=$(cd "$(dirname "$0")" && pwd -P)
 top=$(cd "$here/.." && pwd -P)
@@ -55,12 +61,13 @@ esac
 tool=out/cache/$pin/rust/release/psibase
 node="--api http://$host/ --proxy unix:out/chain/psinet-first/socket"
 
-# The tables of the formula, a line each: account, new ("yes" or "-").
+# The tables of the formula, a line each: account, new ("yes" or "-"), pin.
 tables() {
     awk '
         function out() {
-            if (seen) print (account == "" ? "-" : account), (new == "" ? "-" : new)
-            account = new = ""
+            if (seen) print (account == "" ? "-" : account), (new == "" ? "-" : new),
+                (pin == "" ? "-" : pin)
+            account = new = pin = ""
         }
         /^\[\[account\]\]/ { out(); seen = 1; next }
         /^\[/ { out(); seen = 0; next }
@@ -71,6 +78,7 @@ tables() {
             sub(/".*$/, "", value)
             if (key == "account") account = value
             if (key == "new") new = value
+            if (key == "pin") pin = value
         }
         END { out() }' "$formula"
 }
@@ -87,13 +95,22 @@ asked="$*"
 found=0
 mkdir -p "$top/out" || refuse "could not make $top/out"
 : > "$lines.part" || refuse "could not write $lines.part"
-while read -r account new; do
+while read -r account new at_pin; do
     [ -n "$account" ] || continue
     wanted "$account" || continue
     found=$((found + 1))
     case $account in
         - | *[!a-z0-9-]*) refuse "formula.toml: '$account' is not an account's name" ;;
     esac
+    note=$top/out/accounts/$account.from
+    [ -d "$top/out/accounts/$account" ] && [ -f "$note" ] ||
+        refuse "there is no folder out/accounts/$account with its note beside it." \
+            "First: sh tools/accounts.sh $account"
+    built_at=$(awk '$1 == "pin" { print $2; exit }' "$note")
+    [ "$built_at" = "$at_pin" ] ||
+        refuse "out/accounts/$account was built at '$built_at'; formula.toml pins" \
+            "$account at $at_pin. Nothing of two commits is mixed: no line was" \
+            "written. First: sh tools/accounts.sh $account"
     case $new in
         yes) echo "$tool create $account --insecure $node" ;;
         -) ;;
