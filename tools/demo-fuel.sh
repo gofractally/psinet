@@ -5,6 +5,7 @@
 #   tools/demo-fuel.sh        stage A, then stage B
 #   tools/demo-fuel.sh a      stage A alone
 #   tools/demo-fuel.sh b      stage B alone, on a chain stage A was run on
+#   tools/demo-fuel.sh c      stage C, on a chain BOOTED with the package Fuel
 #
 # FIRST, by hand:
 #   sh tools/accounts.sh fuel            builds out/accounts/fuel
@@ -76,6 +77,18 @@
 # A stage's last line says whether it held: "STAGE A HELD" or "STAGE A DID
 # NOT HOLD: <why>". The exit status is 0 only when every stage run held.
 #
+# STAGE C: fuel FROM THE BOOT, AS A PACKAGE. NO LINE IS SENT.
+#   First, by hand: sh tools/accounts.sh fuel; sh tools/package.sh fuel;
+#   sh tools/boot.sh --with out/packages/Fuel.psi <set>
+#   1. Who bills, asked before this script has sent anything else: fuel.
+#      On a chain booted from the same set WITHOUT the package the answer
+#      is vserver and the stage does not hold: run it there once to see
+#      the check fail.
+#   2. The code rows of fuel and of vserver, as setcode tells them: both
+#      are installed, both flagged; the set's own billing service is still
+#      there, and Transact does not call it.
+#   3. One transaction, and stage A's check on its record.
+#
 # The acts of stage A's lines are sent as the accounts `accounts`,
 # `setcode` and `transact`, and stage B's as `fuel` and the producer: this
 # is the demo of a test chain, whose accounts are anybody's
@@ -90,8 +103,8 @@ refuse() { echo "demo-fuel: REFUSED: $*" >&2; exit 1; }
 
 stages=${1:-ab}
 case $stages in
-    a | b | ab) ;;
-    *) refuse "usage: demo-fuel.sh [a | b]" ;;
+    a | b | ab | c) ;;
+    *) refuse "usage: demo-fuel.sh [a | b | c]" ;;
 esac
 pin=$(awk '/^\[/ { t = ($0 == "[pin]") }
     t && $1 == "commit" { split($0, a, "\""); print a[2]; exit }' "$lock")
@@ -694,6 +707,66 @@ $(buys "$token" prod "$bought")]" || {
     return 0
 }
 
+# ---- stage C ----------------------------------------------------------------
+
+# An account's code row, as setcode tells the node itself: <account>
+code_row() {
+    curl -sS -f --max-time 30 --unix-socket "$chain/socket" -H 'x-psibase-local: 1' \
+        -H 'Content-Type: application/graphql' \
+        -d "query { code(account: \"$1\") { codeHash flags } }" "http://setcode.$host/graphql" \
+        2> /dev/null | sed -n 's/.*"codeHash":"\([0-9A-Fa-f]*\)","flags":\[\([^]]*\)\].*/\1 \2/p'
+}
+
+stage_c() {
+    say "STAGE C: fuel from the boot, as a package, with no line sent"
+    say ""
+    billed_by=$(who_bills c1-who-bills) || {
+        why="Transact did not say who bills ($(tail -n 1 "$folder/c1-who-bills.trace.json.said"))"
+        return 1
+    }
+    say "1. Who bills (transact.getBillingService), asked before anything else is sent:" \
+        "$billed_by"
+    [ "$billed_by" = fuel ] || {
+        why="the chain is billed by '$billed_by', not by fuel: it was not booted with the"
+        why="$why package Fuel (tools/boot.sh --with out/packages/Fuel.psi <set>)"
+        return 1
+    }
+    say ""
+    say "2. The code rows, as setcode tells them (the code's hash, the flags):"
+    for one in fuel vserver; do
+        row=$(code_row "$one")
+        say "   $one: ${row:-no code}"
+    done
+    case $(code_row fuel) in
+        *isPrivileged*) ;;
+        *)
+            why="the code row of fuel does not carry the flag isPrivileged"
+            return 1 ;;
+    esac
+    say ""
+    say "3. A transaction: psibase create fdc$letters --insecure"
+    make_account "fdc$letters" "$folder/c3.trace.json" || {
+        say "   the tool said: $(tail -n 3 "$folder/c3.trace.json.said")"
+        why="the transaction failed"
+        return 1
+    }
+    reader show "$folder/c3.trace.json" fuel > "$folder/c3.shown" || {
+        why="the transaction's record could not be read"
+        return 1
+    }
+    shown "$folder/c3.shown"
+    say ""
+    say "   Stage A's check, run on this record:"
+    reader check "$folder/c3.trace.json" fuel vserver > "$folder/c3.check"
+    checked=$?
+    shown "$folder/c3.check"
+    [ "$checked" = 0 ] || {
+        why="the check refused the transaction"
+        return 1
+    }
+    return 0
+}
+
 # ---- the stages asked for ---------------------------------------------------
 
 say "demo-fuel: $(date '+%Y-%m-%d %H:%M:%S')"
@@ -726,6 +799,18 @@ case $stages in
         else
             say ""
             say "STAGE B DID NOT HOLD: $why"
+            status=1
+        fi ;;
+esac
+case $stages in
+    c)
+        why=
+        if stage_c; then
+            say ""
+            say "STAGE C HELD"
+        else
+            say ""
+            say "STAGE C DID NOT HOLD: $why"
             status=1
         fi ;;
 esac

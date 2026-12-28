@@ -5,9 +5,17 @@
 #   tools/boot.sh <set> [<package>...]            from the cache of the pin
 #   tools/boot.sh --edited <set> [<package>...]   from the cache of the
 #                                                 edited tree
+#   tools/boot.sh --with <file> <set> ...         the set, and one package
+#                                                 more IN THE BOOT
 #   tools/boot.sh stop                            either kind
 #
 #   <set>      the package set the chain is booted with (Minimal, ...)
+#   <file>     a package file of psinet's own (out/packages/<Name>.psi,
+#              which tools/package.sh makes), booted with the set: psibase's
+#              `boot` takes a package file named beside the set's name, and
+#              installs it in its place among the set's packages (after
+#              what it depends on). --with may be said more than once,
+#              after --edited and before the set.
 #   <package>  packages of the cache installed after the boot, one at a
 #              time. One that is refused is named, the others go on, and
 #              the exit status is 1.
@@ -181,12 +189,31 @@ if [ "${1:-}" = stop ]; then
     exit 0
 fi
 
-usage="usage: boot.sh [--edited] <set> [<package>...]   |   boot.sh stop"
+usage="usage: boot.sh [--edited] [--with <file>]... <set> [<package>...]   |   boot.sh stop"
 edited=0
 if [ "${1:-}" = --edited ]; then
     edited=1
     shift
 fi
+# The package files booted with the set, each by its whole path. psibase's
+# boot script hands its list on split at spaces, so a path with a space in
+# it is refused here.
+with_files=
+while [ "${1:-}" = --with ]; do
+    with_file=${2:?$usage}
+    shift 2
+    case $with_file in
+        /*) ;;
+        *) with_file=$PWD/$with_file ;;
+    esac
+    case $with_file in
+        *[[:space:]]*) refuse "--with: the path '$with_file' has a space in it" ;;
+        *.psi) ;;
+        *) refuse "--with: '$with_file' is not a package file (.psi)" ;;
+    esac
+    [ -f "$with_file" ] || refuse "--with: there is no $with_file"
+    with_files="$with_files $with_file"
+done
 set_name=${1:?$usage}
 shift
 case $set_name in
@@ -273,11 +300,14 @@ say "boot script: ${script#"$top"/}"
 
 mkdir -p "$top/out/chain" "$top/out/tmp"
 echo "$of" > "$kind"
+for with_file in $with_files; do
+    say "booted with the set: the package file ${with_file#"$top"/}"
+done
 say "booting $set_name on https://$host:$port (the output is in out/boot.log)"
 # The node and what it reads are the cache's, whatever the caller's
 # environment names.
 unset PSINODE_BIN PSINODE_RS_PREFIX
-if ! TMPDIR="$top/out/tmp" PSIBASE_HOST="$host" BOOT_PACKAGES="$set_name" \
+if ! TMPDIR="$top/out/tmp" PSIBASE_HOST="$host" BOOT_PACKAGES="$set_name$with_files" \
         PSIBASE_CA="$ca" PSIBASE_TLS_CERT="$cert" PSIBASE_TLS_KEY="$key" \
         bash "$script" "$cache" "$port" "$chain" > "$log" 2>&1; then
     refuse "the boot failed; out/boot.log says why. Then: boot.sh stop"

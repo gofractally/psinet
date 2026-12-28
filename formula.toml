@@ -22,6 +22,11 @@
 #   bills    (only where it is so) "yes": the lines tell Transact that this
 #            account is the billing service (transact.setBillingService,
 #            sent as `transact`). One account at most.
+#   package  (only where it is so) the name of the package the account's
+#            service is also made into, for a boot (tools/package.sh):
+#            out/packages/<Name>.psi. Only for a folder of psinet's own
+#            tree. The lines above are for a chain that runs; a boot that
+#            is given the package needs none of them.
 # The acts of `new = "accounts"`, `flags` and `bills` are sent as system
 # accounts: that works on a test chain whose accounts are anybody's, and
 # nowhere else (tools/deploy-lines.sh says it at its top).
@@ -69,3 +74,4 @@ source = "fuel"
 new = "accounts"
 flags = "isPrivileged"
 bills = "yes"
+package = "Fuel"

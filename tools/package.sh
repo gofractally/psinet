@@ -1,0 +1,195 @@
+#!/bin/sh
+# Makes the package of an account of psinet's own tree: a .psi file that a
+# boot installs, beside the packages of psibase's set.
+#
+#   tools/package.sh <account>
+#
+# An account's app folder (out/accounts/<account>/) is what a DEPLOY takes:
+# lines sent to a running chain. A package is what a BOOT takes: the same
+# service, with what the install must do written inside it (the code row's
+# flags, the actions of its postinstall), installed with the chain's other
+# packages by whoever boots, under the boot's own authority. No line is
+# sent by hand.
+#
+# WHICH ACCOUNTS. One whose table in formula.toml says `package = "<Name>"`
+# and whose source is a folder of psinet's own tree. The package's name,
+# its dependencies, the flags and the postinstall are in the service
+# crate's Cargo.toml ([package.metadata.psibase]); the name there must be
+# the formula's.
+#
+# HOW. By the pin's `cargo-psibase package`, the program psibase's own
+# packages are made with, in the copy tools/accounts.sh built the account's
+# folder in (out/own/<pin>/<account>-<tree>/, which has the copy of the
+# pin beside it). So: FIRST `sh tools/accounts.sh <account>`. The package
+# is made only while the note of that build names the tree psinet's commit
+# holds for the folder now, with no change in it that is not committed,
+# and the pin of psibase it was built against is the pin. Nothing is
+# written in psinet's tracked folders or under psibase/.
+#
+# WHAT IT LEAVES. out/packages/<Name>.psi, and beside it <Name>.from: what
+# it was made of, the file's sha256, and the package's own description of
+# itself (the meta.json inside it). The file before is moved to
+# out/packages.before/ and stays there. THIS SCRIPT REMOVES NOTHING.
+#
+# A BOOT TAKES IT AS A FILE: `tools/boot.sh --with out/packages/<Name>.psi
+# <set>`. psibase's `boot` reads a package file named on its command line
+# as it reads a package of the set. IT IS IN NO INDEX: the folder a node's
+# admin page reads its packages from has an index.json, and nothing here
+# adds to one.
+#
+# PSINET_RUN, as in tools/accounts.sh, is put in front of the command that
+# starts cargo: a machine whose builds go through a queue names it there.
+set -u
+export GIT_OPTIONAL_LOCKS=0
+here=$(cd "$(dirname "$0")" && pwd -P)
+top=$(cd "$here/.." && pwd -P)
+formula=$top/formula.toml
+lock=$top/psibase.lock
+say() { echo "package: $*"; }
+refuse() { echo "package: REFUSED: $*" >&2; exit 1; }
+have() { command -v "$1" > /dev/null 2>&1; }
+need() { have "$1" || refuse "the tool '$1' is not on PATH ($2)"; }
+if have sha256sum; then
+    sum() { sha256sum "$1" | cut -d' ' -f1; }
+else
+    sum() { shasum -a 256 "$1" | cut -d' ' -f1; }
+fi
+
+account=${1:?usage: package.sh <account>}
+[ $# -eq 1 ] || refuse "usage: package.sh <account>"
+case $account in
+    - | *[!a-z0-9-]*) refuse "'$account' is not an account's name" ;;
+esac
+[ -f "$formula" ] || refuse "there is no $formula"
+need git "it reads psinet's own commit"
+need unzip "it reads the package's description of itself"
+pin=$(awk '/^\[/ { t = ($0 == "[pin]") }
+    t && $1 == "commit" { split($0, a, "\""); print a[2]; exit }' "$lock")
+case $pin in
+    "" | *[!0-9a-f]*) refuse "$lock names no pinned commit" ;;
+esac
+in_file() { # <NAME>: the line NAME=<value> of local.env
+    [ ! -f "$top/local.env" ] || awk -v n="$1=" 'index($0, n) == 1 {
+        print substr($0, length(n) + 1); exit }' "$top/local.env"
+}
+run=${PSINET_RUN:-$(in_file PSINET_RUN)}
+[ -n "$run" ] || [ -z "$(in_file PSINET_CARGO)" ] ||
+    refuse "local.env names PSINET_CARGO and no PSINET_RUN: the packing would start" \
+        "cargo outside this machine's queue"
+
+# The account's table of the formula: its source and its package's name.
+table=$(awk -v want="$account" '
+    function out() { if (seen && account == want) print source, package }
+    /^\[\[account\]\]/ { out(); seen = 1; account = source = package = "-"; next }
+    /^\[/ { out(); seen = 0; next }
+    seen && /^[a-z]+ *= *"/ {
+        key = $1
+        value = $0
+        sub(/^[a-z]+ *= *"/, "", value)
+        sub(/".*$/, "", value)
+        if (key == "account") account = value
+        if (key == "source") source = value
+        if (key == "package") package = value
+    }
+    END { out() }' "$formula")
+[ -n "$table" ] || refuse "formula.toml names no account called $account"
+source=${table% *}
+name=${table#* }
+case $name in
+    -) refuse "formula.toml names no package for $account (package = \"<Name>\")" ;;
+    *[!A-Za-z0-9]*) refuse "formula.toml: '$name' is not a package's name" ;;
+esac
+case $source in
+    psibase/* | apps/* | *..* | /* | -)
+        refuse "$account is not built from a folder of psinet's own tree: its package is" \
+            "psibase's, or its own repository's, to make" ;;
+esac
+
+# What tools/accounts.sh built must be what psinet's commit holds now.
+note=$top/out/accounts/$account.from
+[ -f "$note" ] || refuse "there is no out/accounts/$account.from." \
+    "First: sh tools/accounts.sh $account"
+built_at=$(awk '$1 == "pin" { print $2; exit }' "$note")
+built_tree=$(awk '$1 == "tree" { print $2; exit }' "$note")
+built_against=$(awk '$1 == "against" { print $2; exit }' "$note")
+tree_now=$(git -C "$top" rev-parse --verify -q "HEAD:$source") ||
+    refuse "psinet's commit holds no folder $source"
+[ -z "$(git -C "$top" status --porcelain -- "$source")" ] ||
+    refuse "$source/ holds a change that is not committed. Commit it, then:" \
+        "sh tools/accounts.sh $account"
+[ "$built_tree" = "$tree_now" ] && [ "$built_against" = "$pin" ] ||
+    refuse "out/accounts/$account was built of the tree '$built_tree' against psibase" \
+        "'$built_against'; psinet's commit holds $tree_now for $source now and the pin" \
+        "is $pin. First: sh tools/accounts.sh $account"
+staged=$top/out/own/$pin/$account-$tree_now
+project=$staged/$source
+[ -d "$project" ] || refuse "the copy that build was made in is not there ($staged)." \
+    "First: sh tools/accounts.sh $account"
+
+target=$top/out/target/$pin
+app_build=$target/app-build/release/app-build
+cargo_psibase=$target/rust/release/cargo-psibase
+tester=$target/rust-node/release/psitest-rs
+tool=$top/out/cache/$pin/rust/release/psibase
+for program in "$app_build" "$cargo_psibase" "$tester" "$tool"; do
+    [ -x "$program" ] || refuse "there is no $program." \
+        "First: sh tools/build.sh, then sh tools/accounts.sh $account"
+done
+
+# The crate of the account's service and its folder, as the app build's
+# plan says them ("service   Rust: the crate <name>, in <folder>/").
+crate=$("$app_build" plan "$project" |
+    sed -n 's/^service  *Rust: the crate \([^ ,]*\), in \([^ ]*\)\/$/\1 \2/p')
+[ -n "$crate" ] || refuse "the app build's plan of $source names no Rust service"
+folder=${crate#* }
+crate=${crate% *}
+grep -q "^package-name = \"$name\"$" "$project/$folder/Cargo.toml" ||
+    refuse "$source/$folder/Cargo.toml does not name the package $name" \
+        "(package-name = \"$name\" under [package.metadata.psibase])"
+
+say "$account: packing $name with the pin's cargo-psibase, in the copy of $source as" \
+    "$built_at holds it${run:+ (through '$run')}"
+(cd "$project/$folder" && CARGO_PSIBASE_PSITEST=$tester CARGO_PSIBASE_PSIBASE=$tool \
+    $run "$cargo_psibase" package -p "$crate" --target-dir "$target/services") ||
+    refuse "cargo-psibase did not pack $name. What it said is above"
+if [ -f "$project/Cargo.lock" ]; then
+    git -C "$top" cat-file blob "$tree_now:Cargo.lock" | cmp -s - "$project/Cargo.lock" ||
+        refuse "the packing left another Cargo.lock in the copy than the committed one" \
+            "($project/Cargo.lock). Nothing was put in place"
+fi
+packed=$target/services/wasm32-wasip1/release/packages/$name.psi
+[ -f "$packed" ] || refuse "cargo-psibase ended well and $packed is not there"
+meta=$(unzip -p "$packed" meta.json) || refuse "$packed holds no meta.json"
+echo "$meta" | grep -q "\"name\":\"$name\"" ||
+    refuse "the package that was made is not called $name. It says: $meta"
+
+out=$top/out/packages
+mkdir -p "$out" || refuse "could not make $out"
+[ ! -e "$out/$name.psi.part" ] ||
+    refuse "$out/$name.psi.part is there: an earlier run did not finish. Look at it," \
+        "remove it, and run this again"
+cp "$packed" "$out/$name.psi.part" || refuse "could not copy the package to $out"
+{
+    echo "package $name"
+    echo "account $account"
+    echo "source $source"
+    echo "pin $built_at"
+    echo "tree $tree_now"
+    echo "against $pin"
+    echo "made-by cargo-psibase package (rust/cargo-psibase) of $pin"
+    echo "sha256 $(sum "$out/$name.psi.part")  $name.psi"
+    echo "meta $meta"
+} > "$out/$name.from.part" || refuse "could not write $out/$name.from.part"
+if [ -e "$out/$name.psi" ]; then
+    # Moved aside, never removed.
+    before=$top/out/packages.before/$name.$(date +%Y%m%d-%H%M%S).$$
+    mkdir -p "$top/out/packages.before" || refuse "could not make out/packages.before"
+    mv "$out/$name.psi" "$before.psi" || refuse "could not move the package before aside"
+    [ ! -f "$out/$name.from" ] || mv "$out/$name.from" "$before.from" ||
+        refuse "could not move $out/$name.from aside"
+fi
+mv "$out/$name.psi.part" "$out/$name.psi" && mv "$out/$name.from.part" "$out/$name.from" ||
+    refuse "could not put $out/$name.psi in place"
+say "$account: out/packages/$name.psi ($(wc -c < "$out/$name.psi" | tr -d ' ') bytes," \
+    "sha256 $(sum "$out/$name.psi"))"
+say "what it says of itself: $meta"

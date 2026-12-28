@@ -3,10 +3,52 @@
 # account's name turned. FROM.md, one folder up, lists every change.
 [package]
 name = "fuel"
+description = "The billing service of psinet: resource monitoring and metering, as the account fuel"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.64"
 publish = false
+
+# AS A PACKAGE (a .psi file a boot installs; tools/package.sh makes it with
+# the pin's `cargo-psibase package`). This crate is the package and its one
+# service: a crate that names a package and no `services` is its own.
+# No site, no plugin: the source's `data`, `site-store` and `plugins` lines
+# are not here.
+#   flags        the code row's flag: the service opens the token service's
+#                rows and counts the databases itself (src/fuel.rs,
+#                src/lib.rs).
+#   server       the service answers its own queries.
+#   postinstall  ONE entry, as in the source, naming `fuel`: whoever
+#                installs the package sends, as the account `transact`,
+#                the action that tells Transact this service bills. In that
+#                action Transact calls this service's start (`startBilling`).
+[package.metadata.psibase]
+package-name = "Fuel"
+flags = ["isPrivileged"]
+server = "fuel"
+postinstall = [
+    { sender = "transact", service = "transact", method = "setBillingService", data = { service = "fuel" } },
+]
+
+# The source package's own list (packages/system/VirtualServer/Cargo.toml),
+# without Host and Ipfs (they are there for its plugin and its site), and
+# with one more: VirtualServer. A set that holds psibase's billing service
+# installs it BEFORE this package, because a package comes after what it
+# depends on. Both packages' postinstall name a billing service, and the
+# one named last is the one that bills: with this line that is `fuel`, in
+# every boot. (It also means this package is not installed without the
+# other.)
+[package.metadata.psibase.dependencies]
+Accounts = "0.29.0"
+Tokens = "0.29.0"
+Transact = "0.29.0"
+# The postinstall sends transact.setBillingService: an install script may
+# call only a service of a package named here.
+TransactService = "0.29.0"
+Producers = "0.29.0"
+HttpServer = "0.29.0"
+Events = "0.29.0"
+VirtualServer = "0.29.0"
 
 # The lines of the service this was copied from, with what its workspace
 # gave them written out. Two things of that file are not here: its line
