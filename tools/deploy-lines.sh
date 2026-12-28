@@ -25,6 +25,16 @@
 #       THE DEPLOY, ONE TRANSACTION: the account's code is set from the
 #       folder's code files and the folder becomes the account's site.
 #       Deploying a folder again changes nothing.
+#   psibase push out/deploy.actions/<account>.set-schema.json ...
+#       only for an account whose folder holds a service of its own: the
+#       action packages.setSchema, sent by the account, with the schema
+#       the folder holds beside that service's code. THE DEPLOY REGISTERS
+#       NO SCHEMA (https://github.com/gofractally/psibase/issues/3537), and
+#       without one the `psibase` tool cannot pack the arguments of an
+#       action of the service ("no schema is registered for <account>").
+#       The line goes when the deploy registers the schema itself. The
+#       action is a file because a line holds no quote: this script writes
+#       it, from the folder, when it makes the lines.
 #
 # Who and where are on every line, so no line rests on an earlier one:
 # `--sender <account>` is who, and `--api http://<host>/ --proxy
@@ -125,6 +135,26 @@ while read -r account new at_pin; do
     esac
     echo "$tool files upload out/accounts/$account --sender $account $node"
     echo "$tool files deploy out/accounts/$account --sender $account $node"
+    # The schema (psibase issue 3537, see the top of this file). The
+    # account's own service is the code file psibase.json gives the value
+    # "", and its schema is the file beside it: <name>.schema.json beside
+    # <name>.wasm (psibase/packages/user/Ipfs/APP.md).
+    own=$(awk -F'"' '/^[ \t]*"[^"]*\.wasm":[ \t]*""[ \t]*,?[ \t]*$/ { print $2; exit }' \
+        "$top/out/accounts/$account/psibase.json")
+    [ -z "$own" ] || {
+        schema=$top/out/accounts/$account/${own%.wasm}.schema.json
+        [ -f "$schema" ] ||
+            refuse "out/accounts/$account holds the service $own and no schema beside it"
+        action=out/deploy.actions/$account.set-schema.json
+        mkdir -p "$top/out/deploy.actions" || refuse "could not make out/deploy.actions"
+        {
+            printf '[{"sender":"%s","service":"packages","method":"setSchema","data":{"schema":' \
+                "$account"
+            cat "$schema"
+            printf '}}]\n'
+        } > "$top/$action" || refuse "could not write $action"
+        echo "$tool push $action $node"
+    }
 done >> "$lines.part" << END_OF_TABLES
 $(tables)
 END_OF_TABLES

@@ -297,6 +297,19 @@ changed. Who (`--sender`) and where (`--api`, `--proxy`) are on every line. No k
 line: on a test chain booted without a key nothing signs, and the lines do not yet say who
 signs on a chain where something does.
 
+An account whose folder holds a service of its own takes one line more, after its deploy:
+
+```
+<psibase> push out/deploy.actions/devstore.set-schema.json --api <node> --proxy unix:<socket>
+```
+
+**The deploy registers no schema** (<https://github.com/gofractally/psibase/issues/3537>), and
+without one the `psibase` tool cannot pack the arguments of an action of the service: "no
+schema is registered for devstore". The line sends `packages.setSchema`, as the account, with
+the schema the folder holds beside the service's code. The action is a file, because a line
+holds no quote; `deploy-lines.sh` writes it from the folder when it makes the lines. The line
+goes when the deploy registers the schema itself.
+
 `deploy-lines.sh <account>...` makes the lines of those accounts only. An account gets lines
 only when its folder is there and its `.from` says it was built at the pin the formula gives
 the account now: a folder left from the pin before is refused, and no line is written. The
@@ -428,15 +441,15 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
   such a service is `app-build build-cpp`, which needs a WASI SDK, Boost and the outside
   libraries' archives on the machine; `accounts.sh` does not call it. No account of the
   formula needs it today.
-- **A deployed app's actions need one step more.** At psibase 8816592cb4 the Dev Store's
-  three lines ran on a chain booted with `Minimal`: the account was made, and the folder (32
-  files, with the query service `+1`, the client plugin and the `source/` folder the SDK
-  adds) was uploaded and deployed in one transaction. Its page and its query service
-  answered. The deploy registers no schema for the service, so the `psibase` tool could not
-  pack an action's arguments ("no schema is registered for devstore") until
-  `packages.setSchema` was sent by hand, as the account, with the folder's
-  `server/devstore.schema.json`; then the action `publish` ran and the query read the row
-  back. No line does that yet.
+- **The schema of a deployed service is registered by a line of its own.** psibase's deploy
+  registers none (<https://github.com/gofractally/psibase/issues/3537>), so
+  `deploy-lines.sh` adds a line that sends `packages.setSchema`. At psibase e07ae84ffe the
+  nine lines of the three accounts ran on a chain booted with `Minimal`. The Dev Store's
+  account was made, and its folder (32 files, with the query service `+1`, the client plugin
+  and the `source/` folder the SDK adds) was uploaded and deployed in one transaction; its
+  page and its query service answered, the action `publish` ran, and the query read the row
+  back. Not tried: the client plugin in a browser, and anything signed with a key (the test
+  chain is booted without one).
 - **One tool for each kind of app.** The SDK tool builds a project that has a `pside.json`.
   Given the folder of an app of the psibase tree it refuses: "Missing pside.json". So the
   apps of the psibase tree are built by psibase's app build and the Dev Store by the SDK:
