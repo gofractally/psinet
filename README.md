@@ -247,14 +247,18 @@ downloads it to `out/fetched/`, checks it, and unpacks it into a folder of its o
 `out/`. The SDK is installed from the fetched packs with no network. The tool is another
 party's program: it is run with the network closed and its writes held to its own folders
 under `out/` (on macOS by `sandbox-exec`; a machine with no such tool known here is refused),
-and with the tool's own limits (`--sandbox`, `--max-memory`).
+and with the tool's own limits (`--sandbox`: by its help 8 GiB of memory, 2 GiB of scratch and
+600 seconds of processor time) and three jobs at most.
 
-**The Dev Store is not built yet.** Its lock (`pside.lock`) names an SDK, profile
-`pside-units`, that no release of the SDK's repository holds: the newest released tool (PsiSDK
-0.2, release candidate 4, which installs the packs of 0.1) holds five other profiles and
-refuses the project's layout with "Use ui/index.html for an application project."
-`accounts.sh devstore` passes that on and tries nothing else. The formula names the account
-all the same: its lines make the account and then stop, at the folder that is not there.
+**The Dev Store is built this way**, by PsiSDK 0.2, release candidate 6, which holds the SDK
+its lock (`pside.lock`) names, profile `pside-units` (release candidates 2 and 4 did not, and
+refused the project). Its folder holds the service `server/devstore.wasm` and the query
+service `server/devstore-query.wasm`, each with its `.schema.json` beside it; the client
+plugin `client/client-plugin.wasm`; the pages under `site/`; `profile.json`; and a copy of the
+project's sources under `source/`, which the tool adds. Its `psibase.json` gives the first
+code file to the account and the second to the account's sub-account `+1`. The build takes
+about 4.1 GiB of memory at its peak (the tool's own figure, of one run): under a limit of
+4 GiB the tool stopped it half way.
 
 ### `tools/deploy-lines.sh` and `tools/run-lines.sh`: the deploy, as lines
 
@@ -395,10 +399,11 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
 - **The base is still a package set.** A boot takes a package set of psibase; the accounts of
   the formula are deployed on top of it. The base's own accounts are not built folder by
   folder, and nothing gives an account the auth service it is to keep.
-- **The Dev Store is not built**, and no other app with a client plugin or a query service is:
-  see "The accounts". No release holds the SDK its lock names.
-- **A file the lock names can go away.** A release `psinet.lock` named was taken down by its
-  publisher within a few hours, so a lock can name a file that can no longer be fetched (a
+- **The Dev Store is built and not deployed yet.** Its folder is made (see "The accounts");
+  its three lines have not been run on a chain. So nothing here shows yet that a deploy takes
+  a folder with a query service (`+1`), a client plugin and the `source/` folder the SDK adds.
+- **A file the lock names can go away.** Twice a release `psinet.lock` named was taken down by
+  its publisher within a few hours, so a lock can name a file that can no longer be fetched (a
   file already in `out/fetched/` is still checked and used).
 - **An image is a beginning.** A chain started from one stands still for 5 to 10 minutes, has
   no pages and nothing of a node, and signs a state every 60 seconds: see "An image, for
@@ -406,15 +411,18 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
   started yet: `image.sh start` uses the one chain folder and the one port. The image's chain
   is not booted by psibase's boot script, so it has no sign-up account. Images were made and
   started on macOS (Apple silicon) only.
-- **Pages are not built by `accounts.sh`.** An app's pages are taken where psibase's own build
-  of the pages left them in the copy of the pin; a copy in which that build never ran has none,
-  and psibase's app build then says which folder it looked in.
+- **The pages of an app of the psibase tree are not built by `accounts.sh`.** They are taken
+  where psibase's own build of the pages left them in the copy of the pin; a copy in which
+  that build never ran has none, and psibase's app build then says which folder it looked in.
+  (The SDK builds the pages of an app of its own repository itself.)
 - **A folder is built again on every run.** Nothing yet names what went in (the commit, the
   tools) so that a folder that is still good is kept.
 - **An app's description can lack parts.** At this pin the `app.toml` of the permissions app
   names its pages and not its client plugin, which psibase's package of the same app carries:
   the folder built from it has no plugin, and a deploy makes that folder the whole site.
-- **The SDK is run on macOS only**: the network is closed for it by `sandbox-exec`.
+- **The SDK is run on macOS only**: the network is closed for it by `sandbox-exec`. The lock
+  names the tool for Linux too; `accounts.sh` refuses to run it there until it knows a tool
+  that closes the network on that machine.
 - **Most parts of `network.toml` have no source.** The list says where each part is today.
   Nothing reads the list yet; `formula.toml` is the list the tools read.
 - **No official build.** The packages are to be built by the wasm compilers of psibase's SDK,
@@ -431,5 +439,5 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
 - **`clpsi` does one read.** The boot asks the chain one question through it. The vault module
   it wants beside it for keys and sign-in (`vault.wasm`) is not built here.
 - **No pin of the compilers.** The Rust compiler is the one the tree names; the other tools are
-  whatever the machine has. `psinet.lock` names only the SDK tool that was fetched to try the
-  Dev Store.
+  whatever the machine has. `psinet.lock` names only the SDK: its tool, and the packs the Dev
+  Store is built with.

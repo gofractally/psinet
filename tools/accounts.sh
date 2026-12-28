@@ -45,8 +45,9 @@
 #     sandbox-exec). A machine this script knows no such tool for is
 #     refused: the SDK is not run there yet;
 #   - with the tool's own limits: --sandbox (by its help: 8 GiB of memory,
-#     2 GiB of scratch, 600 seconds of processor time) and --max-memory 4GiB
-#     (by its help: the process's memory and the compilers' memory together).
+#     2 GiB of scratch, 600 seconds of processor time), and three jobs at
+#     most (-j 3). A lower memory limit of ours (--max-memory 4GiB) stopped
+#     the Dev Store's build half way, so the tool's own figure is the one.
 # Whether the project is one this SDK builds is the tool's to say: what it
 # says is passed on, and nothing else is tried.
 #
@@ -260,11 +261,11 @@ from_sdk() { # <account> <submodule> <its pin> <the folder to make>
         closed "$sdk_work" "$sdk_tool" install --offline "$sdk_packs" --sdk units \
             --dest "$sdk_work/sdk" || refuse "$1: psidk did not install its SDK from $sdk_packs"
     fi
-    say "$1: psidk build of $2 at $3 (network closed; --sandbox --max-memory 4GiB)"
-    closed "$4" "$sdk_work/sdk/psidk" build "$copy" --out "$4" --sandbox --max-memory 4GiB \
-        -j 3 || refuse "$1: psidk did not build $2 at $3. What it said is above;" \
+    say "$1: psidk build of $2 at $3 (network closed; --sandbox -j 3)"
+    closed "$4" "$sdk_work/sdk/psidk" build "$copy" --out "$4" --sandbox -j 3 ||
+        refuse "$1: psidk did not build $2 at $3. What it said is above;" \
             "nothing else is tried"
-    made="the SDK tool $sdk_name (psinet.lock), network closed, --sandbox --max-memory 4GiB"
+    made="the SDK tool $sdk_name (psinet.lock), network closed, --sandbox -j 3"
 }
 
 # ---- the accounts, in the order of the formula ------------------------------
