@@ -404,6 +404,10 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
 - **The Dev Store is built and not deployed yet.** Its folder is made (see "The accounts");
   its three lines have not been run on a chain. So nothing here shows yet that a deploy takes
   a folder with a query service (`+1`), a client plugin and the `source/` folder the SDK adds.
+- **One tool for each kind of app.** The SDK tool builds a project that has a `pside.json`.
+  Given the folder of an app of the psibase tree it refuses: "Missing pside.json". So
+  `brotli-svc`, `verify-k1` and `perms` are built by psibase's app build and the Dev Store by
+  the SDK: no app here has been built both ways, and nothing compares what the two tools make.
 - **A file the lock names can go away.** Twice a release `psinet.lock` named was taken down by
   its publisher within a few hours, so a lock can name a file that can no longer be fetched (a
   file already in `out/fetched/` is still checked and used).
