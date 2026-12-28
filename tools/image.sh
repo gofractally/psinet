@@ -62,12 +62,13 @@
 # chain that its own process did not boot waits 5 to 10 minutes before it
 # signs anything (psibase's rule). The head stays at the image's block until
 # then. This script neither waits for that nor changes it.
-# AN IMAGE HOLDS NO PAGES. The pin's program writes the state the chain's
-# nodes agree on. The bytes of an app's pages are kept beside that state,
-# where no transaction reads them, and are not in the file. A chain started
-# from an image runs each account's code, and answers what a service
-# answers; for a page of any account, the base's own too, it answers 500
-# ("... is named by a folder but its chunk is missing").
+# AN IMAGE HOLDS THE PAGES. The pin's program writes the state the chain's
+# nodes agree on, and with it the bytes of the file store's replicated
+# chunks, which is where the pages of every app are kept, beside that
+# state. The program that loads says how many chunks and bytes it took, and
+# this script passes that on. (The program of an earlier pin left those
+# bytes out: a chain started from such an image answered 500 for a page of
+# any account, "... is named by a folder but its chunk is missing".)
 # AND NOTHING OF THE NODE: the sign-up service, the rule that sends a visitor
 # to sign in, and an admin's passkey are a node's own and are in no image.
 #
@@ -514,8 +515,8 @@ start_image() {
     wrong=$?
     say "THIS NODE SIGNS NO BLOCK FOR 5 TO 10 MINUTES (psibase's rule for a producer on a chain" \
         "its process did not boot): the head stays at block $was_block until then"
-    say "AN IMAGE HOLDS NO PAGES: this chain runs the accounts' code and answers 500 for a" \
-        "page of any account"
+    pages=$(echo "$loaded" | sed -n 's/^Of the write-only database: //p')
+    say "THE PAGES, as the program that loaded says: ${pages:-IT SAID NOTHING OF THEM}"
     say "To stop and remove it: sh tools/boot.sh stop"
     [ "$wrong" -eq 0 ] || exit 1
 }
