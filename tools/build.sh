@@ -99,6 +99,11 @@
 # `cargo +<channel>`, with the channel the tree names as its compiler of
 # record (packages/rust-toolchain.toml). To keep cargo off the network:
 # PSINET_CARGO="cargo +<channel> --offline".
+# A MACHINE'S OWN SETTING: where the environment does not set PSINET_CARGO, the
+# line `PSINET_CARGO=<command>` of the file local.env at the top of psinet is
+# read (the file is not tracked, and no other line of it is read). A machine
+# whose builds must go through a queue of its own names the queue there once,
+# and no call of this script can then start cargo outside it.
 # PSINET_JOBS, when set, is how many jobs the build of the packages runs.
 # PSINET_CMAKE_ARGS, when set, is added to the command that configures
 # psibase's build (for example a compiler launcher).
@@ -529,6 +534,11 @@ programs() {
     fi
     had=$(part_line programs)
     [ -z "$had" ] || say "programs: the cache holds some of the three. To build: $missing"
+    if [ -z "${PSINET_CARGO:-}" ] && [ -f "$top/local.env" ]; then
+        PSINET_CARGO=$(awk 'index($0, "PSINET_CARGO=") == 1 {
+            print substr($0, 14); exit }' "$top/local.env")
+        [ -z "$PSINET_CARGO" ] || say "programs: cargo is '$PSINET_CARGO' (local.env)"
+    fi
     cargo=${PSINET_CARGO:-cargo${channel:+ +$channel}}
     need "${cargo%% *}" "it builds the programs"
     version=$($cargo --version) ||

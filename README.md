@@ -97,7 +97,10 @@ macOS (Apple silicon) only. It needs git, tar, and cargo with the compiler the t
 own (Rust 1.100.0 at this pin, through rustup). The crate `psio`, which psibase's tree names by
 a path that git does not carry, is fetched into the copy from the repository and at the commit
 that psibase's CMake declares. `PSINET_CARGO` names another cargo command, for example one that
-stays off the network: `PSINET_CARGO="cargo +1.100.0 --offline"`. A cache that holds some of the
+stays off the network: `PSINET_CARGO="cargo +1.100.0 --offline"`.
+A machine can name it once, in a file `local.env` at the top of psinet (not tracked; the one
+line `PSINET_CARGO=<command>` is read where the environment does not set it), so that no call
+can forget it. A cache that holds some of the
 three (one made before `clpsi` was built here) is not whole; `build.sh programs` builds the
 ones it lacks.
 
