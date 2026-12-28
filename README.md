@@ -249,11 +249,13 @@ build, `psibase/rust/app-build`, from the copy of the pin under `out/src/`: `pla
 description, `build` compiles its Rust services, `layout` makes the folder. The three programs
 that takes (`app-build`, `cargo-psibase`, and the tester `psitest-rs`, which writes a service's
 schema) are built once by cargo into `out/target/<pin>/`. At this pin that build compiles Rust
-services only, and takes an app's pages where psibase's own build of the pages left them in
-the copy; it says so when an app needs more. `PSINET_RUN`, in the environment or in
-`local.env`, is put in front of the command that compiles the services, which starts cargo
-itself: a machine with a queue for its builds names the queue there, as `PSINET_CARGO` does
-for the three programs.
+services only, and takes an app's pages where their own build left them in the copy; it says
+so when an app needs more. Where the pages are not there and the description names their own
+build (`[pages] build`, run in `[pages] source`), `accounts.sh` runs that command in the copy,
+and no other, with the network closed. `PSINET_RUN`, in the environment or in `local.env`, is
+put in front of the command that compiles the services, which starts cargo itself, and of the
+pages' build: a machine with a queue for its builds names the queue there, as `PSINET_CARGO`
+does for the three programs.
 
 **An app of its own repository** (a folder with a `pside.json`) is built by the SDK tool
 `psidk`, from a copy of the pinned commit. The compilers and the SDK are files psinet never
@@ -419,9 +421,6 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
 - **The base is still a package set.** A boot takes a package set of psibase; the accounts of
   the formula are deployed on top of it. The base's own accounts are not built folder by
   folder, and nothing gives an account the auth service it is to keep.
-- **One account of the formula is not built at this pin.** `perms`: the new copy of the pin
-  holds no built pages (see below, "The pages of an app"), so it gets no folder and no deploy
-  line. `brotli-svc` is built.
 - **A service in C++ is not built here.** `accounts.sh` calls `app-build build`, which
   compiles Rust services only: of an app whose `app.toml` describes a service in C++ (as
   `packages/system/VerifyK1` does at this pin) it says "this command compiles Rust services
@@ -451,13 +450,19 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
   started yet: `image.sh start` uses the one chain folder and the one port. The image's chain
   is not booted by psibase's boot script, so it has no sign-up account. Images were made and
   started on macOS (Apple silicon) only.
-- **The pages of an app of the psibase tree are not built by `accounts.sh`.** They are taken
-  where psibase's own build of the pages left them in the copy of the pin; a copy in which
-  that build never ran has none, and psibase's app build then says which folder it looked in.
-  So every move of the pin leaves `perms` without a folder until psibase's build of the
-  pages has run in the new copy: a package set taken with `--packages-from` brings the
-  packages, not the pages' folder. (The SDK builds the pages of an app of its own repository
-  itself.)
+- **The pages of an app of the psibase tree: two steps are still done by hand.** `accounts.sh`
+  runs the command the description names (`yarn build` in `ui/`, for `perms`) and nothing
+  before it. In a new copy of the pin that command fails: "Required package missing from disk
+  ... try to run an install first". The page is one of psibase's yarn workspace, and needs two
+  things its `app.toml` does not name. The archives `yarn.lock` names, in the copy's
+  `.caches/yarn`: `yarn install --immutable` in the copy's root puts them there, from the
+  network or from archives that are there already. And the workspace's library the page uses,
+  built: `yarn build` in `packages/user/CommonApi/common/packages/common-lib`. At psibase
+  e07ae84ffe both were done by hand in the copy, with the network closed and the archives
+  taken from the copy of an earlier pin (every one of the 973 the pin names was there); then
+  `accounts.sh perms` built the pages and made the folder. So a move of the pin still leaves
+  `perms` without a folder until those two steps are done in the new copy. (The SDK builds
+  the pages of an app of its own repository itself.)
 - **A folder is built again on every run.** Nothing yet names what went in (the commit, the
   tools) so that a folder that is still good is kept.
 - **An app's description can lack parts.** At this pin the `app.toml` of the permissions app
