@@ -62,7 +62,7 @@ are the macro's, and follow the name in `lib.rs`.
 |---|---|
 | `app.toml` | the description psibase's app build reads: the account `fuel`, one service |
 | `Cargo.toml` | the workspace: one member, and the release profile of `psibase/packages/system/Cargo.toml` |
-| `service/Cargo.toml` | the crate `fuel`. The dependencies of the source's `Cargo.toml` with what its workspace gave them written out; without `psibase-system-workspace-hack` and without the dev-dependencies |
+| `service/Cargo.toml` | the crate `fuel`. The dependencies of the source's `Cargo.toml` with what its workspace gave them written out; without `psibase-system-workspace-hack` and without the dev-dependencies. And what makes it a package (`[package.metadata.psibase]`): the name `Fuel`, the flag, `server`, the one postinstall entry of the source with `fuel` in it, and the source package's dependencies without `Host` and `Ipfs` (they are there for its plugin and its site) and with `VirtualServer` added, so that this package is installed after the source's and its postinstall is the later one |
 | `Cargo.lock` | see below |
 | `rust-toolchain.toml` | the compiler: the channel and targets of `psibase/packages/rust-toolchain.toml` |
 | `.cargo/config.toml` | a copy of `psibase/packages/.cargo/config.toml` (the target) |

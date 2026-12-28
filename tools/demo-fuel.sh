@@ -79,15 +79,26 @@
 #
 # STAGE C: fuel FROM THE BOOT, AS A PACKAGE. NO LINE IS SENT.
 #   First, by hand: sh tools/accounts.sh fuel; sh tools/package.sh fuel;
-#   sh tools/boot.sh --with out/packages/Fuel.psi <set>
+#   then a boot that is given the package. Either as a file beside a set
+#   of the base's:  sh tools/boot.sh --with out/packages/Fuel.psi <set>
+#   or by the set's name from psinet's own set folder, which holds the
+#   package and a ProdDefault that needs it:
+#       python3 -I tools/set-folder.py <folder of the base's packages>
+#       sh tools/boot.sh [--with <the base's AuthAny.psi>] --set-folder \
+#           ProdDefault
 #   1. Who bills, asked before this script has sent anything else: fuel.
-#      On a chain booted from the same set WITHOUT the package the answer
-#      is vserver and the stage does not hold: run it there once to see
-#      the check fail.
+#      On a chain booted from the base's folder WITHOUT the package the
+#      answer is vserver and the stage does not hold: run it there once to
+#      see the check fail.
 #   2. The code rows of fuel and of vserver, as setcode tells them: both
 #      are installed, both flagged; the set's own billing service is still
 #      there, and Transact does not call it.
 #   3. One transaction, and stage A's check on its record.
+#   4. The account psi: it is there, on the auth service auth-delg, owned
+#      by root, with no code. (This does not tell psinet's set from the
+#      base's: psibase's package of reserved names lists psi as well, and
+#      the base's ProdDefault, DevDefault and PrivDefault need that
+#      package.)
 #
 # The acts of stage A's lines are sent as the accounts `accounts`,
 # `setcode` and `transact`, and stage B's as `fuel` and the producer: this
@@ -184,6 +195,16 @@ def answer(doc, method):
     for _, trace in calls(doc):
         if trace["action"]["method"] == method and "retval" in trace:
             return trace["retval"]
+    return None
+
+
+def own_answer(doc, method):
+    """What the transaction's own action of that method returned (a check of
+    authority asks some of the same methods: those calls are not meant)."""
+    rows = calls(doc)
+    for i in own_actions(rows):
+        if rows[i][1]["action"]["method"] == method:
+            return rows[i][1].get("retval")
     return None
 
 
@@ -407,6 +428,10 @@ elif mode == "token":
           "            flags %s, may_proxy %s"
           % tuple(row.get(k) for k in ("id", "precision", "issuer", "issued", "max_issued",
                                        "flags", "may_proxy")))
+elif mode == "account":
+    row = own_answer(doc, "getAccount")
+    print("%s %s" % ((row or {}).get("authService") or "none",
+                     own_answer(doc, "getOwner") or "none"))
 elif mode == "answer":
     got = answer(doc, sys.argv[3])
     print("" if got is None else got if isinstance(got, str) else json.dumps(got))
@@ -728,7 +753,8 @@ stage_c() {
         "$billed_by"
     [ "$billed_by" = fuel ] || {
         why="the chain is billed by '$billed_by', not by fuel: it was not booted with the"
-        why="$why package Fuel (tools/boot.sh --with out/packages/Fuel.psi <set>)"
+        why="$why package Fuel (tools/boot.sh --with out/packages/Fuel.psi <set>, or"
+        why="$why tools/boot.sh --set-folder ProdDefault)"
         return 1
     }
     say ""
@@ -764,6 +790,24 @@ stage_c() {
         why="the check refused the transaction"
         return 1
     }
+    say ""
+    sent c4-psi '[{"sender":"prod","service":"accounts","method":"getAccount",
+"data":{"name":"psi"}},{"sender":"prod","service":"auth-delg","method":"getOwner",
+"data":{"owner":"psi"}}]' || {
+        why="the chain did not say what the account psi is ($(said c4-psi))"
+        return 1
+    }
+    psi_is=$(reader account "$folder/c4-psi.trace.json")
+    psi_code=$(code_row psi)
+    say "4. The account psi (accounts.getAccount, auth-delg.getOwner, setcode's code row):"
+    psi_has=${psi_code:+the code $psi_code}
+    say "   auth service ${psi_is% *}, owner ${psi_is#* }, ${psi_has:-no code}"
+    [ "$psi_is" = "auth-delg root" ] && [ -z "$psi_code" ] || {
+        why="the account psi is not there as the boot of a network makes it: on auth-delg,"
+        why="$why owned by root, with no code"
+        return 1
+    }
+    say "   holds:   psi is an account on auth-delg, owned by root, with no code"
     return 0
 }
 

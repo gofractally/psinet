@@ -71,6 +71,8 @@ and which `sh tools/test-safe-remove.sh` tries on made-up folders.
 | `tools/fetch.sh` | fetches the files of `psinet.lock` and checks each before it is used |
 | `tools/image.sh` | makes an image of a test chain, and starts a chain from an image |
 | `tools/check-lock.sh` | holds a `Cargo.lock` within others: no outside crate they do not name |
+| `tools/package.sh` | makes an account of psinet's own tree into a package, for a boot |
+| `tools/set-folder.py` | makes psinet's set folder: the base's packages, `Fuel`, a set of its own |
 | `tools/demo-fuel.sh` | shows `fuel` billing on the chain from an image, and keeps the record |
 | `tools/test-safe-remove.sh` | tries the one removal the scripts have, on made-up folders |
 | `out/` | not tracked: the caches, copies, build folders, accounts, images and the chain |
@@ -175,6 +177,8 @@ manifest then says that the part was taken, not built here.
 
 ```sh
 sh tools/boot.sh <set> [<package>...]
+sh tools/boot.sh --with <file> <set>         # the set, and one package file more in the boot
+sh tools/boot.sh --set-folder ProdDefault    # from psinet's set folder (out/set), not the cache's
 sh tools/boot.sh stop
 ```
 
@@ -196,6 +200,14 @@ The chain is a test node at `https://psinet-first.localhost:8921` (`PSINET_HOST`
 refused until `stop`. psibase's script needs bash, python3, curl, openssl and lsof, and a
 developer certificate authority to sign the host's certificate with (`ca.pem` and `ca.key` in
 `$PSIBASE_CA`, by default `.psibase-dev-ca` in the home folder).
+
+`--with <file>` hands psibase's `boot` a package file beside the set's name: it is installed
+in its place among the set's packages, after what it needs. `--set-folder` has the boot read
+its packages from psinet's set folder and from nowhere else (see "The billing service as the
+account `fuel`"); the programs are still the cache's, by a link `out/set/rust`. A set without
+the package `AuthAny` is not booted here as it is: `ProdDefault` is one, and its boot with no
+key failed with "unknown service account: auth-any". Given the base's `AuthAny.psi` as a
+file (`--with`), it boots as a test chain whose accounts are anybody's.
 
 Everything the boot prints goes to `out/boot.log`, which holds the node's one-time admin
 password. `boot.sh stop` stops the node by its process id and removes the chain's folder, the
@@ -244,7 +256,9 @@ so. `new = "accounts"`: the account is made by the action `accounts.newAccount` 
 account `accounts`, the one sender a name of under 8 letters is made by. `flags =
 "isPrivileged"`: that flag is put on the account's code row (`setcode.setFlags`, sent as
 `setcode`). `bills = "yes"`: Transact is told that this account is the billing service
-(`transact.setBillingService`, sent as `transact`). `fuel` has all three.
+(`transact.setBillingService`, sent as `transact`). `fuel` has all three. A fourth key,
+`package = "<Name>"`, says that the account's service is also made into a package for a boot
+(`tools/package.sh`); a boot that is given the package needs none of the three acts.
 
 Two accounts the formula named once are left to the base. `verify-k1`, the checker of
 secp256k1 signatures: the chain has the checker from its boot, a claim names a checker by the
@@ -420,6 +434,49 @@ sources, not tried here).
 An image made with no account named now takes `fuel` too, so its chain would be billed by
 `fuel` from the image on; no such image has been made. `c255-dev` was made before, of
 `brotli-svc` and `devstore`.
+
+### `fuel` from the boot: the package, and psinet's set folder
+
+The lines above change a chain that runs, and three of them are sent as system accounts. A
+boot needs none of them when it is given `fuel` as a package: the service with its flag and
+its postinstall inside (the action that tells Transact who bills), installed with the set's
+other packages under the boot's own authority.
+
+```sh
+sh tools/accounts.sh fuel                    # out/accounts/fuel/
+sh tools/package.sh fuel                     # out/packages/Fuel.psi, by the pin's cargo-psibase
+python3 -I tools/set-folder.py out/cache/<pin>/share/psibase/packages    # out/set/
+sh tools/boot.sh --with out/cache/<pin>/share/psibase/packages/AuthAny.psi --set-folder ProdDefault
+sh tools/demo-fuel.sh c                      # stage C: who bills, with no line sent
+```
+
+`Fuel` names psibase's `VirtualServer` among the packages it needs, so it is installed after
+it and its postinstall is the later of the two: the chain is billed by `fuel`, and `vserver`
+is installed and not called.
+
+`tools/set-folder.py <folder of the base's packages>` makes **psinet's set folder**,
+`out/set/share/psibase/packages/`: a node reads its packages from one folder, the admin page
+shows that folder's `index.json` when a chain is created and preselects the set named
+`ProdDefault`. The folder holds a copy of every package the base's `ProdDefault` needs (56 at
+this pin), every package of the node's own (21, scope `local`: a node installs those from the
+same folder), `Fuel.psi`, and a `ProdDefault.psi` made by the tool: only a `meta.json`, as the
+base's is, that needs the base's 45 packages and `Fuel`, and names the account `psi`. The
+index is written anew, each entry as psibase's `make_package_index.sh` writes one; the 77
+entries of the copies came out byte for byte the base's own. The base's folder is only read.
+That psinet's set takes the base's name is a choice made for psinet: the admin page knows the
+sets by fixed names. `set-folder.py check` holds the folder to its index, and `boot.sh
+--set-folder` asks it first.
+
+**Stage C of the demo** (run 28 Dec 2026, each on a chain of its own): booted by the name
+`ProdDefault` from psinet's set folder, Transact answered `fuel` before anything was sent;
+`fuel` and `vserver` both had their code rows, both flagged; a transaction's record passed
+stage A's check, with no call of `vserver`; and the account `psi` was there on the auth
+service `auth-delg`, owned by `root`, with no code. Booted by the same name from the base's
+own folder, Transact answered `vserver` and the stage did not hold. The same two answers came
+from `DevDefault` with and without `--with out/packages/Fuel.psi`. The account `psi` does not
+tell the two folders apart: psibase's package `ReservedNames`, which the base's `ProdDefault`,
+`DevDefault` and `PrivDefault` need, lists `psi` too, and the chain from the base's folder
+had the same account.
 
 ## An image, for tests
 

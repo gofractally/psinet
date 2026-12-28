@@ -7,6 +7,7 @@
 #                                                 edited tree
 #   tools/boot.sh --with <file> <set> ...         the set, and one package
 #                                                 more IN THE BOOT
+#   tools/boot.sh --set-folder <set> ...          from PSINET'S SET FOLDER
 #   tools/boot.sh stop                            either kind
 #
 #   <set>      the package set the chain is booted with (Minimal, ...)
@@ -28,6 +29,21 @@
 # manifest are one commit; unless the cache holds both parts and every file
 # is what the manifest says (tools/check-outputs.sh); and unless the boot
 # scripts of psibase/ are as that commit has them.
+#
+# PSINET'S SET FOLDER (--set-folder, after --with and before the set). The
+# packages are read from out/set/share/psibase/packages, which
+# tools/set-folder.py makes, and from nowhere else: the set by its name
+# (there it is psinet's ProdDefault), every package it needs, and the
+# node's own packages. The programs are still the cache's. psibase's boot
+# script takes one folder that holds both, so out/set gets a link `rust`
+# to the cache's programs; the link stays. The folder is checked against
+# its own index first (`set-folder.py check`). Not with --edited.
+# A SET WITHOUT THE PACKAGE AuthAny (ProdDefault is one) is not booted here
+# as it is: a boot with no key puts the producer's account on auth-any,
+# and the boot fails with "unknown service account: auth-any". Given the
+# package as a file (`--with <the cache's AuthAny.psi>`) it boots, as a
+# test chain whose accounts are anybody's. (The other way is a key,
+# BOOT_KEY, which psibase's script describes.)
 #
 # THE EDITED TREE (--edited). The cache is out/cache/edited/, which
 # `tools/build.sh --edited` fills from psibase/ as it stood; it is used only
@@ -189,7 +205,8 @@ if [ "${1:-}" = stop ]; then
     exit 0
 fi
 
-usage="usage: boot.sh [--edited] [--with <file>]... <set> [<package>...]   |   boot.sh stop"
+usage="usage: boot.sh [--edited] [--with <file>]... [--set-folder] <set> [<package>...]"
+usage="$usage   |   boot.sh stop"
 edited=0
 if [ "${1:-}" = --edited ]; then
     edited=1
@@ -214,6 +231,12 @@ while [ "${1:-}" = --with ]; do
     [ -f "$with_file" ] || refuse "--with: there is no $with_file"
     with_files="$with_files $with_file"
 done
+own_set=0
+if [ "${1:-}" = --set-folder ]; then
+    own_set=1
+    shift
+    [ "$edited" = 0 ] || refuse "--set-folder is not for a chain of the edited tree"
+fi
 set_name=${1:?$usage}
 shift
 case $set_name in
@@ -282,6 +305,26 @@ fi
 
 sh "$here/check-outputs.sh" "$cache" "$lock" || refuse "the cache is not what its manifest says"
 
+# Where psibase's boot script finds the programs and the packages: the
+# cache, or psinet's set folder with a link to the cache's programs.
+install=$cache
+if [ "$own_set" = 1 ]; then
+    install=$top/out/set
+    command -v python3 > /dev/null 2>&1 ||
+        refuse "the tool 'python3' is not on PATH (it checks the set folder)"
+    python3 -I "$here/set-folder.py" check || refuse "psinet's set folder is not fit to boot from"
+    if [ -L "$install/rust" ]; then
+        [ "$(readlink "$install/rust")" = "$cache/rust" ] ||
+            refuse "out/set/rust is a link to $(readlink "$install/rust"), not to the" \
+                "programs of this cache. Make the set folder anew (tools/set-folder.py)"
+    elif [ -e "$install/rust" ]; then
+        refuse "out/set/rust is there and is not a link"
+    else
+        ln -s "$cache/rust" "$install/rust" || refuse "could not make the link out/set/rust"
+    fi
+fi
+packages=$install/share/psibase/packages
+
 if [ "$edited" = 1 ]; then
     differs=$(awk '$1 == "differs" { print $2; exit }' "$manifest")
     say "THIS CHAIN IS OF AN EDITED TREE: psibase/ as it stood at $from," \
@@ -303,20 +346,21 @@ echo "$of" > "$kind"
 for with_file in $with_files; do
     say "booted with the set: the package file ${with_file#"$top"/}"
 done
+[ "$own_set" = 0 ] || say "the packages are read from psinet's set folder: ${packages#"$top"/}"
 say "booting $set_name on https://$host:$port (the output is in out/boot.log)"
 # The node and what it reads are the cache's, whatever the caller's
 # environment names.
 unset PSINODE_BIN PSINODE_RS_PREFIX
 if ! TMPDIR="$top/out/tmp" PSIBASE_HOST="$host" BOOT_PACKAGES="$set_name$with_files" \
         PSIBASE_CA="$ca" PSIBASE_TLS_CERT="$cert" PSIBASE_TLS_KEY="$key" \
-        bash "$script" "$cache" "$port" "$chain" > "$log" 2>&1; then
+        bash "$script" "$install" "$port" "$chain" > "$log" 2>&1; then
     refuse "the boot failed; out/boot.log says why. Then: boot.sh stop"
 fi
 pid=$(cat "$chain/psinode.pid")
 tool() { "$cache/rust/release/psibase" "$@" -a "http://$host/" --proxy "unix:$chain/socket"; }
 failed=0
 for package in "$@"; do
-    if tool install --package-source "$cache/share/psibase/packages" -y "$package" \
+    if tool install --package-source "$packages" -y "$package" \
             >> "$log" 2>&1; then
         say "installed $package"
     else
