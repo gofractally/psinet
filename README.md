@@ -407,23 +407,53 @@ same check, run on a transaction sent before the change, refuses it (that record
 `out/demo/fuel-<day>-<time>/`: `record.txt`, which the script prints, and every
 transaction's record beside it.
 
-**Stage B** (run the same day, on the same chain after stage A): billing is switched on and
-an account pays with fuel. The producer account makes a token for the demo, a stand-in for
-the network's, issues it to itself and gives up taking it back, freezing and cancelling
-(`init_billing` takes only such a token, and one that is not routed through its issuer's
-service). `fuel` is told the token (`fuel.init_billing`, sent by `fuel`). An account is made,
-and fuel is bought for it with one `tokens.transfer` into what `fuel` holds for it (an escrow
-of `fuel`'s kind 31): 1,000.0000 of the token. Then the switch (`fuel.enable_billing`), and
-one transaction of the account between two readings of its fuel (`fuel.get_resources`, which
-an account may ask only for itself, so a reading is the first action of a transaction of its
-own). In the run the account had 10000000 before and 9996810 after: 3190 taken. The record of
-its transaction shows what `fuel::endTransaction` was given (111 bytes as sent, its run time,
-117 bytes stored by its second action), and `fuel`'s own prices for those figures, asked in
-the next transaction, came to 111 + 1 + 3078 = 3190. The same check, run on two transactions
-sent before the switch, refuses them (billing off, nothing taken). After the switch a
+**Stage B** (run the same day, on the same chain after stage A): the network's token is made
+by the account `psi`, billing is switched on, and an account pays with fuel. `psi` is the
+boot's account: on `auth-delg`, owned by `root`, with no code and no key. On this test chain
+the tool sends as `psi`, as `fuel` and as the producer because the accounts are anybody's; on
+a network with keys these are the producers' acts, and the script does none of them there.
+
+`psi` creates the token named `psi` (`tokens.createNamed`: 4 decimal places, at most
+21,000,000,000.0000, taking back, freezing and cancelling given up from the start,
+`may_proxy` 0; `init_billing` takes only such a token). It was token 1. `psi` issues half to
+itself and sends it to the producer; the other half stays unissued. A transfer into an
+account's balance waits, held under its sender, until the receiver takes it, unless the
+receiver has said that deposits land: `tokens.canReceive` answered "waits", so the producer
+accepted the token and said so (`tokens.accept`, `tokens.setState 1`), `canReceive` answered
+"lands", and the half landed: the producer had 105000000000000 of 210000000000000. (Tried by
+hand the same day on another chain: the producer's `accept` alone does not make it land. A
+transfer sent then waited in an escrow of kind 1 that `psi` holds for the producer, tagged
+with the transfer's number, and the producer took it with a transfer of its own.)
+
+`fuel` is told the token and that the fees go to `psi` (`fuel.init_billing`, sent by `fuel`).
+An account is made, and fuel is bought for it with one `tokens.transfer` by the producer into
+what `fuel` holds for it (an escrow of `fuel`'s kind 31): 1,000.0000 of the token; the same
+for `fuel`, for the producer and for `psi`. Then the switch, last (`fuel.enable_billing`),
+and one transaction of the account between two readings of its fuel (`fuel.get_resources`,
+which an account may ask only for itself, so a reading is the first action of a transaction
+of its own). In the run the account had 10000000 before and 9996810 after: 3190 taken. The
+record of its transaction shows what `fuel::endTransaction` was given (111 bytes as sent, its
+run time, 117 bytes stored by its second action), and `fuel`'s own prices for those figures,
+asked in the next transaction, came to 111 + 1 + 3078 = 3190. The same check, run on two
+transactions sent before the switch, refuses them (billing off, nothing taken); and the check
+of the token, run on its row before anything was issued, refuses that. After the switch a
 transaction that an account with no fuel pays for is refused ("accounts has insufficient
-resource balance", for a `psibase create`): **from stage B on every sender on that chain
-needs fuel**, so start a chain from the image again for anything else.
+resource balance", for a `psibase create`), and `fuel` owed `psi` 418 in fees where it owed
+nothing before (`fuel.get_fees_owed`, asked by `psi`). When `psi` had it pay
+(`fuel.pay_fees`), `fuel` owed it nothing and held 418 for it (an escrow of `fuel`'s kind 33).
+**From stage B on every sender on that chain needs fuel**, so start a chain from the image
+again for anything else.
+
+**Who needs fuel before the switch.** The run's last list names who paid for each of its
+transactions: the payer Transact told the billing service at the transaction's start, read
+from every record kept. `psibase create` was paid by `accounts`. Of the six lines of a
+deploy, the one that makes the account was paid by `accounts`; the upload (four
+transactions), the deploy and the schema by the app's own account; the flag by `setcode`. The
+line that tells Transact who bills is sent as `transact`, and its record holds no billing
+call. So after the switch an ordinary deploy needs fuel for `accounts`, when the account is
+new, and for the app's own account; the special acts need it for `setcode` too. A sign-up by
+invite was not run: the sign-up service is not open on this chain. (psibase's boot script
+says that one sends as `signupsvc`; read there, not tried.)
 
 The service's first compile took 115 seconds (one crate with psibase's library, through a
 queue that allows three compiler jobs). The chain keeps `vserver`: its code and its rows stay,

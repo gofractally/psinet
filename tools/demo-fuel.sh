@@ -21,8 +21,9 @@
 #      that record names vserver. This is the proof that the check can
 #      fail.
 #   3. The lines of the account fuel are made (tools/deploy-lines.sh fuel)
-#      and run (tools/run-lines.sh): the account, its code, the flag, the
-#      schema, and Transact told that fuel bills.
+#      and run one by one, as tools/run-lines.sh runs them, each with its
+#      record kept: the account, its code, the flag, the schema, and
+#      Transact told that fuel bills.
 #   4. Who bills: it is fuel.
 #   5. One more transaction, and what its record holds: every call in
 #      order, what fuel.startTransaction was given and answered, the
@@ -38,36 +39,60 @@
 # The two transactions each make an account (`psibase create <name>
 # --insecure`), under a name made from the time of day.
 #
-# STAGE B: BILLING IS SWITCHED ON, AND AN ACCOUNT PAYS WITH FUEL.
-#   1. A token is made for the demo, a stand-in for the network's: the
-#      producer account creates it, issues it all to itself, and gives up
-#      taking it back, freezing and cancelling. fuel takes only such a
-#      token, one that is not routed through its issuer's service either.
-#   2. fuel is told its token and who receives the fees
+# STAGE B: THE TOKEN psi, BILLING SWITCHED ON, AND AN ACCOUNT PAYS WITH FUEL.
+#   It needs the account psi as a boot makes it: on auth-delg, owned by
+#   root, with no code and no key (psibase's package of reserved names
+#   lists psi; psinet's own ProdDefault names it too).
+#   1. The network's token, made by psi (tokens.createNamed, sent as psi):
+#      4 decimal places, at most 210000000000000 of its smallest unit
+#      (21,000,000,000.0000), taking back, freezing and cancelling given
+#      up from the start, may_proxy 0, the name psi. fuel takes only such
+#      a token. The check of the token is run on its row at once and MUST
+#      REFUSE it: nothing is issued yet.
+#   2. Half is issued (tokens.mint by psi) and sent to the producer. A
+#      transfer into the balance of an account that has not said so
+#      waits, held under its sender, until the receiver takes it
+#      (tokens.canReceive is asked, and says so). So the producer accepts
+#      the token and says that deposits land (tokens.accept,
+#      tokens.setState 1); then psi sends the half and it lands. The other
+#      half stays unissued. THE CHECK OF THE TOKEN: its issuer is psi,
+#      half is issued, the most is the ceiling, its settings are 7 and
+#      may_proxy is 0; and the producer has the half.
+#   3. fuel is told its token and that the fees go to psi
 #      (fuel.init_billing, sent by fuel). Billing is not on yet.
-#   3. An account is made, and fuel is bought for it: one tokens.transfer
+#   4. An account is made, and fuel is bought for it: one tokens.transfer
 #      by the producer into what fuel holds for the account (an escrow of
 #      fuel's kind 31). The same for the account fuel, which sends the
-#      switch, and for the producer: from the switch on every sender pays.
-#   4. Before the switch the account reads its fuel in two transactions
+#      switch, for the producer, and for psi, which asks for its fees:
+#      from the switch on every sender pays.
+#   5. Before the switch the account reads its fuel in two transactions
 #      (fuel.get_resources, which an account may ask only for itself).
 #      The stage's check is run on the two and MUST REFUSE them: billing
 #      is off, and the fuel did not go down. The check can fail.
-#   5. The switch: fuel.enable_billing, sent by fuel.
-#   6. The account's transaction, its record kept: it reads its fuel (the
+#   6. The switch, last: fuel.enable_billing, sent by fuel.
+#   7. The account's transaction, its record kept: it reads its fuel (the
 #      answer is its fuel BEFORE this transaction is charged) and accepts
 #      the token, which stores a row.
-#   7. The account's next transaction reads its fuel again (AFTER), and
-#      asks fuel what it charges for the figures the end call of 6
+#   8. The account's next transaction reads its fuel again (AFTER), and
+#      asks fuel what it charges for the figures the end call of 7
 #      carried: its bytes as sent, its run time, the bytes it stored.
-#   8. A transaction of an account with no fuel (`psibase create`, which
+#   9. A transaction of an account with no fuel (`psibase create`, which
 #      the account `accounts` pays for) is refused.
+#  10. The fees: what fuel owes psi (fuel.get_fees_owed, asked by psi),
+#      none before the switch and some after; then psi has fuel pay
+#      (fuel.pay_fees), after which fuel owes it nothing and holds that
+#      much for it (an escrow of fuel's kind 33).
+#  11. Who paid for each transaction of the run, read from every record
+#      kept: the payer Transact named to the billing service. These are
+#      the accounts that need fuel before the switch.
 #   THE CHECK, on two transactions of the account that follow each other:
 #   the first passes stage A's check and names the account as the one who
 #   pays; fuel says billing is on; the account's fuel after is less than
 #   before; and what was taken is what fuel's prices come to for the
 #   figures of the first one's end call (within 2 in a hundred: a price
-#   moves a little from block to block).
+#   moves a little from block to block). And: the transaction of 9 is
+#   refused for want of fuel; the fees owed to psi grew, and fuel.pay_fees
+#   paid them to it.
 #   AFTER STAGE B EVERY SENDER ON THE CHAIN NEEDS FUEL. Start a chain from
 #   the image again for anything else.
 #
@@ -101,9 +126,10 @@
 #      package.)
 #
 # The acts of stage A's lines are sent as the accounts `accounts`,
-# `setcode` and `transact`, and stage B's as `fuel` and the producer: this
-# is the demo of a test chain, whose accounts are anybody's
-# (tools/deploy-lines.sh says so at its top).
+# `setcode` and `transact`, and stage B's as `psi`, as `fuel` and as the
+# producer, with no key: this is the demo of a test chain, whose accounts
+# are anybody's (tools/deploy-lines.sh says so at its top). On a network
+# with keys they are the producers' acts, and this script does none there.
 set -u
 here=$(cd "$(dirname "$0")" && pwd -P)
 top=$(cd "$here/.." && pwd -P)
@@ -163,6 +189,21 @@ def load(path):
     return json.loads(text[min(starts):])
 
 
+def load_all(path):
+    """Every record of a file: a command that sends several transactions
+    prints one after another, with its own words between them."""
+    text, docs, at, decoder = open(path).read(), [], 0, json.JSONDecoder()
+    while True:
+        starts = [i for i in (text.find("{", at), text.find("[", at)) if i != -1]
+        if not starts:
+            return docs
+        try:
+            doc, at = decoder.raw_decode(text, min(starts))
+            docs.append(doc)
+        except ValueError:
+            at = min(starts) + 1
+
+
 def calls(doc):
     """Every call of the record, in its order: (depth, the call's trace)."""
     rows = []
@@ -198,13 +239,16 @@ def answer(doc, method):
     return None
 
 
-def own_answer(doc, method):
+def own_answer(doc, method, which=1):
     """What the transaction's own action of that method returned (a check of
-    authority asks some of the same methods: those calls are not meant)."""
+    authority asks some of the same methods: those calls are not meant).
+    `which`: the first of them, the second, ..."""
     rows = calls(doc)
     for i in own_actions(rows):
         if rows[i][1]["action"]["method"] == method:
-            return rows[i][1].get("retval")
+            which -= 1
+            if which == 0:
+                return rows[i][1].get("retval")
     return None
 
 
@@ -339,6 +383,69 @@ def number(x):
     return int(x["value"]) if isinstance(x, dict) else int(x)
 
 
+def plain(x):
+    """An answer, for a line of the script: a name or a number as it is."""
+    if x is None:
+        return ""
+    if isinstance(x, dict) and list(x) == ["value"]:
+        return str(x["value"])
+    if isinstance(x, dict) and "exists" in x and isinstance(x.get("amount"), dict):
+        return str(x["amount"].get("value"))  # an escrow: what is in it
+    return x if isinstance(x, str) else json.dumps(x)
+
+
+def check_token(doc, issuer, issued, most):
+    """The token's row, as getToken answered it, against what it must be."""
+    row = own_answer(doc, "getToken") or {}
+    held = True
+    for what, key, must in (("its issuer is", "issuer", issuer),
+                            ("issued:", "issued", int(issued)),
+                            ("the most that may ever be issued:", "max_issued", int(most)),
+                            ("its settings (7: taking back, freezing, cancelling given up):",
+                             "flags", 7),
+                            ("may_proxy (0: no transfer goes through an issuer's service):",
+                             "may_proxy", 0)):
+        got = row.get(key)
+        ok = got == must
+        held = held and ok
+        print("   %s %s %s%s" % ("holds:  " if ok else "REFUSED:", what, got,
+                                 "" if ok else ", not %s" % must))
+    return held
+
+
+def payers(paths):
+    """Who paid for each transaction of the run: the payer the billing
+    service was told at the start, whichever service that was."""
+    seen = []
+    for path in paths:
+        label = path.rsplit("/", 1)[-1].replace(".trace.json", "")
+        try:
+            docs = load_all(path)
+        except OSError:
+            continue
+        for doc in docs:
+            rows = calls(doc)
+            if not rows:
+                continue
+            # (an action sent as `transact` itself is told from Transact's
+            # own calls by its service: Transact calls others, and itself
+            # only for the transaction's action)
+            own = [name(rows[i][1]) for i in own_actions(rows)] or [
+                name(t) for depth, t in rows if depth == 1
+                and t["action"].get("sender") == t["action"]["service"] == "transact"]
+            start = [t["action"] for _, t in rows
+                     if t["action"]["method"] == "startTransaction"
+                     and isinstance(t["action"].get("data"), dict)]
+            who = start[0]["data"].get("start", start[0]["data"]).get("payer") if start else None
+            if who and who not in seen:
+                seen.append(who)
+            more = "" if len(own) < 2 else " and %d more" % (len(own) - 1)
+            print("   %-13s %-12s %s%s%s" % (
+                label, who or "NO BILLING CALL IN ITS RECORD:", "".join(own[:1]), more,
+                "   FAILED" if doc.get("error") else ""))
+    print("   The accounts that paid in this run: %s" % ", ".join(seen))
+
+
 def has(doc):
     """An account's fuel as get_resources answered: (fuel, waiting in escrow)."""
     got = answer(doc, "get_resources")
@@ -415,15 +522,21 @@ def show_b(first, second, bills):
 
 
 mode = sys.argv[1]
-doc = load(sys.argv[2])
+doc = load(sys.argv[2]) if mode != "payers" else None
 if mode == "next-actions":
     next_actions(doc, sys.argv[3], sys.argv[4])
 elif mode == "check-b":
     sys.exit(0 if check_b(doc, load(sys.argv[3]), sys.argv[4], sys.argv[5], sys.argv[6]) else 1)
 elif mode == "show-b":
     show_b(doc, load(sys.argv[3]), sys.argv[4])
+elif mode == "payers":
+    payers(sys.argv[2:])
+elif mode == "own":
+    print(plain(own_answer(doc, sys.argv[3], int(sys.argv[4]) if len(sys.argv) > 4 else 1)))
+elif mode == "check-token":
+    sys.exit(0 if check_token(doc, sys.argv[3], sys.argv[4], sys.argv[5]) else 1)
 elif mode == "token":
-    row = answer(doc, "getToken") or {}
+    row = own_answer(doc, "getToken") or {}
     print("token %s: %s decimals, issuer %s, issued %s of at most %s,\n"
           "            flags %s, may_proxy %s"
           % tuple(row.get(k) for k in ("id", "precision", "issuer", "issued", "max_issued",
@@ -493,19 +606,38 @@ stage_a() {
     shown "$folder/a2-before.check"
     say "   REFUSED, as it must be: the check can fail."
     say ""
-    say "3. The lines of the account fuel (tools/deploy-lines.sh fuel), run by" \
-        "tools/run-lines.sh:"
+    say "3. The lines of the account fuel (tools/deploy-lines.sh fuel), run one by one as"
+    say "   tools/run-lines.sh runs them, each with its record kept:"
     PSINET_HOST=$host sh "$here/deploy-lines.sh" fuel > "$folder/a3-lines.txt" 2>&1 || {
         shown "$folder/a3-lines.txt"
         why="the lines were not made"
         return 1
     }
-    sh "$here/run-lines.sh" > "$folder/a3-lines-run.txt" 2>&1
-    ran=$?
+    # Run as tools/run-lines.sh runs them: each line shown, then run as it is
+    # written, and the first failure ends it. Here each line's record is
+    # kept too (--trace json), for the list of who paid at stage B's end.
+    : > "$folder/a3-lines-run.txt"
+    set -f
+    number=0
+    ran=0
+    while IFS= read -r line <&3; do
+        number=$((number + 1))
+        echo "line $number: $line" >> "$folder/a3-lines-run.txt"
+        $line --trace json > "$folder/a3-line-$number.trace.json" \
+            2>> "$folder/a3-lines-run.txt" || {
+            echo "demo-fuel: line $number FAILED; the lines after it were not run" \
+                >> "$folder/a3-lines-run.txt"
+            ran=1
+            break
+        }
+    done 3< "$top/out/deploy.lines"
+    set +f
+    [ "$ran" != 0 ] || echo "demo-fuel: $number lines ran, none failed" \
+        >> "$folder/a3-lines-run.txt"
     # (what a line said, without the long ones: the upload's list of files)
     awk '/^line [0-9]+: / { sub(/ --api .*$/, ""); sub(/: [^ ]*\/psibase /, ": psibase ")
             print "   " $0; next }
-        /^run-lines: / || /FAILED/ || /[Ee]rror/ { print "   " $0 }' \
+        /^demo-fuel: / || /FAILED/ || /[Ee]rror/ { print "   " $0 }' \
         "$folder/a3-lines-run.txt" | tee -a "$record"
     [ "$ran" = 0 ] || {
         why="a line failed (out/demo/fuel-$stamp/a3-lines-run.txt holds all it said)"
@@ -547,6 +679,14 @@ stage_a() {
 
 # ---- stage B ----------------------------------------------------------------
 
+# An account's code row, as setcode tells the node itself: <account>
+code_row() {
+    curl -sS -f --max-time 30 --unix-socket "$chain/socket" -H 'x-psibase-local: 1' \
+        -H 'Content-Type: application/graphql' \
+        -d "query { code(account: \"$1\") { codeHash flags } }" "http://setcode.$host/graphql" \
+        2> /dev/null | sed -n 's/.*"codeHash":"\([0-9A-Fa-f]*\)","flags":\[\([^]]*\)\].*/\1 \2/p'
+}
+
 # Actions of a file made here, sent as one transaction: <name> <the actions>
 # The record is out/demo/<run>/<name>.trace.json.
 sent() {
@@ -578,8 +718,9 @@ reads_after() { # <name> <the one before>
 stage_b() {
     user=fdu$letters
     supply=210000000000000
+    half=105000000000000
     bought=10000000
-    say "STAGE B: billing is switched on, and an account pays with fuel"
+    say "STAGE B: the token psi, billing switched on, and an account pays with fuel"
     say ""
     billed_by=$(who_bills b0-who-bills) || {
         why="Transact did not say who bills"
@@ -599,123 +740,254 @@ stage_b() {
         why="$why from a chain on which it was not run"
         return 1
     }
-
-    say "1. A token for the demo, a stand-in for the network's. The producer account (prod)"
-    say "   creates it (tokens.create: 4 decimals, at most $supply of its smallest unit),"
-    say "   issues it all to itself (tokens.mint), and gives up taking it back, freezing and"
-    say "   cancelling (tokens.setTokenConf, three times)."
-    sent b1-create "[{\"sender\":\"prod\",\"service\":\"tokens\",\"method\":\"create\",\
-\"data\":{\"precision\":4,\"max_issued\":{\"value\":$supply}}}]" || {
+    sent b0-psi '[{"sender":"prod","service":"accounts","method":"getAccount",
+"data":{"name":"psi"}},{"sender":"prod","service":"auth-delg","method":"getOwner",
+"data":{"owner":"psi"}}]' || {
+        why="the chain did not say what the account psi is ($(said b0-psi))"
+        return 1
+    }
+    psi_is=$(reader account "$folder/b0-psi.trace.json")
+    [ "$psi_is" = "auth-delg root" ] && [ -z "$(code_row psi)" ] || {
+        why="the chain has no account psi as a boot makes it (on auth-delg, owned by root,"
+        why="$why with no code): it has '$psi_is'"
+        return 1
+    }
+    say "   THIS IS A TEST CHAIN, whose accounts are anybody's: the tool sends as psi, as fuel"
+    say "   and as the producer (prod), and signs nothing. The account psi is the boot's: on"
+    say "   auth-delg, owned by root, with no code and no key. On a network with keys these"
+    say "   acts are the producers', and this script does not do them there."
+    say ""
+    say "1. The network's token, made by the account psi. tokens.createNamed, sent as psi:"
+    say "   4 decimal places; at most $supply of its smallest unit"
+    say "   (21,000,000,000.0000); settings 7, which gives up taking it back, freezing and"
+    say "   cancelling from the start; may_proxy 0; the name psi."
+    sent b1-create "[{\"sender\":\"psi\",\"service\":\"tokens\",\"method\":\"createNamed\",\
+\"data\":{\"precision\":4,\"max_issued\":{\"value\":$supply},\"settings\":7,\"may_proxy\":0,\
+\"name\":\"psi\"}},{\"sender\":\"psi\",\"service\":\"tokens\",\"method\":\"getNamed\",\
+\"data\":{\"issuer\":\"psi\",\"name\":\"psi\"}}]" || {
         why="the token was not made ($(said b1-create))"
         return 1
     }
-    token=$(reader answer "$folder/b1-create.trace.json" create)
+    token=$(reader own "$folder/b1-create.trace.json" createNamed)
     case $token in
         "" | *[!0-9]*)
-            why="tokens.create answered no number of a token ('$token')"
+            why="tokens.createNamed answered no number of a token ('$token')"
             return 1 ;;
     esac
-    conf() { # <the setting's number>
-        printf '{"sender":"prod","service":"tokens","method":"setTokenConf","data":{%s}}' \
-            "\"token_id\":$token,\"setting\":$1"
-    }
-    sent b1-issue "[{\"sender\":\"prod\",\"service\":\"tokens\",\"method\":\"mint\",\"data\":\
-{\"token_id\":$token,\"amount\":{\"value\":$supply},\"memo\":\"the demo's token\"}},\
-$(conf 1),$(conf 2),$(conf 4),\
-{\"sender\":\"prod\",\"service\":\"tokens\",\"method\":\"getToken\",\
-\"data\":{\"token_id\":$token}}]" || {
-        why="the token was not issued and set ($(said b1-issue))"
+    [ "$(reader own "$folder/b1-create.trace.json" getNamed)" = "$token" ] || {
+        why="psi's token named psi (tokens.getNamed) is not the token just made"
         return 1
     }
-    say "   The token service's row of it (tokens.getToken):"
-    say "   $(reader token "$folder/b1-issue.trace.json")"
-    say "   (flags 7: taking back, freezing and cancelling are given up; may_proxy 0: no"
-    say "   transfer of it is routed through its issuer's service)"
+    read_token="{\"sender\":\"psi\",\"service\":\"tokens\",\"method\":\"getToken\",\
+\"data\":{\"token_id\":$token}}"
+    psi_own='{"trustee":"psi","beneficiary":"psi","kind":0,"tag":"0"}'
+    would="{\"sender\":\"psi\",\"service\":\"tokens\",\"method\":\"canReceive\",\
+\"data\":{\"token_id\":$token,\"from\":$psi_own,\"to\":$own_balance}}"
+    arrives() { # <what tokens.canReceive answered>
+        case $1 in
+            1) echo "it would land (1)" ;;
+            2) echo "it would wait, held under psi, until the producer takes it (2)" ;;
+            *) echo "it would fail ($1)" ;;
+        esac
+    }
+    sent b1-row "[$read_token]" || {
+        why="the token's row was not read ($(said b1-row))"
+        return 1
+    }
+    say "   It is token $token, and psi's token named psi (tokens.getNamed) is token $token."
+    say "   The row of it (tokens.getToken), held to what the network's token must be once"
+    say "   half is issued. It must be refused: nothing is issued yet."
+    if reader check-token "$folder/b1-row.trace.json" psi "$half" "$supply" \
+        > "$folder/b1-row.check"; then
+        shown "$folder/b1-row.check"
+        why="the token's check passed a token of which nothing is issued: it cannot fail"
+        return 1
+    fi
+    shown "$folder/b1-row.check"
+    say "   REFUSED, as it must be: the check can fail."
     say ""
-    say "2. fuel is told its token and who receives the fees: fuel.init_billing, sent by fuel"
-    say "   (fee_receiver prod, token $token)."
-    sent b2-init "[{\"sender\":\"fuel\",\"service\":\"fuel\",\"method\":\"init_billing\",\
-\"data\":{\"fee_receiver\":\"prod\",\"token\":$token}}]" || {
-        why="fuel did not take the token ($(said b2-init))"
+    say "2. Half is issued and sent to the producer; the other half stays unissued."
+    sent b2-issue "[{\"sender\":\"psi\",\"service\":\"tokens\",\"method\":\"mint\",\"data\":\
+{\"token_id\":$token,\"amount\":{\"value\":$half},\"memo\":\"half of the supply\"}},$would]" || {
+        why="half was not issued ($(said b2-issue))"
+        return 1
+    }
+    say "   psi issues $half to itself (tokens.mint). Asked, what a transfer of"
+    say "   it to the producer's balance would do now (tokens.canReceive):"
+    say "   $(arrives "$(reader own "$folder/b2-issue.trace.json" canReceive)")."
+    by_prod='"sender":"prod","service":"tokens"'
+    sent b2-accept "[{$by_prod,\"method\":\"accept\",\"data\":{\"token_id\":$token}},\
+{$by_prod,\"method\":\"setState\",\"data\":{\"token_id\":$token,\"state\":1}},\
+{$by_prod,\"method\":\"canReceive\",\
+\"data\":{\"token_id\":$token,\"from\":$psi_own,\"to\":$own_balance}}]" || {
+        why="the producer did not accept the token ($(said b2-accept))"
+        return 1
+    }
+    say "   The producer accepts the token and says that deposits of it land (tokens.accept,"
+    say "   tokens.setState 1, sent by prod). Asked again:"
+    say "   $(arrives "$(reader own "$folder/b2-accept.trace.json" canReceive)")."
+    sent b2-send "[{\"sender\":\"psi\",\"service\":\"tokens\",\"method\":\"transfer\",\"data\":{\
+\"token_id\":$token,\"from\":$psi_own,\"to\":$own_balance,\"amount\":{\"value\":$half},\
+\"memo\":\"the producers' half\",\"data\":\"\",\"flags\":0,\"terms\":0}},$read_token,\
+{\"sender\":\"psi\",\"service\":\"tokens\",\"method\":\"getBalance\",\
+\"data\":{\"token_id\":$token,\"account\":\"psi\"}}]" || {
+        why="the half was not sent to the producer ($(said b2-send))"
+        return 1
+    }
+    sent b2-has "[{\"sender\":\"prod\",\"service\":\"tokens\",\"method\":\"getBalance\",\
+\"data\":{\"token_id\":$token,\"account\":\"prod\"}}]" || {
+        why="the producer's balance was not read ($(said b2-has))"
+        return 1
+    }
+    prod_has=$(reader own "$folder/b2-has.trace.json" getBalance)
+    say "   psi sends it to the producer's balance (tokens.transfer). Then, each asked by the"
+    say "   account itself (tokens.getBalance): the producer has $prod_has,"
+    say "   psi has $(reader own "$folder/b2-send.trace.json" getBalance)."
+    say "   The token's row now:"
+    say "   $(reader token "$folder/b2-send.trace.json")"
+    say "   The check of the token, on this row:"
+    reader check-token "$folder/b2-send.trace.json" psi "$half" "$supply" > "$folder/b2-row.check"
+    token_checked=$?
+    shown "$folder/b2-row.check"
+    [ "$token_checked" = 0 ] || {
+        why="the token is not what the network's token must be"
+        return 1
+    }
+    [ "$prod_has" = "$half" ] || {
+        why="the producer has '$prod_has' of the token, not the half ($half)"
+        return 1
+    }
+    say "   holds:   the producer has the half that was issued"
+    say ""
+    say "3. fuel is told its token and who receives the fees: fuel.init_billing, sent by fuel"
+    say "   (fee_receiver psi, token $token). Billing is not on yet."
+    sent b3-init "[{\"sender\":\"fuel\",\"service\":\"fuel\",\"method\":\"init_billing\",\
+\"data\":{\"fee_receiver\":\"psi\",\"token\":$token}},\
+{\"sender\":\"fuel\",\"service\":\"fuel\",\"method\":\"get_fee_receiver\",\"data\":{}},\
+{\"sender\":\"fuel\",\"service\":\"fuel\",\"method\":\"get_billing_token\",\"data\":{}}]" || {
+        why="fuel did not take the token ($(said b3-init))"
+        return 1
+    }
+    fees_to=$(reader own "$folder/b3-init.trace.json" get_fee_receiver)
+    bills_in=$(reader own "$folder/b3-init.trace.json" get_billing_token)
+    say "   fuel says: the fees go to $fees_to (fuel.get_fee_receiver); it bills in token" \
+        "$bills_in"
+    say "   (fuel.get_billing_token)."
+    [ "$fees_to" = psi ] && [ "$bills_in" = "$token" ] || {
+        why="fuel names '$fees_to' for the fees and token '$bills_in', not psi and $token"
         return 1
     }
     say ""
-    say "3. An account is made: psibase create $user --insecure. And fuel is bought, $bought"
+    say "4. An account is made: psibase create $user --insecure. And fuel is bought, $bought"
     say "   of the token's smallest unit (1,000.0000) each, for $user, for the account fuel"
-    say "   (it sends the switch) and for prod: three tokens.transfer by prod, each into what"
-    say "   fuel holds for the account (trustee fuel, beneficiary the account, kind 31)."
-    make_account "$user" "$folder/b3-account.trace.json" || {
-        why="the account $user was not made ($(tail -n 1 "$folder/b3-account.trace.json.said"))"
+    say "   (it sends the switch), for prod and for psi (it asks for its fees in 10): four"
+    say "   tokens.transfer by prod out of its half, each into what fuel holds for the account"
+    say "   (trustee fuel, beneficiary the account, kind 31)."
+    make_account "$user" "$folder/b4-account.trace.json" || {
+        why="the account $user was not made ($(tail -n 1 "$folder/b4-account.trace.json.said"))"
         return 1
     }
-    sent b3-buy "[$(buys "$token" "$user" "$bought"),$(buys "$token" fuel "$bought"),\
-$(buys "$token" prod "$bought")]" || {
-        why="the fuel was not bought ($(said b3-buy))"
+    sent b4-buy "[$(buys "$token" "$user" "$bought"),$(buys "$token" fuel "$bought"),\
+$(buys "$token" prod "$bought"),$(buys "$token" psi "$bought")]" || {
+        why="the fuel was not bought ($(said b4-buy))"
         return 1
     }
+    asks_owed='{"sender":"psi","service":"fuel","method":"get_fees_owed",
+"data":{"receiver":"psi"}}'
     say ""
-    say "4. BEFORE THE SWITCH the account reads its fuel in two transactions that follow each"
+    say "5. BEFORE THE SWITCH the account reads its fuel in two transactions that follow each"
     say "   other (fuel.get_resources, sent by $user)."
-    reads b4-first "" && reads_after b4-second b4-first || {
-        why="the account's fuel was not read before the switch ($(said b4-first);" \
-            "$(said b4-second))"
+    reads b5-first "" && reads_after b5-second b5-first || {
+        why="the account's fuel was not read before the switch ($(said b5-first);" \
+            "$(said b5-second))"
         return 1
     }
-    reader show-b "$folder/b4-first.trace.json" "$folder/b4-second.trace.json" fuel \
-        > "$folder/b4.shown"
-    shown "$folder/b4.shown"
-    say "   The stage's check, run on these two. It must refuse them:"
-    if reader check-b "$folder/b4-first.trace.json" "$folder/b4-second.trace.json" fuel \
-        vserver "$user" > "$folder/b4.check"; then
-        shown "$folder/b4.check"
+    reader show-b "$folder/b5-first.trace.json" "$folder/b5-second.trace.json" fuel \
+        > "$folder/b5.shown"
+    shown "$folder/b5.shown"
+    sent b5-owed "[$asks_owed]" || {
+        why="fuel did not say what psi is owed ($(said b5-owed))"
+        return 1
+    }
+    owed_before=$(reader own "$folder/b5-owed.trace.json" get_fees_owed)
+    say "   The fees fuel owes psi, as psi asks (fuel.get_fees_owed, which an account may ask"
+    say "   only for itself): $owed_before"
+    say "   The stage's check, run on the two transactions. It must refuse them:"
+    if reader check-b "$folder/b5-first.trace.json" "$folder/b5-second.trace.json" fuel \
+        vserver "$user" > "$folder/b5.check"; then
+        shown "$folder/b5.check"
         why="the check passed two transactions sent while billing was off: it cannot fail"
         return 1
     fi
-    shown "$folder/b4.check"
+    shown "$folder/b5.check"
     say "   REFUSED, as it must be: the check can fail."
     say ""
-    say "5. The switch: fuel.enable_billing, sent by fuel."
-    sent b5-switch '[{"sender":"fuel","service":"fuel","method":"enable_billing","data":{}}]' || {
-        why="billing was not switched on ($(said b5-switch))"
+    say "6. THE SWITCH, last: fuel.enable_billing, sent by fuel."
+    sent b6-switch '[{"sender":"fuel","service":"fuel","method":"enable_billing","data":{}}]' || {
+        why="billing was not switched on ($(said b6-switch))"
         return 1
     }
     say ""
-    say "6. The account's transaction, two actions sent by $user: it reads its fuel"
+    say "7. The account's transaction, two actions sent by $user: it reads its fuel"
     say "   (fuel.get_resources: the answer is its fuel before this transaction is charged)"
     say "   and accepts the token (tokens.accept, which stores a row)."
-    reads b6-billed ",{\"sender\":\"$user\",\"service\":\"tokens\",\"method\":\"accept\",\
+    reads b7-billed ",{\"sender\":\"$user\",\"service\":\"tokens\",\"method\":\"accept\",\
 \"data\":{\"token_id\":$token}}" || {
-        why="the account's transaction failed ($(said b6-billed))"
+        why="the account's transaction failed ($(said b7-billed))"
         return 1
     }
-    reader show "$folder/b6-billed.trace.json" fuel | awk '/startTransaction was given/ { on = 1 }
-        on { print }' > "$folder/b6.shown"
-    shown "$folder/b6.shown"
-    say ""
-    say "7. The account's next transaction: its fuel again, and fuel's prices for those figures."
-    reads_after b7-after b6-billed || {
-        why="the account's fuel was not read after its transaction ($(said b7-after))"
-        return 1
-    }
-    reader show-b "$folder/b6-billed.trace.json" "$folder/b7-after.trace.json" fuel \
-        > "$folder/b7.shown"
+    reader show "$folder/b7-billed.trace.json" fuel | awk '/startTransaction was given/ { on = 1 }
+        on { print }' > "$folder/b7.shown"
     shown "$folder/b7.shown"
     say ""
-    say "8. An account with no fuel: psibase create fdn$letters --insecure, which the account"
+    say "8. The account's next transaction: its fuel again, and fuel's prices for those figures."
+    reads_after b8-after b7-billed || {
+        why="the account's fuel was not read after its transaction ($(said b8-after))"
+        return 1
+    }
+    reader show-b "$folder/b7-billed.trace.json" "$folder/b8-after.trace.json" fuel \
+        > "$folder/b8.shown"
+    shown "$folder/b8.shown"
+    say ""
+    say "9. An account with no fuel: psibase create fdn$letters --insecure, which the account"
     say "   \`accounts\` pays for, and it has none."
-    if make_account "fdn$letters" "$folder/b8-no-fuel.trace.json"; then
+    if make_account "fdn$letters" "$folder/b9-no-fuel.trace.json"; then
         refused=
         say "   IT WAS NOT REFUSED."
     else
-        refused=$(tail -n 1 "$folder/b8-no-fuel.trace.json.said" | sed 's/^ *//')
+        refused=$(tail -n 1 "$folder/b9-no-fuel.trace.json.said" | sed 's/^ *//')
         say "   Refused. The tool's last line: $refused"
     fi
     say ""
-    say "   The stage's check, run on the transactions of 6 and 7:"
-    reader check-b "$folder/b6-billed.trace.json" "$folder/b7-after.trace.json" fuel vserver \
-        "$user" > "$folder/b7.check"
+    sent b10-fees "[$asks_owed,{\"sender\":\"psi\",\"service\":\"fuel\",\
+\"method\":\"pay_fees\",\"data\":{}},$asks_owed,\
+{\"sender\":\"psi\",\"service\":\"tokens\",\"method\":\"getEscrow\",\"data\":{\"token_id\":$token,\
+\"address\":{\"trustee\":\"fuel\",\"beneficiary\":\"psi\",\"kind\":33,\"tag\":\"0\"}}}]" || {
+        why="psi's transaction about its fees failed ($(said b10-fees))"
+        return 1
+    }
+    owed_after=$(reader own "$folder/b10-fees.trace.json" get_fees_owed)
+    owed_paid=$(reader own "$folder/b10-fees.trace.json" get_fees_owed 2)
+    fees_held=$(reader own "$folder/b10-fees.trace.json" getEscrow)
+    say "10. The fees, in one transaction of psi. It asks what fuel owes it"
+    say "    (fuel.get_fees_owed): $owed_after (it was $owed_before before the switch)."
+    say "    It has fuel pay (fuel.pay_fees). It asks again: $owed_paid. And it reads what fuel"
+    say "    holds for it as fees (tokens.getEscrow: trustee fuel, beneficiary psi, kind 33):"
+    say "    $fees_held."
+    say ""
+    say "11. Who paid for each transaction of this run: the payer Transact named to the billing"
+    say "    service at the transaction's start, read from every record kept (its file, the"
+    say "    payer, its first action). Each of these accounts needs fuel before the switch if"
+    say "    it is to send after it."
+    reader payers "$folder"/a*.trace.json "$folder"/b[0-9]-*.trace.json \
+        "$folder"/b[0-9][0-9]-*.trace.json > "$folder/b11.payers"
+    shown "$folder/b11.payers"
+    say ""
+    say "   The stage's check, run on the transactions of 7 and 8:"
+    reader check-b "$folder/b7-billed.trace.json" "$folder/b8-after.trace.json" fuel vserver \
+        "$user" > "$folder/b8.check"
     checked=$?
-    shown "$folder/b7.check"
+    shown "$folder/b8.check"
     [ "$checked" = 0 ] || {
         why="the check refused the account's transaction"
         return 1
@@ -727,20 +999,28 @@ $(buys "$token" prod "$bought")]" || {
             return 1 ;;
     esac
     say "   holds:   a transaction that an account with no fuel pays for is refused"
+    case $owed_after in
+        "" | *[!0-9]* | 0)
+            why="no fees are owed to psi after the switch ('$owed_after')"
+            return 1 ;;
+    esac
+    [ "$owed_after" -gt "${owed_before:-0}" ] || {
+        why="the fees owed to psi did not grow: $owed_before before the switch, $owed_after after"
+        return 1
+    }
+    [ "$owed_paid" = 0 ] && [ "$fees_held" = "$owed_after" ] || {
+        why="fuel.pay_fees did not pay psi what it was owed: owed $owed_after, then"
+        why="$why $owed_paid; held for psi $fees_held"
+        return 1
+    }
+    say "   holds:   the fees go to psi: fuel owed it $owed_after ($owed_before before the switch),"
+    say "            and after fuel.pay_fees it holds $fees_held for psi and owes it $owed_paid"
     say ""
     say "   From here on every sender on this chain needs fuel."
     return 0
 }
 
 # ---- stage C ----------------------------------------------------------------
-
-# An account's code row, as setcode tells the node itself: <account>
-code_row() {
-    curl -sS -f --max-time 30 --unix-socket "$chain/socket" -H 'x-psibase-local: 1' \
-        -H 'Content-Type: application/graphql' \
-        -d "query { code(account: \"$1\") { codeHash flags } }" "http://setcode.$host/graphql" \
-        2> /dev/null | sed -n 's/.*"codeHash":"\([0-9A-Fa-f]*\)","flags":\[\([^]]*\)\].*/\1 \2/p'
-}
 
 stage_c() {
     say "STAGE C: fuel from the boot, as a package, with no line sent"
