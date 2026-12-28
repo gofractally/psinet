@@ -321,8 +321,8 @@ after a refusal `run-lines.sh` finds no file to run.
 ### `tools/image.sh`: an image of a test chain, and a chain started from one
 
 ```sh
-sh tools/image.sh make first Minimal brotli-svc perms
-sh tools/image.sh start first
+sh tools/image.sh make h66-dev DevDefault brotli-svc devstore
+sh tools/image.sh start h66-dev
 sh tools/boot.sh stop
 ```
 
@@ -356,21 +356,39 @@ key on the command line, so the chain of an image is started by `image.sh` itsel
 same options otherwise. The key signs blocks and nothing else: the producer's account has no
 key, as on every chain of `boot.sh`, so the deploy lines run as they are.
 
-What a chain started from an image is not, today:
+What a chain started from an image is and is not, as run on 28 Dec 2026 at psibase 66bf9b1b93
+with the three commands above (an image of `DevDefault` with `brotli-svc` and `devstore`:
+26882273 bytes, of block 62; `make` took 87 seconds, `start` 2):
 
 - **It signs no block for 5 to 10 minutes.** A producer on a chain that its own process did
   not boot waits that long before it signs anything (psibase's rule; the node draws the time
-  at random and says it in its log). The head stays at the image's block until then, and what
-  is asked of the chain is answered meanwhile. Measured once here: the node said 498 seconds
-  at its start, and its first new block came between 500 and 505 seconds after the start.
-- **It has no pages.** The image is the state the chain's nodes agree on. The bytes of an
-  app's pages are kept beside that state and psibase's snapshot leaves them out: the chain runs
-  each account's code and answers what a service answers, and for a page of any account, the
-  base's own too, it answers 500 ("... is named by a folder but its chunk is missing").
-- **It has nothing of the node it was made on.** The sign-up service, the rule that sends a
-  visitor to sign in, and an admin's passkey are a node's own and are in no image.
+  at random and says it in its log). The head stays at the image's block until then. Pages
+  and queries are answered meanwhile. A transaction is not: the `psibase` tool, sending an
+  action, had no answer in 45 seconds and was stopped, and the action was not there when the
+  chain made blocks again. In this run the node said 580 seconds at its start, and its first
+  new block came between 582 and 584 seconds after the start. From then on the head moved a
+  block a second; an action sent as the producer's account answered "Ok" in 2 seconds, and a
+  query read its row back. The node's log names the option that ends the wait
+  (`--skip-consensus-record-wait`); `image.sh` does not give it, and it was not tried.
+- **It has its pages.** The snapshot file of this pin carries the bytes of the file store's
+  replicated chunks (the loading program said: 511 chunks, 13448279 bytes). The chain
+  answered 200 for every page that was asked, each with the number of bytes a chain booted by
+  `boot.sh` sends: Home's (3505 bytes), the pages of `accounts`, `ipfs` and the supervisor,
+  the base's page of `perms`, `common-lib.js` of `common-api`, and the Dev Store's page and
+  script, which the deploy lines had put there; the same while the head stood and after the
+  first new blocks. The page of `x-admin`, which is the node's own, answered 200 too. The
+  package `Producers` has no page: 404, as on a new chain. Running the Dev Store's two deploy
+  lines again found nothing to send: the chain holds the folder.
+- **It has nothing of the node it was made on.** Nothing sends a visitor to sign in: every
+  page above was answered through the port with nothing that says who asks, where a chain of
+  `boot.sh` answers 401, "sign-in required", for the pages of `accounts`, `ipfs`, `perms`
+  and the Dev Store. The sign-up service answers its status with no provider
+  (`"providers":[]`, `"inviter":"signup"`), where a chain of `boot.sh` names the provider
+  `dev` and the inviter `signupsvc`. The chain's folder holds no `psi-token` and nothing of
+  sign-up.
 - **It signs a state every 60 seconds.** psibase has no request for one signed state, only an
-  interval, and the image is of a block where the interval is set.
+  interval, and the image is of a block where the interval is set. In this run the node's log
+  showed a signed state every 60 blocks, a minute apart.
 
 ## Trying a change to psibase
 
@@ -458,8 +476,8 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
   its publisher within a few hours, so a lock can name a file that can no longer be fetched (a
   file already in `out/fetched/` is still checked and used).
 - **An image is a beginning.** A chain started from one stands still for 5 to 10 minutes, has
-  no pages and nothing of a node, and signs a state every 60 seconds: see "An image, for
-  tests". Each of those is psibase's to change. Two chains from one image at once are not
+  nothing of a node, and signs a state every 60 seconds: see "An image, for tests". Each of
+  those is psibase's to change. Two chains from one image at once are not
   started yet: `image.sh start` uses the one chain folder and the one port. The image's chain
   is not booted by psibase's boot script, so it has no sign-up account. Images were made and
   started on macOS (Apple silicon) only.
