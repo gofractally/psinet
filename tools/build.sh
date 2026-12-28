@@ -2,7 +2,7 @@
 # Builds what a boot needs from psibase into a cache.
 #
 #   tools/build.sh                            the pin: both parts
-#   tools/build.sh programs                   the three programs only
+#   tools/build.sh programs                   the programs only
 #   tools/build.sh packages                   the packages only
 #   tools/build.sh --packages-from <folder>   the packages are TAKEN from a
 #                                             set built elsewhere (below)
@@ -18,6 +18,9 @@
 #       rust/rust-node-target/release/psinode-rs    the node program
 #       rust/release/psibase                        the `psibase` tool
 #       rust/release/clpsi                          the terminal client
+#       rust/rust-node-target/release/psinode-rs-create-snapshot
+#       rust/rust-node-target/release/psinode-rs-load-snapshot
+#                                                   the two image programs
 #       share/psibase/packages/index.json           the package index, and
 #       share/psibase/packages/*.psi                each package it names
 #       share/psibase/config.in                     read by the node
@@ -28,7 +31,7 @@
 # THE PIN. The pin is `[pin] commit` of psibase.lock, and psibase/ has to be
 # at it. A part the manifest records is not built again; with both parts
 # there the command does nothing and says so. A cache that holds some of the
-# three programs gets the others.
+# programs gets the others.
 #
 # NOTHING IS WRITTEN IN psibase/. The build runs on a copy of the pinned
 # commit, out/src/<commit>/, made with `git archive`: the files of the commit
@@ -67,6 +70,11 @@
 #   psibase      the command-line tool that boots a chain and installs
 #                packages, of the workspace rust/
 #   clpsi        the terminal client, of the same workspace
+#   psinode-rs-create-snapshot, psinode-rs-load-snapshot
+#                the two image programs, of the node's own package (psinode):
+#                one writes the newest signed state of a chain's database to
+#                a file, the other makes a database from such a file
+#                (tools/image.sh). A boot needs neither.
 # Both workspaces name the crate psio by a path inside the tree,
 # external/psio, which git does not carry: psibase's CMake fetches it there
 # at the commit cmake/PsibaseDependencies.cmake names. The same is done here,
@@ -239,10 +247,10 @@ part_folder() { case $1 in programs) echo rust ;; packages) echo share ;; esac; 
 part_sums() { # <part>: the manifest's sha256 lines of the part
     awk -v d="$(part_folder "$1")/" '$1 == "sha256" && index($3, d) == 1' "$manifest"
 }
-program_names="psinode-rs psibase clpsi"
+program_names="psinode-rs psibase clpsi psinode-rs-create-snapshot psinode-rs-load-snapshot"
 program_place() { # <program>: its place in the cache
     case $1 in
-        psinode-rs) echo rust/rust-node-target/release/psinode-rs ;;
+        psinode-rs*) echo "rust/rust-node-target/release/$1" ;;
         *) echo "rust/release/$1" ;;
     esac
 }
@@ -516,10 +524,10 @@ fetch_submodules() {
 
 build_program() { # <program>: cargo leaves it in the target folder; its path is said
     case $1 in
-        psinode-rs)
+        psinode-rs*)
             (cd "$src" && $cargo build -r --locked --manifest-path rust/node/Cargo.toml \
-                --target-dir "$target/rust-node" -p psinode --bin psinode-rs) || return 1
-            built=$target/rust-node/release/psinode-rs ;;
+                --target-dir "$target/rust-node" -p psinode --bin "$1") || return 1
+            built=$target/rust-node/release/$1 ;;
         *)
             (cd "$src" && $cargo build -r --locked --manifest-path rust/Cargo.toml \
                 --target-dir "$target/rust" --bin "$1") || return 1
@@ -533,7 +541,7 @@ programs() {
         return 0
     fi
     had=$(part_line programs)
-    [ -z "$had" ] || say "programs: the cache holds some of the three. To build: $missing"
+    [ -z "$had" ] || say "programs: the cache holds some of them. To build: $missing"
     if [ -z "${PSINET_CARGO:-}" ] && [ -f "$top/local.env" ]; then
         PSINET_CARGO=$(awk 'index($0, "PSINET_CARGO=") == 1 {
             print substr($0, 14); exit }' "$top/local.env")
@@ -727,12 +735,12 @@ check_package_tools() {
     [ -z "$missing" ] || {
         echo "build: this machine cannot build the packages. Missing:$missing" >&2
         if [ "$edited" = 1 ]; then
-            echo "build: without them: 'build.sh --edited programs' builds the three" >&2
+            echo "build: without them: 'build.sh --edited programs' builds the" >&2
             echo "build: programs alone, and 'build.sh --edited --packages-from-pin' takes" >&2
             echo "build: the pin's packages unchanged beside them (right for an edit that" >&2
             echo "build: is in the programs alone)." >&2
         else
-            echo "build: without them: 'build.sh programs' builds the three programs" >&2
+            echo "build: without them: 'build.sh programs' builds the programs" >&2
             echo "build: alone, and 'build.sh --packages-from <folder>' takes a package" >&2
             echo "build: set that was built elsewhere from this commit." >&2
         fi
@@ -811,7 +819,7 @@ summary() {
         say "  $p: ${line:-NOT THERE}"
     done
     if [ "$whole" = 0 ]; then
-        say "the cache is NOT whole: a boot needs both parts"
+        say "the cache is NOT whole: a boot needs both parts, an image all the programs"
     elif [ "$edited" = 1 ]; then
         say "the cache is whole. To boot a chain from it: sh tools/boot.sh --edited <set>"
     else
