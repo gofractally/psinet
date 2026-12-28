@@ -19,7 +19,7 @@
 [[account]]
 account = "brotli-svc"
 source = "psibase/packages/user/BrotliSvc"
-pin = "8816592cb489119680efa758d715ec80da942f3b"
+pin = "e07ae84ffef5cc734c043068f53eae126101c27a"
 
 # Checks secp256k1 signatures. One service, no pages. At this pin its
 # app.toml describes the service in C++ (src/, with libsecp256k1 as an
@@ -28,13 +28,13 @@ pin = "8816592cb489119680efa758d715ec80da942f3b"
 [[account]]
 account = "verify-k1"
 source = "psibase/packages/system/VerifyK1"
-pin = "8816592cb489119680efa758d715ec80da942f3b"
+pin = "e07ae84ffef5cc734c043068f53eae126101c27a"
 
 # The permissions app: pages only, by its description at this pin.
 [[account]]
 account = "perms"
 source = "psibase/packages/user/Permissions"
-pin = "8816592cb489119680efa758d715ec80da942f3b"
+pin = "e07ae84ffef5cc734c043068f53eae126101c27a"
 
 # The Dev Store, from its own repository: a service, a query service, a
 # client plugin and pages, built by the SDK its lock names.
