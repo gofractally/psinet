@@ -1,0 +1,109 @@
+#!/bin/sh
+# Makes the lines that deploy the accounts of formula.toml, in its order:
+# prints them, and writes them to out/deploy.lines.
+#
+#   tools/deploy-lines.sh                every account of formula.toml
+#   tools/deploy-lines.sh <account>...   those accounts, in the order of the formula
+#
+# A LINE is a program and its arguments with one space between them, and
+# nothing else: no quote, no variable, no word of a shell. A person can read
+# the file aloud; tools/run-lines.sh runs each line as it stands, from the
+# top of psinet. The lines are made here from the formula and are never
+# written by hand: change the formula and make them again.
+#
+# TODAY A LINE CALLS THE `psibase` TOOL of the pin's cache, by its path
+# (out/cache/<pin>/rust/release/psibase). For each account, in this order:
+#
+#   psibase create <account> --insecure ...
+#       only for an account the formula marks new = "yes": the chain does
+#       not have it yet. --insecure: anybody may act as the account, which
+#       is what every account of a test chain booted without a key is.
+#   psibase files upload out/accounts/<account> --sender <account> ...
+#       sends the folder into the account's files (only what the chain does
+#       not hold already); as many transactions as that takes.
+#   psibase files deploy out/accounts/<account> --sender <account> ...
+#       THE DEPLOY, ONE TRANSACTION: the account's code is set from the
+#       folder's code files and the folder becomes the account's site.
+#       Deploying a folder again changes nothing.
+#
+# Who and where are on every line, so no line rests on an earlier one:
+# `--sender <account>` is who, and `--api http://<host>/ --proxy
+# unix:<socket>` is the node, reached over its own socket. The host and the
+# socket are the ones tools/boot.sh boots with ($PSINET_HOST, default
+# psinet-first.localhost; out/chain/psinet-first/socket).
+# NO KEY IS ON A LINE: on a chain booted without a key nothing signs. A
+# chain whose accounts hold keys needs lines that say who signs, and these
+# do not yet.
+set -u
+here=$(cd "$(dirname "$0")" && pwd -P)
+top=$(cd "$here/.." && pwd -P)
+formula=$top/formula.toml
+lock=$top/psibase.lock
+lines=$top/out/deploy.lines
+host=${PSINET_HOST:-psinet-first.localhost}
+refuse() { echo "deploy-lines: REFUSED: $*" >&2; exit 1; }
+
+[ -f "$formula" ] || refuse "there is no $formula"
+pin=$(awk '/^\[/ { t = ($0 == "[pin]") }
+    t && $1 == "commit" { split($0, a, "\""); print a[2]; exit }' "$lock")
+case $pin in
+    "" | *[!0-9a-f]*) refuse "$lock names no pinned commit" ;;
+esac
+case $host in
+    "" | *[!a-z0-9.-]*) refuse "'$host' is not a host name" ;;
+esac
+tool=out/cache/$pin/rust/release/psibase
+node="--api http://$host/ --proxy unix:out/chain/psinet-first/socket"
+
+# The tables of the formula, a line each: account, new ("yes" or "-").
+tables() {
+    awk '
+        function out() {
+            if (seen) print (account == "" ? "-" : account), (new == "" ? "-" : new)
+            account = new = ""
+        }
+        /^\[\[account\]\]/ { out(); seen = 1; next }
+        /^\[/ { out(); seen = 0; next }
+        seen && /^[a-z]+ *= *"/ {
+            key = $1
+            value = $0
+            sub(/^[a-z]+ *= *"/, "", value)
+            sub(/".*$/, "", value)
+            if (key == "account") account = value
+            if (key == "new") new = value
+        }
+        END { out() }' "$formula"
+}
+
+wanted() { # <account>: asked for on the command line, or nothing was asked for
+    [ "$asked" = "" ] && return 0
+    for one in $asked; do
+        [ "$one" = "$1" ] && return 0
+    done
+    return 1
+}
+
+asked="$*"
+found=0
+mkdir -p "$top/out" || refuse "could not make $top/out"
+: > "$lines.part" || refuse "could not write $lines.part"
+while read -r account new; do
+    [ -n "$account" ] || continue
+    wanted "$account" || continue
+    found=$((found + 1))
+    case $account in
+        - | *[!a-z0-9-]*) refuse "formula.toml: '$account' is not an account's name" ;;
+    esac
+    case $new in
+        yes) echo "$tool create $account --insecure $node" ;;
+        -) ;;
+        *) refuse "formula.toml: new = \"$new\" for $account; it is \"yes\" or left out" ;;
+    esac
+    echo "$tool files upload out/accounts/$account --sender $account $node"
+    echo "$tool files deploy out/accounts/$account --sender $account $node"
+done >> "$lines.part" << END_OF_TABLES
+$(tables)
+END_OF_TABLES
+[ "$found" -gt 0 ] || refuse "formula.toml names no account${asked:+ called: $asked}"
+mv "$lines.part" "$lines" || refuse "could not write $lines"
+cat "$lines"
