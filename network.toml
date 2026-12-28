@@ -43,8 +43,10 @@ says = "Producers"
 base = "Minimal"
 packages = ["Producers"]
 note = """
-psibase:packages/system/Producers: the service that holds who the producers are, and its \
-plugin. It has no pages. The producers' app for approvals is the part `producers-app`."""
+psibase:packages/system/Producers: the service that holds who the producers are \
+(service-rs), its query service (query-service, the account producers+1) and its client \
+plugin (client-plugin). The package has no page: psibase:CMakeLists.txt says so where it \
+declares the package. The producers' app for approvals is the part `producers-app`."""
 
 # ---- in the larger sets of the pin ----------------------------------------------------------
 
@@ -194,9 +196,15 @@ says = "github"
 not-placed = "gofractally/github (last push 2026-12-26)"
 note = "Not in the pin's tree."
 
+# ---- no source decided: begun in the pin's tree, built by nothing ---------------------------
+
 [part.producers-app]
 says = "Producer's app for multi-sig"
-not-placed = "nowhere found"
+not-placed = "psibase:packages/system/Producers/ui"
 note = """
-No folder of the pin and no public repository is named for it. What the pin has is the \
-service of the part `producers`, with a plugin and no pages."""
+A beginning, in the folder of the part `producers`: a package.json (the yarn workspace \
+@psibase/producers-ui, which psibase:package.json lists) and 13 queries under src/queries \
+(candidates, decisions, releases, upgrade, frozen and others). There is no page yet: \
+psibase:CMakeLists.txt, where it declares the package Producers, says that the folder \
+"holds only the queries a page will ask, and no line of the build names it". No public \
+repository is named for it."""
