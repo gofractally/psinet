@@ -15,15 +15,17 @@
 #   unpack  (an archive that is unpacked) the folder under out/ it is
 #           unpacked into, which holds nothing else
 
-# PsiSDK 0.2 (release candidate 2): the build tool `psidk`, by itself.
+# PsiSDK 0.2 (release candidate 4): the build tool `psidk`, by itself.
 # The sha256 is the one the release's own SHA256SUMS gives.
+# (Release candidate 2, which this file named first, was taken down by its
+# publisher: its address answers 404.)
 [[file]]
-name = "psidk-0.2.0-rc.2-macos-arm64.tar.gz"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.2.0-rc.2/psidk-macos-arm64.tar.gz"
-sha256 = "07d30d8e0e0789f8aef0ed6030329951ee9483b4ec484c1a4b03a1b308e14db8"
-bytes = 22832054
+name = "psidk-0.2.0-rc.4-macos-arm64.tar.gz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.2.0-rc.4/psidk-macos-arm64.tar.gz"
+sha256 = "5da410a8bf99dddda405d21c817b89bb4cb56bea64ab506ef73a5203c70f475b"
+bytes = 23290262
 host = "macos-arm64"
-unpack = "sdk/psidk-0.2.0-rc.2-macos-arm64"
+unpack = "sdk/psidk-0.2.0-rc.4-macos-arm64"
 
 # What that tool installs from: the packs of PsiSDK 0.1 (release candidate
 # 1), which release 0.2 still names (its release.json). `psidk install

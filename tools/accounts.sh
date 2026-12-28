@@ -211,7 +211,7 @@ from_psibase() { # <account> <folder of the tree> <the folder to make>
 
 # ---- the SDK ----------------------------------------------------------------
 
-sdk_name=psidk-0.2.0-rc.2
+sdk_name=psidk-0.2.0-rc.4
 sdk_tool=$top/out/sdk/$sdk_name-macos-arm64/psidk
 sdk_work=$top/out/sdk-work/$sdk_name
 sdk_packs=$top/out/fetched/psisdk-packs
