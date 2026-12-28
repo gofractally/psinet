@@ -19,19 +19,19 @@
 [[account]]
 account = "brotli-svc"
 source = "psibase/packages/user/BrotliSvc"
-pin = "becb3265e6d1c9854b3ae8d80a005c6088356b3d"
+pin = "8816592cb489119680efa758d715ec80da942f3b"
 
 # Checks secp256k1 signatures. One Rust service, no pages.
 [[account]]
 account = "verify-k1"
 source = "psibase/packages/system/VerifyK1"
-pin = "becb3265e6d1c9854b3ae8d80a005c6088356b3d"
+pin = "8816592cb489119680efa758d715ec80da942f3b"
 
 # The permissions app: pages only, by its description at this pin.
 [[account]]
 account = "perms"
 source = "psibase/packages/user/Permissions"
-pin = "becb3265e6d1c9854b3ae8d80a005c6088356b3d"
+pin = "8816592cb489119680efa758d715ec80da942f3b"
 
 # The Dev Store, from its own repository: a service, a query service, a
 # client plugin and pages, built by the SDK its lock names.
