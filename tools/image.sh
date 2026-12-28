@@ -58,10 +58,22 @@
 # chain id and the head, as the program that loaded says them and as the
 # running chain answers, and the code each account runs, each held against
 # the image's note; one that differs makes the exit status 1.
-# A CHAIN STARTED FROM AN IMAGE SIGNS NO BLOCK AT FIRST: a producer on a
-# chain that its own process did not boot waits 5 to 10 minutes before it
-# signs anything (psibase's rule). The head stays at the image's block until
-# then. This script neither waits for that nor changes it.
+#
+# THE NODE OF `start` IS TOLD NOT TO WAIT: it is given
+# --skip-consensus-record-wait on its command line, as psibase's own script
+# for a chain from an image gives it
+# (psibase/rust/node/psinode/live/image_pages_live.py). The wait is
+# psibase's guard for a producer whose record of what it signed was lost,
+# against signing twice: a node that has a producer's name and no such
+# record signs nothing for 5 to 10 minutes, and by then whatever the name
+# signed before is decided or given up. THE OPTION IS RIGHT HERE AND NOWHERE
+# ELSE. A chain just made from a test image has no other node, and its key
+# lies in a file beside the image: nothing is guarded by the wait. A REAL
+# NETWORK'S START FROM AN IMAGE IS NOT THIS SCRIPT, and this script gives the
+# option to no other node (the node `make` boots a chain on does not get
+# it). `start` waits for the first block after the image's and says how many
+# seconds after the node's start it was there.
+#
 # AN IMAGE HOLDS THE PAGES. The pin's program writes the state the chain's
 # nodes agree on, and with it the bytes of the file store's replicated
 # chunks, which is where the pages of every app are kept, beside that
@@ -69,8 +81,27 @@
 # this script passes that on. (The program of an earlier pin left those
 # bytes out: a chain started from such an image answered 500 for a page of
 # any account, "... is named by a folder but its chunk is missing".)
+#
 # AND NOTHING OF THE NODE: the sign-up service, the rule that sends a visitor
-# to sign in, and an admin's passkey are a node's own and are in no image.
+# to sign in, and the way in for the node's admin are a node's own and are in
+# no image. So `start` puts on its node what psibase's boot script
+# (psibase/tools/page-load/boot-chain.sh) puts on a node after a boot, by the
+# same calls in the same order (the function node_things names the lines):
+# a one-time password for the admin page, which the node is given in its
+# environment; the sign-up service, installed on the node; the number of the
+# network's token in a file beside the chain; sign-up opened by psibase's
+# own script (psibase/tools/signup/open-signup.sh), which makes the inviting
+# account and pays it from the treasury; and the rule that sends a visitor
+# to sign in. THE ONE-TIME PASSWORD is made here and is in the chain's
+# folder, in a file only its owner can read
+# (out/chain/psinet-first/admin-enroll-password.txt). It is never printed and
+# is on no command line, and `boot.sh stop` removes it with the folder.
+# For this `start` needs bash and python3, which psibase's script needs.
+# AT psibase 88dd4e96ad psibase's script does not open sign-up, on a chain
+# of tools/boot.sh as on this one: it asks the chain's service `genesis`
+# for the network's token, and no package set of that pin has the service.
+# The sign-up service then names its provider and its inviting account and
+# says that it is not open, on both chains; `start` says so and goes on.
 #
 # NOTHING OF TWO COMMITS IS MIXED: an image is of the pin it was made at,
 # and is started only with the cache of that pin.
@@ -170,6 +201,7 @@ ca=${PSIBASE_CA:-$HOME/.psibase-dev-ca}
 producer=prod
 interval=60   # seconds between two signed states (see THE SIGNED STATE)
 patience=180  # the longest wait, in seconds, for the first signed state
+first_block=60 # the longest wait, in seconds, for a started chain's first new block
 say() { echo "image: $*"; }
 refuse() { echo "image: REFUSED: $*" >&2; exit 1; }
 have() { command -v "$1" > /dev/null 2>&1; }
@@ -279,13 +311,26 @@ node_config() { # <key file>
 }
 
 # The node: the cache's, a TEST node (--insecure-test-mode), started as
-# psibase's boot script starts one, without a key on its command line.
-start_node() {
+# psibase's boot script starts one, without a key on its command line. What
+# is given to this function is put at the end of the node's command line.
+# Where the chain's folder holds a one-time password for the admin page (see
+# node_things), the node is given it in its environment and no other program
+# is: it is set in the one process that becomes the node.
+password=$chain/admin-enroll-password.txt
+start_node() { # [<option of the node>...]
     unset PSINODE_BIN PSIBASE_ADMIN_ENROLL_PASSWORD
-    PSINODE_RS_PREFIX=$cache nohup "$node" "$chain" --producer "$producer" --host "$host" \
-        --listen "https://127.0.0.1:$port" --listen "$chain/socket" \
-        --tls-cert "$tls_cert" --tls-key "$tls_key" --insecure-test-mode \
-        > "$chain/node.log" 2>&1 &
+    (
+        if [ -f "$password" ]; then
+            PSIBASE_ADMIN_ENROLL_PASSWORD=$(cat "$password")
+            export PSIBASE_ADMIN_ENROLL_PASSWORD
+        fi
+        PSINODE_RS_PREFIX=$cache
+        export PSINODE_RS_PREFIX
+        exec nohup "$node" "$chain" --producer "$producer" --host "$host" \
+            --listen "https://127.0.0.1:$port" --listen "$chain/socket" \
+            --tls-cert "$tls_cert" --tls-key "$tls_key" --insecure-test-mode "$@" \
+            > "$chain/node.log" 2>&1
+    ) &
     pid=$!
     echo "$pid" > "$chain/psinode.pid"
     n=0
@@ -454,8 +499,107 @@ make_image() {
 
 # ---- start ------------------------------------------------------------------
 
+# THE NODE'S OWN THINGS, which are in no image: what psibase's boot script
+# (psibase/tools/page-load/boot-chain.sh) puts on a node after a boot, put on
+# the node of `start` by the same calls in the same order. The lines named
+# are that script's at psibase 88dd4e96ad. (The one-time password of the
+# admin page, :128-133 and :211, is made before the node starts: see
+# start_image.)
+node_things() {
+    tool_at() { "$tool" "$@" --proxy "unix:$chain/socket"; }
+    say "the node's own things, put on it as psibase's boot script puts them on a node:"
+
+    # The sign-up service, a service of the node (:168).
+    tool_at install -a "http://$host/" --package-source "$cache/share/psibase/packages" \
+        --local -y XSignup > "$chain/signup-install.log" 2>&1 ||
+        fail "the sign-up service (XSignup) was not installed on the node:" \
+            "out/chain/psinet-first/signup-install.log says why"
+    say "    the sign-up service (XSignup) is on the node. psibase's tool, asked to install" \
+        "it there, said: $(tail -n 1 "$chain/signup-install.log" | cut -c1-200)"
+
+    # The number of the network's token, in a file beside the chain, where
+    # psibase's browser tests look for it (:170-184). The chain is asked as
+    # that script asks it; a chain without the Genesis package names none,
+    # and the file is empty then.
+    printf '[{"sender":"%s","service":"genesis","method":"get_token","data":{}}]\n' \
+        "$producer" | tool_at push -a "http://$host/" --trace json - 2>> "$log" |
+        python3 -c '
+import json, sys
+def find(x):
+    if isinstance(x, dict):
+        a = x.get("action")
+        if isinstance(a, dict) and a.get("method") == "get_token" and x.get("retval") is not None:
+            return x["retval"]
+        x = list(x.values())
+    if isinstance(x, list):
+        for v in x:
+            r = find(v)
+            if r is not None:
+                return r
+r = find(json.load(sys.stdin))
+if r is not None:
+    print(r)' > "$chain/psi-token" 2>> "$log" || true
+    token=$(cat "$chain/psi-token" 2> /dev/null)
+    if [ -n "$token" ]; then
+        say "    the network's token is number $token (kept in the chain's folder: psi-token)"
+    else
+        say "    THE CHAIN NAMED NO NETWORK TOKEN (its service genesis was asked): the file" \
+            "psi-token in the chain's folder is empty"
+    fi
+
+    # Sign-up opened by psibase's own script (:186-200): the configuration,
+    # the inviting account, made with the key this node signs as it with,
+    # and fuel and a balance for it from the treasury. Its scratch folder is
+    # made under out/tmp and removed by the script itself. As in the boot
+    # script, a failure is said and the start goes on: a chain of a set
+    # without the Genesis package has no treasury to pay from.
+    if TMPDIR="$top/out/tmp" bash "$opener" "$chain/socket" "$host" "$tool" \
+            -a "http://$host/" --proxy "unix:$chain/socket" \
+            > "$chain/signup-open.log" 2>&1; then
+        say "    sign-up is opened, by psibase's own script (tools/signup/open-signup.sh)"
+    else
+        say "    SIGN-UP WAS NOT OPENED: psibase's script failed" \
+            "(out/chain/psinet-first/signup-open.log says why)"
+    fi
+
+    # The rule that sends a visitor to sign in (:201-202): asked of the node
+    # as its admin, which on a test node its own socket is.
+    gate=$(curl -sS --max-time 30 --unix-socket "$chain/socket" -X PUT \
+        "http://x-http.$host/identity_gate" -H 'Content-Type: application/json' \
+        -d '{"required":true}' -o /dev/null -w '%{http_code}' 2>> "$log")
+    if [ "$gate" = 200 ]; then
+        say "    the rule that sends a visitor to sign in is on (the node took it: 200)"
+    else
+        say "    THE RULE THAT SENDS A VISITOR TO SIGN IN WAS NOT TAKEN: the node answered" \
+            "'$gate'"
+        wrong=$((wrong + 1))
+    fi
+
+    # What the sign-up service answers a visitor, through the port (:203-204),
+    # asked as tools/boot.sh asks it.
+    if answer=$(curl -sS --max-time 20 --cacert "$ca/ca.pem" \
+            --resolve "x-signup.$host:$port:127.0.0.1" \
+            "https://x-signup.$host:$port/status" 2>&1); then
+        say "    the sign-up service answers a visitor: $answer"
+    else
+        say "    THE SIGN-UP SERVICE DID NOT ANSWER through the port: $answer"
+        wrong=$((wrong + 1))
+    fi
+    say "    the admin page (https://x-admin.$host:$port) takes a one-time password," \
+        "which is in out/chain/psinet-first/admin-enroll-password.txt and is shown nowhere"
+}
+
 start_image() {
     [ $# -eq 0 ] || refuse "$usage"
+    began=$(date +%s)
+    for t in bash python3; do
+        have "$t" || refuse "the tool '$t' is not on PATH: psibase's script that opens" \
+            "sign-up needs it"
+    done
+    opener=$top/psibase/tools/signup/open-signup.sh
+    [ -f "$opener" ] || refuse "there is no psibase/tools/signup/open-signup.sh"
+    git -C "$top/psibase" diff --quiet HEAD -- tools/page-load tools/signup ||
+        refuse "the boot scripts of psibase/ are not as the pin has them"
     note=$image/IMAGE
     for f in IMAGE snapshot block.key; do
         [ -f "$image/$f" ] || refuse "there is no image $name: out/images/$name/$f is not there." \
@@ -501,10 +645,34 @@ start_image() {
 
     node_config "$image/block.key"
     certificate
-    start_node
-    say "node $pid runs on https://$host:$port. The chain answers:"
+    # The one-time password of the node's admin page (psibase's boot script,
+    # boot-chain.sh :128-133, makes one the same way and keeps it in the
+    # chain's folder, :211). Made before the node starts, which reads it from
+    # its environment; kept in a file only the owner can read (the umask of
+    # this script); printed nowhere.
+    openssl rand -hex 12 | sed 's/....../&-/g; s/-$//' > "$password" &&
+        [ "$(wc -c < "$password" | tr -d ' ')" -eq 28 ] ||
+        fail "no one-time password for the node's admin page was made"
+    node_started=$(date +%s)
+    start_node --skip-consensus-record-wait
+    say "node $pid runs on https://$host:$port, told not to wait before it signs" \
+        "(--skip-consensus-record-wait: right for a chain just made from a test image, and" \
+        "for no other). The chain answers:"
     held "chain id" "$(chain_id)" "$was_chain"
-    held "head: block" "$(head_block)" "$was_block"
+    # The head: the image's block, then the first block this node makes.
+    n=0
+    now=$(head_block)
+    while [ "${now:-0}" -le "$was_block" ] && [ $n -lt $first_block ]; do
+        sleep 1
+        n=$((n + 1))
+        now=$(head_block)
+    done
+    [ "${now:-0}" -gt "$was_block" ] ||
+        fail "the node made no block after the image's (block $was_block) in $first_block s"
+    first_new=$(date +%s)
+    say "    head: block $now, a block after the image's (block $was_block): the chain makes" \
+        "blocks. It was there $((first_new - node_started)) s after the node was started and" \
+        "$((first_new - began)) s after this command began (the head is read once a second)"
     words() { case $1 in -) echo "no code" ;; *) echo "$1" ;; esac; }
     awk '$1 == "account" { print $2, $3 }' "$note" | {
         while read -r account code; do
@@ -513,10 +681,9 @@ start_image() {
         exit "$wrong"
     }
     wrong=$?
-    say "THIS NODE SIGNS NO BLOCK FOR 5 TO 10 MINUTES (psibase's rule for a producer on a chain" \
-        "its process did not boot): the head stays at block $was_block until then"
     pages=$(echo "$loaded" | sed -n 's/^Of the write-only database: //p')
     say "THE PAGES, as the program that loaded says: ${pages:-IT SAID NOTHING OF THEM}"
+    node_things
     say "To stop and remove it: sh tools/boot.sh stop"
     [ "$wrong" -eq 0 ] || exit 1
 }
