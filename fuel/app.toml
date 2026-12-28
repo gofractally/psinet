@@ -1,0 +1,7 @@
+# The fuel app, described for psibase's app build (rust/app-build of the
+# pin; psibase/rust/app-reader says the form).
+account = "fuel"
+
+# The crate in service/: the account's code. No query service, no pages, no
+# client plugin and no terminal view yet.
+[service]

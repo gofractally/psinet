@@ -1,0 +1,8 @@
+# The compiler the service is built with: the one psibase names for its own
+# services at the pin (psibase/packages/rust-toolchain.toml). A service's
+# bytes depend on the compiler that built it. rustup reads this file for a
+# cargo that is started in this folder or below, which is where psibase's
+# app build starts it (in service/).
+[toolchain]
+channel = "1.100.0"
+targets = ["wasm32-wasip1", "wasm32-unknown-unknown"]

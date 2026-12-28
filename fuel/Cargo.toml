@@ -1,0 +1,25 @@
+# The workspace of the `fuel` app: one crate, its service (service/).
+#
+# The crates of psibase it is built against are those of psinet's pin
+# (psibase.lock), named by their paths in the submodule (psibase/...) in
+# service/Cargo.toml. The outside crates are held by Cargo.lock beside this
+# file: every version in it is one psibase's own lock for the service this
+# one was copied from names (psibase/packages/system/Cargo.lock at the pin).
+#
+# IT IS BUILT BY tools/accounts.sh, never by a cargo started here: the
+# submodule holds no external/psio (a submodule of psibase's own, which
+# psinet does not fill), so psibase's crates do not resolve from this
+# folder as it stands. The build works in a copy, beside the copy of the
+# pin that tools/build.sh makes (FROM.md says how).
+[workspace]
+resolver = "2"
+members = ["service"]
+
+# As psibase/packages/system/Cargo.toml at the pin: a service's bytes
+# follow from these.
+[profile.release]
+codegen-units = 1
+opt-level = "s"
+debug = false
+strip = true
+lto = true

@@ -1,0 +1,28 @@
+# The service of the account `fuel`: psibase's billing service
+# (packages/system/VirtualServer/service at psinet's pin), copied, with the
+# account's name turned. FROM.md, one folder up, lists every change.
+[package]
+name = "fuel"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.64"
+publish = false
+
+# The lines of the service this was copied from, with what its workspace
+# gave them written out. Two things of that file are not here: its line
+# `psibase-system-workspace-hack` (a crate of psibase's own workspace, there
+# to make its many crates share one set of features), and its
+# dev-dependencies (they are for the tests, which were not copied).
+[dependencies]
+psio = { path = "../../psibase/external/psio/rust/psio" }
+psibase = { path = "../../psibase/rust/psibase", version = "0.29.0" }
+psibase_service = { path = "../../psibase/rust/psibase_service", version = "0.29.0" }
+psibase_macros = { path = "../../psibase/rust/psibase_macros", version = "0.29.0" }
+serde = { version = "1.0.208", features = ["derive"] }
+serde_json = { version = "1.0.120", features = ["preserve_order"] }
+serde-aux = "4.7.0"
+# For the records `#[psibase::service]` makes of the history events, which
+# derive its `SimpleObject` (gofractally/psibase#3094). No query is
+# answered through it: the queries are `psio::graphql` (src/rpc.rs).
+async-graphql = "=7.0.17"
+url = "2.5.2"
