@@ -39,7 +39,9 @@
 # folder is there and the note beside it (out/accounts/<account>.from,
 # written by tools/accounts.sh) says that it was built at the pin the
 # formula gives the account now. A folder left from the pin before is
-# refused, and so is an account that was never built: no line is written.
+# refused, and so is an account that was never built: no line is written,
+# and the lines of the run before are no longer at out/deploy.lines (they
+# are moved aside when a run begins, to out/deploy.lines.before).
 set -u
 here=$(cd "$(dirname "$0")" && pwd -P)
 top=$(cd "$here/.." && pwd -P)
@@ -94,6 +96,11 @@ wanted() { # <account>: asked for on the command line, or nothing was asked for
 asked="$*"
 found=0
 mkdir -p "$top/out" || refuse "could not make $top/out"
+# The lines of the run before are moved aside first, to out/deploy.lines.before:
+# when this run is refused there is no out/deploy.lines, so tools/run-lines.sh
+# has no lines of an earlier formula or an earlier pin to run.
+[ ! -e "$lines" ] || mv "$lines" "$lines.before" ||
+    refuse "could not move the lines of the run before aside ($lines.before)"
 : > "$lines.part" || refuse "could not write $lines.part"
 while read -r account new at_pin; do
     [ -n "$account" ] || continue

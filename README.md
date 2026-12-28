@@ -294,7 +294,9 @@ signs on a chain where something does.
 
 `deploy-lines.sh <account>...` makes the lines of those accounts only. An account gets lines
 only when its folder is there and its `.from` says it was built at the pin the formula gives
-the account now: a folder left from the pin before is refused, and no line is written.
+the account now: a folder left from the pin before is refused, and no line is written. The
+lines of the run before are moved aside when a run begins (`out/deploy.lines.before`), so
+after a refusal `run-lines.sh` finds no file to run.
 
 ## An image, for tests
 
