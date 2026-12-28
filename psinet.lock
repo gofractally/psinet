@@ -42,7 +42,8 @@ unpack = "sdk/psidk-0.2.0-rc.6-linux-x86_64"
 # the tool's README a units installation uses the Rust and common packs
 # too. Two files of the release are not named: the C++ pack
 # (psisdk-cpp.tar.xz), since nothing here is built from C++ with it, and
-# the release's own clpsi, since psinet builds clpsi from the pin.
+# the release's own terminal client (that release calls it clpsi; its name
+# in psibase is psicl now), since psinet builds psicl from the pin.
 [[file]]
 name = "psisdk-packs-0.2.0-rc.6/psisdk-common.tar.xz"
 url = "https://github.com/gofractally/psisdk/releases/download/v0.2.0-rc.6/psisdk-common.tar.xz"

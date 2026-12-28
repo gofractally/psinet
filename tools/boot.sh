@@ -43,7 +43,7 @@
 # The three questions: does the chain's head move (asked twice over the
 # node's own socket); what does the node's sign-up service answer a visitor
 # (asked through the port, as psibase's boot script asks it); and which key
-# checkers does the chain name (asked through the cache's clpsi, over the
+# checkers does the chain name (asked through the cache's psicl, over the
 # socket). A question that gets no answer makes the exit status 1.
 #
 # `stop` stops that node by its process id and removes the chain's folder,
@@ -240,7 +240,7 @@ for part in programs packages; do
         refuse "the cache holds no $part. First: $build"
 done
 for program in rust/rust-node-target/release/psinode-rs rust/release/psibase \
-        rust/release/clpsi; do
+        rust/release/psicl; do
     awk -v f="$program" '$1 == "sha256" && $3 == f { found = 1 } END { exit !found }' \
         "$manifest" || refuse "the cache lacks the program $program. First: $build programs"
 done
@@ -322,11 +322,11 @@ say "the sign-up service answers: $answer"
 # The third question, through the cache's own terminal client (always by its
 # path in the cache, never by its name): which key checkers the chain names.
 # It needs no sign-in and no vault, and keeps nothing.
-if checkers=$(CLPSI_HOME="$top/out/tmp/clpsi" "$cache/rust/release/clpsi" \
+if checkers=$(PSICL_HOME="$top/out/tmp/psicl" "$cache/rust/release/psicl" \
         -a "http://$host/" --proxy "unix:$chain/socket" checkers 2>> "$log"); then
-    say "clpsi reads the chain's key checkers:" $(echo "$checkers" | awk '{ print $1 }')
+    say "psicl reads the chain's key checkers:" $(echo "$checkers" | awk '{ print $1 }')
 else
-    say "clpsi DID NOT READ the chain's key checkers (out/boot.log says why)"
+    say "psicl DID NOT READ the chain's key checkers (out/boot.log says why)"
     failed=$((failed + 1))
 fi
 say "node $pid, a chain of $of, in $chain. To stop and remove it: sh tools/boot.sh stop"

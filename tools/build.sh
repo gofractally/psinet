@@ -17,7 +17,7 @@
 #   out/cache/<pinned commit>/         or   out/cache/edited/
 #       rust/rust-node-target/release/psinode-rs    the node program
 #       rust/release/psibase                        the `psibase` tool
-#       rust/release/clpsi                          the terminal client
+#       rust/release/psicl                          the terminal client
 #       rust/rust-node-target/release/psinode-rs-create-snapshot
 #       rust/rust-node-target/release/psinode-rs-load-snapshot
 #                                                   the two image programs
@@ -72,7 +72,7 @@
 #                node fail at a chosen place)
 #   psibase      the command-line tool that boots a chain and installs
 #                packages, of the workspace rust/
-#   clpsi        the terminal client, of the same workspace
+#   psicl        the terminal client, of the same workspace
 #   psinode-rs-create-snapshot, psinode-rs-load-snapshot
 #                the two image programs, of the node's own package (psinode):
 #                one writes the newest signed state of a chain's database to
@@ -330,7 +330,7 @@ part_folder() { case $1 in programs) echo rust ;; packages) echo share ;; esac; 
 part_sums() { # <part>: the manifest's sha256 lines of the part
     awk -v d="$(part_folder "$1")/" '$1 == "sha256" && index($3, d) == 1' "$manifest"
 }
-program_names="psinode-rs psibase clpsi psinode-rs-create-snapshot psinode-rs-load-snapshot"
+program_names="psinode-rs psibase psicl psinode-rs-create-snapshot psinode-rs-load-snapshot"
 program_place() { # <program>: its place in the cache
     case $1 in
         psinode-rs*) echo "rust/rust-node-target/release/$1" ;;

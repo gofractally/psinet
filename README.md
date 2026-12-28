@@ -93,7 +93,7 @@ The cache is one folder for each pinned commit, laid out as psibase's own build 
 out/cache/<pinned commit>/
     rust/rust-node-target/release/psinode-rs    the node program
     rust/release/psibase                        the psibase command-line tool
-    rust/release/clpsi                          the terminal client
+    rust/release/psicl                          the terminal client
     rust/rust-node-target/release/psinode-rs-create-snapshot
     rust/rust-node-target/release/psinode-rs-load-snapshot
                                                 the two image programs
@@ -116,7 +116,7 @@ target folders are `out/target/<commit>/` and the CMake build directory is
 
 - `psinode-rs`, the node program: it runs a chain and serves it.
 - `psibase`, the command-line tool: it boots a chain and installs packages on it.
-- `clpsi`, the terminal client: a person's sign-in, keys and apps against a running chain.
+- `psicl`, the terminal client: a person's sign-in, keys and apps against a running chain.
 - `psinode-rs-create-snapshot` and `psinode-rs-load-snapshot`, the two image programs, of the
   node's own package: one writes the newest signed state of a stopped node's database to a
   file, the other makes a database from such a file.
@@ -183,7 +183,7 @@ every file is what the manifest says.
 
 Then it asks the chain three questions: whether its head moves (asked twice, over the node's own
 socket); what the node's sign-up service answers a visitor through the port; and, through the
-cache's `clpsi`, which key checkers the chain names (a read that needs no sign-in).
+cache's `psicl`, which key checkers the chain names (a read that needs no sign-in).
 
 The chain is a test node at `https://psinet-first.localhost:8921` (`PSINET_HOST`,
 `PSINET_PORT`), in `out/chain/psinet-first`. There is one chain at a time: a second boot is
@@ -481,12 +481,9 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
 5. `sh tools/build.sh` fills the cache of the new commit. The caches of older commits stay under
    `out/` until somebody removes them.
 
-**The pin today is psibase 88dd4e96ad, one commit behind the head of its branch**, which was
-b39f6bf6a9 on 28 Dec 2026. The package set the cache takes was built from 88dd4e96ad and says
-so in its `BUILT-FROM`, and `build.sh` takes a set only when that commit is the pin. The check
-was not loosened for this: the pin is the set's commit. The one commit between the two changes
-one file, a Rust test
-(`packages/system/VirtualServer/service/src/tests/adjuster_inside.rs`).
+**The pin today is psibase c255d855f1**, the head of its branch on 28 Dec 2026. The package
+set the cache takes was built from that commit and says so in its `BUILT-FROM`; `build.sh`
+takes a set only when that commit is the pin.
 
 ## What is not here yet
 
@@ -553,7 +550,7 @@ one file, a Rust test
   of an edited tree. On that machine the sources of the wasm libraries and the npm packages
   were already on disk; a first build elsewhere downloads them. The pin's cache holds packages
   taken from a Linux build.
-- **`clpsi` does one read.** The boot asks the chain one question through it. The vault module
+- **`psicl` does one read.** The boot asks the chain one question through it. The vault module
   it wants beside it for keys and sign-in (`vault.wasm`) is not built here.
 - **No pin of the compilers.** The Rust compiler is the one the tree names; the other tools are
   whatever the machine has. `psinet.lock` names only the SDK: its tool, and the packs the Dev
