@@ -57,8 +57,9 @@ and which `sh tools/test-safe-remove.sh` tries on made-up folders.
 |---|---|
 | `psibase/` | psibase at the pinned commit (a submodule) |
 | `apps/devstore/` | the Dev Store at its pinned commit (a submodule; another keeper's) |
+| `fuel/` | the billing service as the account `fuel`: psibase's own, copied, the name turned |
 | `psibase.lock` | the pin; later also the sha256 of each file of an official package set |
-| `formula.toml` | the accounts of the network, in order: account, source, pin |
+| `formula.toml` | the accounts of the network, in order: account, source, pin, special acts |
 | `psinet.lock` | the files psinet fetches and never builds, each with its sha256 |
 | `network.toml` | the parts list of a psinet chain: each part and where it comes from |
 | `tools/build.sh` | builds what a boot needs into a cache: the pin's, or the edited tree's |
@@ -69,6 +70,8 @@ and which `sh tools/test-safe-remove.sh` tries on made-up folders.
 | `tools/run-lines.sh` | runs a file of lines: shows each, runs it, stops at the first failure |
 | `tools/fetch.sh` | fetches the files of `psinet.lock` and checks each before it is used |
 | `tools/image.sh` | makes an image of a test chain, and starts a chain from an image |
+| `tools/check-lock.sh` | holds a `Cargo.lock` within others: no outside crate they do not name |
+| `tools/demo-fuel.sh` | shows `fuel` billing on the chain from an image, and keeps the record |
 | `tools/test-safe-remove.sh` | tries the one removal the scripts have, on made-up folders |
 | `out/` | not tracked: the caches, copies, build folders, accounts, images and the chain |
 
@@ -229,10 +232,19 @@ sh tools/run-lines.sh       # runs the lines: shows each, stops at the first tha
 The one list a person edits. A table for each account: `account`, `source` (the folder its app
 is built from) and `pin` (the commit of the repository the source is in); `new = "yes"` where
 the chain a boot makes does not have the account yet. A source is a folder of the pinned
-psibase tree (`psibase/...`), whose pin is the one of `psibase.lock`, or a submodule of psinet
-(`apps/...`) at a commit of its own. The formula names two: `brotli-svc` from the psibase
-tree and `devstore` from the Dev Store's repository. With no account named, `accounts.sh`,
-`deploy-lines.sh` and `image.sh make` take both.
+psibase tree (`psibase/...`), whose pin is the one of `psibase.lock`; a submodule of psinet
+(`apps/...`) at a commit of its own; or a folder of psinet's own tree, which has no pin in the
+formula: it is built as psinet's own commit holds it. The formula names three: `brotli-svc`
+from the psibase tree, `devstore` from the Dev Store's repository, and `fuel` from psinet's
+own folder `fuel/`. With no account named, `accounts.sh`, `deploy-lines.sh` and `image.sh
+make` take all of them.
+
+Three keys say what the lines must do for an account besides its deploy, each only where it is
+so. `new = "accounts"`: the account is made by the action `accounts.newAccount` sent as the
+account `accounts`, the one sender a name of under 8 letters is made by. `flags =
+"isPrivileged"`: that flag is put on the account's code row (`setcode.setFlags`, sent as
+`setcode`). `bills = "yes"`: Transact is told that this account is the billing service
+(`transact.setBillingService`, sent as `transact`). `fuel` has all three.
 
 Two accounts the formula named once are left to the base. `verify-k1`, the checker of
 secp256k1 signatures: the chain has the checker from its boot, a claim names a checker by the
@@ -262,6 +274,17 @@ source`); it says so when an app needs more, and `accounts.sh` runs no build of 
 `PSINET_RUN`, in the environment or in `local.env`, is put in front of the command that
 compiles the services, which starts cargo itself: a machine with a queue for its builds names
 the queue there, as `PSINET_CARGO` does for the three programs.
+
+**An app of psinet's own tree** (today `fuel/`) is built by the same program, against the
+pin's crates. Its pin is psinet's own commit: it is built only while git says the folder holds
+no change that is not committed, from the commit's bytes, and its `.from` names that commit,
+the folder's tree in it, and the pin of psibase. The folder names psibase's crates by their
+paths in the submodule (`../psibase/...`), and the submodule is not built in (it holds no
+`external/psio`, and psinet writes nothing under `psibase/`). So the build works in a copy,
+`out/own/<pin>/<account>-<tree>/`, with the copy of the pin beside it under the name
+`psibase`. A `Cargo.lock` in the folder is held to the locks of psibase's own services at the
+pin (`tools/check-lock.sh`): no crate from outside that they do not name, with its checksum.
+A build that leaves another lock in the copy than the committed one is refused.
 
 **An app of its own repository** (a folder with a `pside.json`) is built by the SDK tool
 `psidk`, from a copy of the pinned commit. The compilers and the SDK are files psinet never
@@ -316,11 +339,68 @@ the schema the folder holds beside the service's code. The action is a file, bec
 holds no quote; `deploy-lines.sh` writes it from the folder when it makes the lines. The line
 goes when the deploy registers the schema itself.
 
+**Three acts are not the account's own**, and the formula says where each is due (`new =
+"accounts"`, `flags`, `bills`). Each is a line that pushes one action from a file, as the
+schema's does:
+
+```
+<psibase> push out/deploy.actions/fuel.new-account.json ...  accounts.newAccount, as accounts
+<psibase> push out/deploy.actions/fuel.set-flags.json ...    setcode.setFlags, as setcode
+<psibase> push out/deploy.actions/fuel.bills.json ...        transact.setBillingService, as transact
+```
+
+The first comes before the upload, the second after the deploy, the third last, when the code,
+its flag and its schema are there. **They are sent as the accounts `accounts`, `setcode` and
+`transact`. That works only on a test chain whose accounts are anybody's.** On a network with
+keys they are the producers' acts, and these lines do not do them.
+
 `deploy-lines.sh <account>...` makes the lines of those accounts only. An account gets lines
 only when its folder is there and its `.from` says it was built at the pin the formula gives
 the account now: a folder left from the pin before is refused, and no line is written. The
 lines of the run before are moved aside when a run begins (`out/deploy.lines.before`), so
 after a refusal `run-lines.sh` finds no file to run.
+
+## The billing service as the account `fuel`
+
+psibase's billing service is the account `vserver` (its package VirtualServer). psinet's is
+the account `fuel`: the same service, copied into `fuel/` with the account's name turned (the
+service macro, the three address helpers, the names of the events' tables). `fuel/FROM.md`
+names the commit it was copied from and lists every change, a line each. It has no page, no
+client plugin, no terminal view and no tests of its own yet, and it does not follow the pin
+by itself.
+
+It is billed through Transact's two calls, as any billing service is: Transact reads who
+bills from one row (`transact.getBillingService`), calls that account's `startTransaction`
+before the first authority check and its `endTransaction` after the last action, and tells it
+there what the transaction used.
+
+```sh
+sh tools/accounts.sh fuel          # out/accounts/fuel/: the service and its schema
+sh tools/image.sh start c255-dev   # a chain from an image made WITHOUT fuel: vserver bills
+sh tools/demo-fuel.sh a            # the change, shown; the chain is left running
+```
+
+**Stage A of the demo** (run 28 Dec 2026, on the chain from the image `c255-dev`): Transact
+answered `vserver`; the six lines of `fuel` ran; Transact answered `fuel`; and the record of
+the next transaction held `fuel::startTransaction` as its third call, before the first
+authority check, the transaction's two actions, and `fuel::endTransaction` after them, with no
+call of `vserver` in it. The `psibase` tool reads both calls' arguments by the schema the
+lines registered, so the record says them in words: who pays, the transaction's bytes, the
+block; the run time in nanoseconds, the bytes each action stored, the services that ran. The
+same check, run on a transaction sent before the change, refuses it (that record names
+`vserver`): the script shows that first. The record of a run is a folder,
+`out/demo/fuel-<day>-<time>/`: `record.txt`, which the script prints, and every
+transaction's record beside it.
+
+The service's first compile took 115 seconds (one crate with psibase's library, through a
+queue that allows three compiler jobs). The chain keeps `vserver`: its code and its rows stay,
+and Transact no longer calls it. Two services of the base name `vserver` in their own code and
+still ask it, not `fuel`: `credential` and the query service of `ipfs` (read in the pin's
+sources, not tried here).
+
+An image made with no account named now takes `fuel` too, so its chain would be billed by
+`fuel` from the image on; no such image has been made. `c255-dev` was made before, of
+`brotli-svc` and `devstore`.
 
 ## An image, for tests
 
