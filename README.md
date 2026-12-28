@@ -326,8 +326,8 @@ after a refusal `run-lines.sh` finds no file to run.
 ### `tools/image.sh`: an image of a test chain, and a chain started from one
 
 ```sh
-sh tools/image.sh make h66-dev DevDefault brotli-svc devstore
-sh tools/image.sh start h66-dev
+sh tools/image.sh make h88-dev DevDefault
+sh tools/image.sh start h88-dev
 sh tools/boot.sh stop
 ```
 
@@ -350,8 +350,9 @@ made over: a second `make` of the same name is refused.
 node, on the host and the port of `boot.sh` and in the same folder, so there is still one
 chain at a time, and `boot.sh stop` removes it. It prints the chain id and the head, as the
 loading program says them and as the running chain answers, and the code of each account,
-each held against the image's note. An image is started only with the cache of the pin it was
-made at.
+each held against the image's note. It waits for the first block after the image's and says
+after how many seconds it was there. Then it puts on the node what is a node's own (below).
+An image is started only with the cache of the pin it was made at.
 
 **The key** is made by the cache's `psibase` tool into `out/images/<name>/block.key`, a file
 only its owner can read. It is never printed and it is on no command line: the chain is
@@ -361,39 +362,71 @@ key on the command line, so the chain of an image is started by `image.sh` itsel
 same options otherwise. The key signs blocks and nothing else: the producer's account has no
 key, as on every chain of `boot.sh`, so the deploy lines run as they are.
 
-What a chain started from an image is and is not, as run on 28 Dec 2026 at psibase 66bf9b1b93
-with the three commands above (an image of `DevDefault` with `brotli-svc` and `devstore`:
-26882273 bytes, of block 62; `make` took 87 seconds, `start` 2):
+**The node of `start` does not wait before it signs.** It is given
+`--skip-consensus-record-wait` on its command line, as psibase's own script for a chain from
+an image gives it (`psibase/rust/node/psinode/live/image_pages_live.py`). The wait is
+psibase's guard for a producer whose record of what it signed was lost, against signing
+twice: a node that has a producer's name and no such record signs nothing for 5 to 10
+minutes, and by then whatever the name signed before is decided or given up. An image
+carries no such record, so without the option every chain started from one stands still that
+long. **The option is right here and nowhere else.** A chain just made from a test image has
+no other node, and its key lies in a file beside the image: nothing is guarded by the wait. A
+real network's start from an image is not this script, and the script gives the option to no
+other node (the node `make` boots a chain on does not get it).
 
-- **It signs no block for 5 to 10 minutes.** A producer on a chain that its own process did
-  not boot waits that long before it signs anything (psibase's rule; the node draws the time
-  at random and says it in its log). The head stays at the image's block until then. Pages
-  and queries are answered meanwhile. A transaction is not: the `psibase` tool, sending an
-  action, had no answer in 45 seconds and was stopped, and the action was not there when the
-  chain made blocks again. In this run the node said 580 seconds at its start, and its first
-  new block came between 582 and 584 seconds after the start. From then on the head moved a
-  block a second; an action sent as the producer's account answered "Ok" in 2 seconds, and a
-  query read its row back. The node's log names the option that ends the wait
-  (`--skip-consensus-record-wait`); `image.sh` does not give it, and it was not tried.
+**The node's own things are in no image**: what the sign-up service is set to, the rule that
+sends a visitor to sign in, and the way in for the node's admin. `start` puts them on its
+node as psibase's boot script puts them on a node after a boot
+(`psibase/tools/page-load/boot-chain.sh`), by the same calls in the same order: a one-time
+password for the admin page, which the node is given in its environment when it starts; the
+sign-up service, installed on the node; the number of the network's token, in a file beside
+the chain; sign-up opened by psibase's own script (`psibase/tools/signup/open-signup.sh`);
+and the rule that sends a visitor to sign in. The one-time password is made by `image.sh`
+and kept in the chain's folder, in a file only its owner can read
+(`out/chain/psinet-first/admin-enroll-password.txt`); it is printed nowhere and goes with the
+folder. For this `start` needs bash and python3, as psibase's script does.
+
+What a chain started from an image is, as run on 28 Dec 2026 at psibase 88dd4e96ad with the
+three commands above (an image of `DevDefault` with the two accounts of the formula: 26895395
+bytes, of block 62; `make` took 88 seconds, each of three starts 5 or 6). Every answer was
+held against a chain of `boot.sh DevDefault` from the same cache, on which the same deploy
+lines had been run:
+
+- **It makes blocks at once.** The first block after the image's was seen 2.1 and 2.7
+  seconds after `start` began (two starts, the head read every 0.1 second); the head then
+  moved a block a second. The node's log says: "--skip-consensus-record-wait was given: it
+  signs without waiting, on its operator's word that it has signed nothing that is still
+  undecided". An action sent as the producer's account answered "Ok" in 2 seconds, and a
+  query read its row back.
 - **It has its pages.** The snapshot file of this pin carries the bytes of the file store's
-  replicated chunks (the loading program said: 511 chunks, 13448279 bytes). The chain
-  answered 200 for every page that was asked, each with the number of bytes a chain booted by
-  `boot.sh` sends: Home's (3505 bytes), the pages of `accounts`, `ipfs` and the supervisor,
-  the base's page of `perms`, `common-lib.js` of `common-api`, and the Dev Store's page and
-  script, which the deploy lines had put there; the same while the head stood and after the
-  first new blocks. The page of `x-admin`, which is the node's own, answered 200 too. The
-  package `Producers` has no page: 404, as on a new chain. Running the Dev Store's two deploy
-  lines again found nothing to send: the chain holds the folder.
-- **It has nothing of the node it was made on.** Nothing sends a visitor to sign in: every
-  page above was answered through the port with nothing that says who asks, where a chain of
-  `boot.sh` answers 401, "sign-in required", for the pages of `accounts`, `ipfs`, `perms`
-  and the Dev Store. The sign-up service answers its status with no provider
-  (`"providers":[]`, `"inviter":"signup"`), where a chain of `boot.sh` names the provider
-  `dev` and the inviter `signupsvc`. The chain's folder holds no `psi-token` and nothing of
-  sign-up.
+  replicated chunks (the loading program said: 511 chunks, 13455836 bytes).
+- **To a visitor it is a chain of `boot.sh`.** Eleven addresses were asked of both chains in
+  three ways (through the port with nothing that says who asks; over the node's socket; over
+  the socket as the node itself), and every answer was the same on both: the status, the
+  number of bytes and the kind. A visitor gets 401, "sign-in required", for the pages of
+  `accounts`, `ipfs`, `perms` and the Dev Store (its page and its script), and for
+  `producers` and `brotli-svc`, which have no page; and 200 for Home's page (3505 bytes),
+  the supervisor's (786), `common-lib.js` of `common-api` (86448) and the page of `x-admin`
+  (580). Asked as the node itself, the pages that are 401 to a visitor are there: those of
+  `accounts` (887 bytes), `ipfs` (534), `perms` (201) and the Dev Store (513, and its script
+  296920). The sign-up service answers a visitor with the provider `dev` and the inviting
+  account `signupsvc`, and the admin page says that no passkey is enrolled and that a
+  one-time password is waiting: both as on the chain of `boot.sh`.
+- **Sign-up is not open, on either chain.** psibase's script asks the chain's service
+  `genesis` for the network's token, and no package set of this pin has that service: the
+  script stops there, on a chain of `boot.sh` as on a chain from an image. By then it has
+  set the provider and made the inviting account, so the sign-up service names both and says
+  `"open":false`; the file that is to hold the token's number is empty. `start` says so and
+  goes on, as psibase's boot script does. (The sign-up service itself is on a node of this
+  pin from its start: psibase's tool, asked to install it, said "Nothing to install." on
+  both chains.)
 - **It signs a state every 60 seconds.** psibase has no request for one signed state, only an
   interval, and the image is of a block where the interval is set. In this run the node's log
-  showed a signed state every 60 blocks, a minute apart.
+  showed a signed state at blocks 111 and 171, a minute apart.
+- **What is not as on a chain of `boot.sh`:** the chain's folder has no `boot.log` (psibase's
+  boot script keeps the output of its boot there), and the files `start` writes in it can be
+  read by their owner only. Not tried on either chain: the admin's way in with the one-time
+  password, a sign-in, and anything else that takes a browser.
 
 ## Trying a change to psibase
 
@@ -474,13 +507,14 @@ one file, a Rust test
   formula needs it today.
 - **The schema of a deployed service is registered by a line of its own.** psibase's deploy
   registers none (<https://github.com/gofractally/psibase/issues/3537>), so
-  `deploy-lines.sh` adds a line that sends `packages.setSchema`. At psibase e07ae84ffe the
-  nine lines of the three accounts ran on a chain booted with `Minimal`. The Dev Store's
-  account was made, and its folder (32 files, with the query service `+1`, the client plugin
-  and the `source/` folder the SDK adds) was uploaded and deployed in one transaction; its
-  page and its query service answered, the action `publish` ran, and the query read the row
-  back. Not tried: the client plugin in a browser, and anything signed with a key (the test
-  chain is booted without one).
+  `deploy-lines.sh` adds a line that sends `packages.setSchema`. At psibase 88dd4e96ad the
+  seven lines of the two accounts ran on a chain booted with `DevDefault`, and again when
+  the image was made. The Dev Store's account was made, and its folder (32 files, with the
+  query service `+1`, the client plugin and the `source/` folder the SDK adds) was uploaded
+  and deployed in one transaction; on the chain started from the image its page and its
+  query service answered, the action `publish` ran, and the query read the row back. Not
+  tried: the client plugin in a browser, and anything signed with a key (the test chain is
+  booted without one).
 - **One tool for each kind of app.** The SDK tool builds a project that has a `pside.json`.
   Given the folder of an app of the psibase tree it refuses: "Missing pside.json". So the
   apps of the psibase tree are built by psibase's app build and the Dev Store by the SDK:
@@ -488,12 +522,13 @@ one file, a Rust test
 - **A file the lock names can go away.** Twice a release `psinet.lock` named was taken down by
   its publisher within a few hours, so a lock can name a file that can no longer be fetched (a
   file already in `out/fetched/` is still checked and used).
-- **An image is a beginning.** A chain started from one stands still for 5 to 10 minutes, has
-  nothing of a node, and signs a state every 60 seconds: see "An image, for tests". Each of
-  those is psibase's to change. Two chains from one image at once are not
-  started yet: `image.sh start` uses the one chain folder and the one port. The image's chain
-  is not booted by psibase's boot script, so it has no sign-up account. Images were made and
-  started on macOS (Apple silicon) only.
+- **An image starts one chain at a time, on one machine.** Two chains from one image at once
+  are not started yet: `image.sh start` uses the one chain folder and the one port. A chain
+  started from an image signs a state every 60 seconds, which is psibase's to change, and
+  sign-up is open on no chain of this pin, booted or started from an image: see "An image,
+  for tests". Not tried on a chain from an image: the admin's way in with the one-time
+  password, a sign-in, and anything else that takes a browser. Images were made and started
+  on macOS (Apple silicon) only.
 - **The pages of an app of the psibase tree are not built here.** psibase's app build lays out
   pages only where they are a folder taken as it is. Of the permissions app, whose description
   names one file a bundler starts from (`[pages] entry`), it says: "the toolkit is what bundles
