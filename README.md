@@ -244,7 +244,7 @@ and with the tool's own limits (`--sandbox`, `--max-memory`).
 
 **The Dev Store is not built yet.** Its lock (`pside.lock`) names an SDK, profile
 `pside-units`, that no release of the SDK's repository holds: the newest released tool (PsiSDK
-0.2, release candidate 2, which installs the packs of 0.1) holds five other profiles and
+0.2, release candidate 4, which installs the packs of 0.1) holds five other profiles and
 refuses the project's layout with "Use ui/index.html for an application project."
 `accounts.sh devstore` passes that on and tries nothing else. The formula names the account
 all the same: its lines make the account and then stop, at the folder that is not there.
@@ -334,6 +334,9 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
   folder, and nothing gives an account the auth service it is to keep.
 - **The Dev Store is not built**, and no other app with a client plugin or a query service is:
   see "The accounts". No release holds the SDK its lock names.
+- **A file the lock names can go away.** A release `psinet.lock` named was taken down by its
+  publisher within a few hours, so a lock can name a file that can no longer be fetched (a
+  file already in `out/fetched/` is still checked and used).
 - **Pages are not built by `accounts.sh`.** An app's pages are taken where psibase's own build
   of the pages left them in the copy of the pin; a copy in which that build never ran has none,
   and psibase's app build then says which folder it looked in.
