@@ -53,7 +53,7 @@ change what a block means: it chooses commits and packages, and runs psibase's o
 | `psinet.lock` | the files psinet fetches and never builds, each with its sha256 |
 | `network.toml` | the parts list of a psinet chain: each part and where it comes from |
 | `tools/build.sh` | builds what a boot needs into a cache: the pin's, or the edited tree's |
-| `tools/boot.sh` | boots one test chain from a cache, and removes it again |
+| `tools/boot.sh` | boots one test chain from a cache, and stops it again |
 | `tools/check-outputs.sh` | holds a cache folder to its own manifest |
 | `tools/accounts.sh` | builds each account of the formula into `out/accounts/<account>/` |
 | `tools/deploy-lines.sh` | makes the lines that deploy those folders, from the formula |
@@ -182,8 +182,10 @@ developer certificate authority to sign the host's certificate with (`ca.pem` an
 `$PSIBASE_CA`, by default `.psibase-dev-ca` in the home folder).
 
 Everything the boot prints goes to `out/boot.log`, which holds the node's one-time admin
-password. `boot.sh stop` stops the node by its process id and removes the chain's folder, the
-log and the two certificate files, each by its exact path.
+password. `boot.sh stop` stops the node by its process id and moves the chain's folder aside,
+to `out/chain.before/`, where it stays until a person looks at it and removes it. Then it
+removes the log, the two certificate files and the note of the chain's kind, each a single
+file with its own name.
 
 ### `tools/check-outputs.sh`: the cache against its manifest
 
@@ -304,14 +306,14 @@ image.**
 made for the image, runs the deploy lines of the accounts named (of every account of the
 formula when none is named), has the chain sign its state at a block after the last line,
 stops the node, cuts the image with the pin's own program (`psinode-rs-create-snapshot`), and
-removes the chain. It prints the chain id, the image's block, the file's length and sha256,
-and the code each account runs; `out/images/<name>/IMAGE` keeps the same. An image is never
-made over: a second `make` of the same name is refused.
+stops the chain as `boot.sh stop` does. It prints the chain id, the image's block, the file's
+length and sha256, and the code each account runs; `out/images/<name>/IMAGE` keeps the same.
+An image is never made over: a second `make` of the same name is refused.
 
 `start <name>` makes a new database from the image with the pin's own program
 (`psinode-rs-load-snapshot`) and starts the cache's node on it with the image's key: a test
 node, on the host and the port of `boot.sh` and in the same folder, so there is still one
-chain at a time, and `boot.sh stop` removes it. It prints the chain id and the head, as the
+chain at a time, and `boot.sh stop` stops it. It prints the chain id and the head, as the
 loading program says them and as the running chain answers, and the code of each account,
 each held against the image's note. An image is started only with the cache of the pin it was
 made at.
@@ -373,7 +375,7 @@ psibase's CMake build in the copy, which needs the tools named above.
 **`boot.sh --edited`** boots from the edited cache, and only when asked so: plain `boot.sh`
 boots the pin's. It uses the boot script of the copy that was built (the edit may be in it),
 says which script it ran, that the chain is of an EDITED tree, and which files differ. One chain
-is up at a time, of either kind, and `boot.sh stop` removes either.
+is up at a time, of either kind, and `boot.sh stop` stops either.
 
 Not built with the tree: an edit inside a git tree that lies in `psibase/` (its own submodules
 are fetched at the commit the tree records; `external/psio` at the commit the tree's CMake
