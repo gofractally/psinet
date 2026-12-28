@@ -227,11 +227,16 @@ The one list a person edits. A table for each account: `account`, `source` (the 
 is built from) and `pin` (the commit of the repository the source is in); `new = "yes"` where
 the chain a boot makes does not have the account yet. A source is a folder of the pinned
 psibase tree (`psibase/...`), whose pin is the one of `psibase.lock`, or a submodule of psinet
-(`apps/...`) at a commit of its own. The formula names three: `brotli-svc` and `perms` from
-the psibase tree, and `devstore` from the Dev Store's repository. The first formula named
-`verify-k1` too, the checker of secp256k1 signatures. It is left to psibase's base package
-now: the chain has the checker from its boot, a claim names a checker by the hash of its code,
-and code set on that account from here would be another checker than the base's.
+(`apps/...`) at a commit of its own. The formula names two: `brotli-svc` from the psibase
+tree and `devstore` from the Dev Store's repository. With no account named, `accounts.sh`,
+`deploy-lines.sh` and `image.sh make` take both.
+
+Two accounts the formula named once are left to the base. `verify-k1`, the checker of
+secp256k1 signatures: the chain has the checker from its boot, a claim names a checker by the
+hash of its code, and code set on that account from here would be another checker than the
+base's. And `perms`, the permissions app: the chain has its page from its boot (psibase's
+package `Permissions` is in every package set of the pin), and psibase's app build makes no
+folder of the app at this pin; see "What is not here yet".
 
 ### `tools/accounts.sh`: a folder for each account
 
@@ -249,13 +254,13 @@ build, `psibase/rust/app-build`, from the copy of the pin under `out/src/`: `pla
 description, `build` compiles its Rust services, `layout` makes the folder. The three programs
 that takes (`app-build`, `cargo-psibase`, and the tester `psitest-rs`, which writes a service's
 schema) are built once by cargo into `out/target/<pin>/`. At this pin that build compiles Rust
-services only, and takes an app's pages where their own build left them in the copy; it says
-so when an app needs more. Where the pages are not there and the description names their own
-build (`[pages] build`, run in `[pages] source`), `accounts.sh` runs that command in the copy,
-and no other, with the network closed. `PSINET_RUN`, in the environment or in `local.env`, is
-put in front of the command that compiles the services, which starts cargo itself, and of the
-pages' build: a machine with a queue for its builds names the queue there, as `PSINET_CARGO`
-does for the three programs.
+services only, and lays out pages only where they are a folder taken as it is (`[pages]
+source`); it says so when an app needs more. (`accounts.sh` still holds a step for the
+descriptions of earlier pins, which named a build of the pages' own, `[pages] build`. No
+description of this pin has that key, and the step does not run.) `PSINET_RUN`, in the
+environment or in `local.env`, is put in front of the command that compiles the services,
+which starts cargo itself: a machine with a queue for its builds names the queue there, as
+`PSINET_CARGO` does for the three programs.
 
 **An app of its own repository** (a folder with a `pside.json`) is built by the SDK tool
 `psidk`, from a copy of the pinned commit. The compilers and the SDK are files psinet never
@@ -287,8 +292,8 @@ Today a line calls the `psibase` tool of the pin's cache, and an account takes t
 if it is new), because that tool deploys in two commands:
 
 ```
-<psibase> files upload out/accounts/perms --sender perms --api <node> --proxy unix:<socket>
-<psibase> files deploy out/accounts/perms --sender perms --api <node> --proxy unix:<socket>
+<psibase> files upload out/accounts/devstore --sender devstore --api <node> --proxy unix:<socket>
+<psibase> files deploy out/accounts/devstore --sender devstore --api <node> --proxy unix:<socket>
 ```
 
 `files upload` sends the folder into the account's files; `files deploy` is the deploy, one
@@ -489,24 +494,14 @@ one file, a Rust test
   started yet: `image.sh start` uses the one chain folder and the one port. The image's chain
   is not booted by psibase's boot script, so it has no sign-up account. Images were made and
   started on macOS (Apple silicon) only.
-- **The pages of an app of the psibase tree: two steps are still done by hand.** `accounts.sh`
-  runs the command the description names (`yarn build` in `ui/`, for `perms`) and nothing
-  before it. In a new copy of the pin that command fails: "Required package missing from disk
-  ... try to run an install first". The page is one of psibase's yarn workspace, and needs two
-  things its `app.toml` does not name. The archives `yarn.lock` names, in the copy's
-  `.caches/yarn`: `yarn install --immutable` in the copy's root puts them there, from the
-  network or from archives that are there already. And the workspace's library the page uses,
-  built: `yarn build` in `packages/user/CommonApi/common/packages/common-lib`. At psibase
-  e07ae84ffe both were done by hand in the copy, with the network closed and the archives
-  taken from the copy of an earlier pin (every one of the 973 the pin names was there); then
-  `accounts.sh perms` built the pages and made the folder. So a move of the pin still leaves
-  `perms` without a folder until those two steps are done in the new copy. (The SDK builds
-  the pages of an app of its own repository itself.)
+- **The pages of an app of the psibase tree are not built here.** psibase's app build lays out
+  pages only where they are a folder taken as it is. Of the permissions app, whose description
+  names one file a bundler starts from (`[pages] entry`), it says: "the toolkit is what bundles
+  pages: this command runs no bundler ... Nothing was written", and `accounts.sh` makes no
+  folder. That is why `perms` is not in the formula. No app of the formula has pages of that
+  kind: `brotli-svc` has none, and the SDK builds the Dev Store's itself.
 - **A folder is built again on every run.** Nothing yet names what went in (the commit, the
   tools) so that a folder that is still good is kept.
-- **An app's description can lack parts.** At this pin the `app.toml` of the permissions app
-  names its pages and not its client plugin, which psibase's package of the same app carries:
-  the folder built from it has no plugin, and a deploy makes that folder the whole site.
 - **The SDK is run on macOS only**: the network is closed for it by `sandbox-exec`. The lock
   names the tool for Linux too; `accounts.sh` refuses to run it there until it knows a tool
   that closes the network on that machine.

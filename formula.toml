@@ -20,17 +20,17 @@
 # nothing here builds another. A claim names its checker by the hash of
 # the checker's code, so code set on that account from here would be
 # another checker than the one the base was built and tested with.
+#
+# Not in this list either: perms, the permissions app. The chain has its
+# page from its boot: psibase's package Permissions is in every package
+# set of the pin. And psibase's app build makes no folder of the app at
+# this pin: its description names pages that a bundler makes ([pages]
+# entry), and that build runs no bundler.
 
 # Compresses and inflates for other services. One Rust service, no pages.
 [[account]]
 account = "brotli-svc"
 source = "psibase/packages/user/BrotliSvc"
-pin = "88dd4e96ada01e2e1cf3b7132b9a34e032815c34"
-
-# The permissions app: pages only, by its description at this pin.
-[[account]]
-account = "perms"
-source = "psibase/packages/user/Permissions"
 pin = "88dd4e96ada01e2e1cf3b7132b9a34e032815c34"
 
 # The Dev Store, from its own repository: a service, a query service, a
