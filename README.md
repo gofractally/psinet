@@ -59,7 +59,8 @@ change what a block means: it chooses commits and packages, and runs psibase's o
 | `tools/deploy-lines.sh` | makes the lines that deploy those folders, from the formula |
 | `tools/run-lines.sh` | runs a file of lines: shows each, runs it, stops at the first failure |
 | `tools/fetch.sh` | fetches the files of `psinet.lock` and checks each before it is used |
-| `out/` | not tracked: the caches, the copies, the build folders, the accounts, the chain |
+| `tools/image.sh` | makes an image of a test chain, and starts a chain from an image |
+| `out/` | not tracked: the caches, copies, build folders, accounts, images and the chain |
 
 ## The two commands
 
@@ -83,6 +84,9 @@ out/cache/<pinned commit>/
     rust/rust-node-target/release/psinode-rs    the node program
     rust/release/psibase                        the psibase command-line tool
     rust/release/clpsi                          the terminal client
+    rust/rust-node-target/release/psinode-rs-create-snapshot
+    rust/rust-node-target/release/psinode-rs-load-snapshot
+                                                the two image programs
     share/psibase/packages/index.json           the package index
     share/psibase/packages/*.psi                each package the index names
     share/psibase/config.in                     read by the node
@@ -98,11 +102,14 @@ Nothing is built in `psibase/`. The build runs on a copy of the pinned commit,
 target folders are `out/target/<commit>/` and the CMake build directory is
 `out/build/<commit>/`.
 
-**The programs** are three:
+**The programs** are five; a boot needs the first three, an image all of them:
 
 - `psinode-rs`, the node program: it runs a chain and serves it.
 - `psibase`, the command-line tool: it boots a chain and installs packages on it.
 - `clpsi`, the terminal client: a person's sign-in, keys and apps against a running chain.
+- `psinode-rs-create-snapshot` and `psinode-rs-load-snapshot`, the two image programs, of the
+  node's own package: one writes the newest signed state of a stopped node's database to a
+  file, the other makes a database from such a file.
 
 They are built with cargo from the copy, with the lock files of the tree. So far that was run on
 macOS (Apple silicon) only. It needs git, tar, and cargo with the compiler the tree names as its
@@ -113,8 +120,8 @@ stays off the network: `PSINET_CARGO="cargo +1.100.0 --offline"`.
 A machine can name it once, in a file `local.env` at the top of psinet (not tracked; the one
 line `PSINET_CARGO=<command>` is read where the environment does not set it), so that no call
 can forget it. A cache that holds some of the
-three (one made before `clpsi` was built here) is not whole; `build.sh programs` builds the
-ones it lacks.
+five (one made before the image programs were built here) is not whole; `build.sh programs`
+builds the ones it lacks, and the manifest says which were added.
 
 **The packages** (the wasm services and the pages) are built by psibase's own CMake build in the
 copy: the target `package-index`. That build needs much more: cmake 3.20 or newer, make, a C++
@@ -271,6 +278,62 @@ signs on a chain where something does.
 
 `deploy-lines.sh <account>...` makes the lines of those accounts only.
 
+## An image, for tests
+
+### `tools/image.sh`: an image of a test chain, and a chain started from one
+
+```sh
+sh tools/image.sh make first Minimal brotli-svc verify-k1 perms
+sh tools/image.sh start first
+sh tools/boot.sh stop
+```
+
+**An image is for tests and benchmarks.** It is the state of a chain at one block, in one
+file, with the key that signs the chain's blocks beside it, in `out/images/<name>/`. Every
+chain started from one image has the same chain id and the same blocks up to the image's
+block, and whoever has the folder has the key. **A real network is never started from a test
+image.**
+
+`make <name> <set> [<account>...]` boots a new test chain from the pin's cache with a block key
+made for the image, runs the deploy lines of the accounts named (of every account of the
+formula when none is named), has the chain sign its state at a block after the last line,
+stops the node, cuts the image with the pin's own program (`psinode-rs-create-snapshot`), and
+removes the chain. It prints the chain id, the image's block, the file's length and sha256,
+and the code each account runs; `out/images/<name>/IMAGE` keeps the same. An image is never
+made over: a second `make` of the same name is refused.
+
+`start <name>` makes a new database from the image with the pin's own program
+(`psinode-rs-load-snapshot`) and starts the cache's node on it with the image's key: a test
+node, on the host and the port of `boot.sh` and in the same folder, so there is still one
+chain at a time, and `boot.sh stop` removes it. It prints the chain id and the head, as the
+loading program says them and as the running chain answers, and the code of each account,
+each held against the image's note. An image is started only with the cache of the pin it was
+made at.
+
+**The key** is made by the cache's `psibase` tool into `out/images/<name>/block.key`, a file
+only its owner can read. It is never printed and it is on no command line: the chain is
+booted with its public half, read from the file, and the node reads the private half from its
+own config file, which `image.sh` writes for it. psibase's boot script gives a node its block
+key on the command line, so the chain of an image is started by `image.sh` itself, with the
+same options otherwise. The key signs blocks and nothing else: the producer's account has no
+key, as on every chain of `boot.sh`, so the deploy lines run as they are.
+
+What a chain started from an image is not, today:
+
+- **It signs no block for 5 to 10 minutes.** A producer on a chain that its own process did
+  not boot waits that long before it signs anything (psibase's rule; the node draws the time
+  at random and says it in its log). The head stays at the image's block until then, and what
+  is asked of the chain is answered meanwhile. Measured once here: the node said 498 seconds
+  at its start, and its first new block came between 500 and 505 seconds after the start.
+- **It has no pages.** The image is the state the chain's nodes agree on. The bytes of an
+  app's pages are kept beside that state and psibase's snapshot leaves them out: the chain runs
+  each account's code and answers what a service answers, and for a page of any account, the
+  base's own too, it answers 500 ("... is named by a folder but its chunk is missing").
+- **It has nothing of the node it was made on.** The sign-up service, the rule that sends a
+  visitor to sign in, and an admin's passkey are a node's own and are in no image.
+- **It signs a state every 60 seconds.** psibase has no request for one signed state, only an
+  interval, and the image is of a block where the interval is set.
+
 ## Trying a change to psibase
 
 Edit `psibase/` in place, then build and boot the tree as it stands:
@@ -337,6 +400,12 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
 - **A file the lock names can go away.** A release `psinet.lock` named was taken down by its
   publisher within a few hours, so a lock can name a file that can no longer be fetched (a
   file already in `out/fetched/` is still checked and used).
+- **An image is a beginning.** A chain started from one stands still for 5 to 10 minutes, has
+  no pages and nothing of a node, and signs a state every 60 seconds: see "An image, for
+  tests". Each of those is psibase's to change. Two chains from one image at once are not
+  started yet: `image.sh start` uses the one chain folder and the one port. The image's chain
+  is not booted by psibase's boot script, so it has no sign-up account. Images were made and
+  started on macOS (Apple silicon) only.
 - **Pages are not built by `accounts.sh`.** An app's pages are taken where psibase's own build
   of the pages left them in the copy of the pin; a copy in which that build never ran has none,
   and psibase's app build then says which folder it looked in.
