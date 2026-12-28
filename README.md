@@ -414,13 +414,27 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
 - **The base is still a package set.** A boot takes a package set of psibase; the accounts of
   the formula are deployed on top of it. The base's own accounts are not built folder by
   folder, and nothing gives an account the auth service it is to keep.
-- **The Dev Store is built and not deployed yet.** Its folder is made (see "The accounts");
-  its three lines have not been run on a chain. So nothing here shows yet that a deploy takes
-  a folder with a query service (`+1`), a client plugin and the `source/` folder the SDK adds.
+- **Two accounts of the formula are not built at this pin.** `verify-k1`: at psibase
+  8816592cb4 its `app.toml` describes the service in C++ (`src/`, with libsecp256k1 as an
+  outside library). `accounts.sh` calls `app-build build`, which answers: "this command
+  compiles Rust services only so far, and the app has [service] besides. Nothing was run".
+  psibase's command for such a service is `app-build build-cpp`, which needs a WASI SDK,
+  Boost and the library's archive on the machine; `accounts.sh` does not call it. `perms`:
+  the new copy of the pin holds no built pages (see below, "The pages of an app"). Neither
+  gets a deploy line. `brotli-svc` is built, and is the same bytes as at the pin before.
+- **A deployed app's actions need one step more.** At psibase 8816592cb4 the Dev Store's
+  three lines ran on a chain booted with `Minimal`: the account was made, and the folder (32
+  files, with the query service `+1`, the client plugin and the `source/` folder the SDK
+  adds) was uploaded and deployed in one transaction. Its page and its query service
+  answered. The deploy registers no schema for the service, so the `psibase` tool could not
+  pack an action's arguments ("no schema is registered for devstore") until
+  `packages.setSchema` was sent by hand, as the account, with the folder's
+  `server/devstore.schema.json`; then the action `publish` ran and the query read the row
+  back. No line does that yet.
 - **One tool for each kind of app.** The SDK tool builds a project that has a `pside.json`.
-  Given the folder of an app of the psibase tree it refuses: "Missing pside.json". So
-  `brotli-svc`, `verify-k1` and `perms` are built by psibase's app build and the Dev Store by
-  the SDK: no app here has been built both ways, and nothing compares what the two tools make.
+  Given the folder of an app of the psibase tree it refuses: "Missing pside.json". So the
+  apps of the psibase tree are built by psibase's app build and the Dev Store by the SDK:
+  no app here has been built both ways, and nothing compares what the two tools make.
 - **A file the lock names can go away.** Twice a release `psinet.lock` named was taken down by
   its publisher within a few hours, so a lock can name a file that can no longer be fetched (a
   file already in `out/fetched/` is still checked and used).
@@ -433,7 +447,10 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
 - **The pages of an app of the psibase tree are not built by `accounts.sh`.** They are taken
   where psibase's own build of the pages left them in the copy of the pin; a copy in which
   that build never ran has none, and psibase's app build then says which folder it looked in.
-  (The SDK builds the pages of an app of its own repository itself.)
+  So every move of the pin leaves `perms` without a folder until psibase's build of the
+  pages has run in the new copy: a package set taken with `--packages-from` brings the
+  packages, not the pages' folder. (The SDK builds the pages of an app of its own repository
+  itself.)
 - **A folder is built again on every run.** Nothing yet names what went in (the commit, the
   tools) so that a folder that is still good is kept.
 - **An app's description can lack parts.** At this pin the `app.toml` of the permissions app
