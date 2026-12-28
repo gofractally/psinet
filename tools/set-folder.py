@@ -304,9 +304,14 @@ def make(source_given, tool):
         own_needs += [n for n in found if n not in of_set and n not in own_needs]
         missing += [(n, by or name) for n, by in lacking]
     if missing:
+        by_whom = {}
+        for n, by in missing:
+            by_whom.setdefault(n, [])
+            if (by or "the set") not in by_whom[n]:
+                by_whom[n].append(by or "the set")
         refuse("the index of %s lacks %d package(s) that are needed:"
-               % (source_given, len(missing)),
-               ["%s, which %s needs" % (n, by or "the set") for n, by in missing])
+               % (source_given, len(by_whom)),
+               ["%s (needed by %s)" % (n, ", ".join(by)) for n, by in by_whom.items()])
     taken = [e["name"] for e in entries
              if e["name"] != SET and e["name"] in set(of_set + of_node + own_needs)]
 
