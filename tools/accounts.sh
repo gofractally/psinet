@@ -55,6 +55,11 @@
 # and put in place of the one before only when it is whole. Beside it,
 # out/accounts/<account>.from says what it was built from and gives the
 # sha256 of each file of the folder.
+# THIS SCRIPT REMOVES NOTHING. The folder before is moved to
+# out/accounts.before/<account>.<time>.<number of the run>, with its .from
+# beside it, and stays there until a person looks at it and removes it. A
+# script that removes a folder named by a variable removes whatever that
+# variable has come to name.
 #
 # PSINET_CARGO, as in tools/build.sh, is the cargo command that builds the
 # three programs. PSINET_RUN, when set, is put in front of the command that
@@ -312,7 +317,14 @@ while read -r account source at_pin; do
         done
     } > "$folder.from.part" || refuse "could not write $folder.from.part"
     if [ -d "$folder" ]; then
-        rm -r "$folder" || refuse "could not remove the folder before: $folder"
+        # Moved aside, never removed: see the top of this file.
+        folder_before=$top/out/accounts.before/$account.$(date +%Y%m%d-%H%M%S).$$
+        mkdir -p "$top/out/accounts.before" || refuse "could not make out/accounts.before"
+        [ ! -e "$folder_before" ] || refuse "$folder_before is there already"
+        mv "$folder" "$folder_before" ||
+            refuse "could not move the folder before ($folder) to $folder_before"
+        [ ! -f "$folder.from" ] || mv "$folder.from" "$folder_before.from" ||
+            refuse "could not move $folder.from to $folder_before.from"
     fi
     mv "$folder.part" "$folder" && mv "$folder.from.part" "$folder.from" ||
         refuse "could not put $folder in place"

@@ -227,7 +227,9 @@ and `perms` from the psibase tree, and `devstore` from the Dev Store's repositor
 under `client/`, the pages under `site/`, and `psibase.json`, which says which account each
 code file is the code of. The folder is what the account gets, whole: a deploy sets the
 account's code from it and makes it the account's site. Beside each folder, `<account>.from`
-says what it was built from and gives the sha256 of each of its files.
+says what it was built from and gives the sha256 of each of its files. The script removes
+nothing: the folder of the run before is moved to `out/accounts.before/`, with its `.from`,
+and stays there until a person looks at it and removes it.
 
 **An app of the psibase tree** (a folder with an `app.toml`) is built by psibase's own app
 build, `psibase/rust/app-build`, from the copy of the pin under `out/src/`: `plan` reads the
