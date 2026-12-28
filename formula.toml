@@ -14,20 +14,17 @@
 # tools/accounts.sh builds each into out/accounts/<account>/.
 # tools/deploy-lines.sh makes the lines that deploy them, in this order;
 # tools/run-lines.sh runs them.
+#
+# Not in this list: verify-k1, the checker of secp256k1 signatures. The
+# chain has it from its boot, put there by psibase's base package, and
+# nothing here builds another. A claim names its checker by the hash of
+# the checker's code, so code set on that account from here would be
+# another checker than the one the base was built and tested with.
 
 # Compresses and inflates for other services. One Rust service, no pages.
 [[account]]
 account = "brotli-svc"
 source = "psibase/packages/user/BrotliSvc"
-pin = "e07ae84ffef5cc734c043068f53eae126101c27a"
-
-# Checks secp256k1 signatures. One service, no pages. At this pin its
-# app.toml describes the service in C++ (src/, with libsecp256k1 as an
-# outside library), which tools/accounts.sh does not build: no folder is
-# made for it, and it gets no deploy line (README, "What is not here yet").
-[[account]]
-account = "verify-k1"
-source = "psibase/packages/system/VerifyK1"
 pin = "e07ae84ffef5cc734c043068f53eae126101c27a"
 
 # The permissions app: pages only, by its description at this pin.

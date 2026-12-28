@@ -227,8 +227,11 @@ The one list a person edits. A table for each account: `account`, `source` (the 
 is built from) and `pin` (the commit of the repository the source is in); `new = "yes"` where
 the chain a boot makes does not have the account yet. A source is a folder of the pinned
 psibase tree (`psibase/...`), whose pin is the one of `psibase.lock`, or a submodule of psinet
-(`apps/...`) at a commit of its own. The first formula names four: `brotli-svc`, `verify-k1`
-and `perms` from the psibase tree, and `devstore` from the Dev Store's repository.
+(`apps/...`) at a commit of its own. The formula names three: `brotli-svc` and `perms` from
+the psibase tree, and `devstore` from the Dev Store's repository. The first formula named
+`verify-k1` too, the checker of secp256k1 signatures. It is left to psibase's base package
+now: the chain has the checker from its boot, a claim names a checker by the hash of its code,
+and code set on that account from here would be another checker than the base's.
 
 ### `tools/accounts.sh`: a folder for each account
 
@@ -303,7 +306,7 @@ after a refusal `run-lines.sh` finds no file to run.
 ### `tools/image.sh`: an image of a test chain, and a chain started from one
 
 ```sh
-sh tools/image.sh make first Minimal brotli-svc verify-k1 perms
+sh tools/image.sh make first Minimal brotli-svc perms
 sh tools/image.sh start first
 sh tools/boot.sh stop
 ```
@@ -416,14 +419,16 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
 - **The base is still a package set.** A boot takes a package set of psibase; the accounts of
   the formula are deployed on top of it. The base's own accounts are not built folder by
   folder, and nothing gives an account the auth service it is to keep.
-- **Two accounts of the formula are not built at this pin.** `verify-k1`: at psibase
-  8816592cb4 its `app.toml` describes the service in C++ (`src/`, with libsecp256k1 as an
-  outside library). `accounts.sh` calls `app-build build`, which answers: "this command
-  compiles Rust services only so far, and the app has [service] besides. Nothing was run".
-  psibase's command for such a service is `app-build build-cpp`, which needs a WASI SDK,
-  Boost and the library's archive on the machine; `accounts.sh` does not call it. `perms`:
-  the new copy of the pin holds no built pages (see below, "The pages of an app"). Neither
-  gets a deploy line. `brotli-svc` is built, and is the same bytes as at the pin before.
+- **One account of the formula is not built at this pin.** `perms`: the new copy of the pin
+  holds no built pages (see below, "The pages of an app"), so it gets no folder and no deploy
+  line. `brotli-svc` is built.
+- **A service in C++ is not built here.** `accounts.sh` calls `app-build build`, which
+  compiles Rust services only: of an app whose `app.toml` describes a service in C++ (as
+  `packages/system/VerifyK1` does at this pin) it says "this command compiles Rust services
+  only so far, and the app has [service] besides. Nothing was run". psibase's command for
+  such a service is `app-build build-cpp`, which needs a WASI SDK, Boost and the outside
+  libraries' archives on the machine; `accounts.sh` does not call it. No account of the
+  formula needs it today.
 - **A deployed app's actions need one step more.** At psibase 8816592cb4 the Dev Store's
   three lines ran on a chain booted with `Minimal`: the account was made, and the folder (32
   files, with the query service `+1`, the client plugin and the `source/` folder the SDK
