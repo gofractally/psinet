@@ -21,7 +21,10 @@ account = "brotli-svc"
 source = "psibase/packages/user/BrotliSvc"
 pin = "8816592cb489119680efa758d715ec80da942f3b"
 
-# Checks secp256k1 signatures. One Rust service, no pages.
+# Checks secp256k1 signatures. One service, no pages. At this pin its
+# app.toml describes the service in C++ (src/, with libsecp256k1 as an
+# outside library), which tools/accounts.sh does not build: no folder is
+# made for it, and it gets no deploy line (README, "What is not here yet").
 [[account]]
 account = "verify-k1"
 source = "psibase/packages/system/VerifyK1"
