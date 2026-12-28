@@ -255,12 +255,10 @@ description, `build` compiles its Rust services, `layout` makes the folder. The 
 that takes (`app-build`, `cargo-psibase`, and the tester `psitest-rs`, which writes a service's
 schema) are built once by cargo into `out/target/<pin>/`. At this pin that build compiles Rust
 services only, and lays out pages only where they are a folder taken as it is (`[pages]
-source`); it says so when an app needs more. (`accounts.sh` still holds a step for the
-descriptions of earlier pins, which named a build of the pages' own, `[pages] build`. No
-description of this pin has that key, and the step does not run.) `PSINET_RUN`, in the
-environment or in `local.env`, is put in front of the command that compiles the services,
-which starts cargo itself: a machine with a queue for its builds names the queue there, as
-`PSINET_CARGO` does for the three programs.
+source`); it says so when an app needs more, and `accounts.sh` runs no build of pages itself.
+`PSINET_RUN`, in the environment or in `local.env`, is put in front of the command that
+compiles the services, which starts cargo itself: a machine with a queue for its builds names
+the queue there, as `PSINET_CARGO` does for the three programs.
 
 **An app of its own repository** (a folder with a `pside.json`) is built by the SDK tool
 `psidk`, from a copy of the pinned commit. The compilers and the SDK are files psinet never

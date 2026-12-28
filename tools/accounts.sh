@@ -25,19 +25,11 @@
 # this needs (app-build; cargo-psibase, which compiles a service; psitest-rs,
 # the tester, which writes a service's schema) are built once by cargo from
 # that copy into out/target/<pin>/, and used from there.
-# AN APP'S PAGES are taken where their own build left them in the copy
-# (`app-build layout` names the folder it looks in). Where they are not
-# there, and the description names the pages' own build (`[pages] build`,
-# run in `[pages] source`), that command is run here, in the copy, and no
-# other: with the network closed (as the SDK tool below), and through
-# PSINET_RUN where that is set. NOTHING IS MADE READY FOR IT. A page of
-# psibase's yarn workspace needs, in the copy, the archives yarn.lock names
-# (`yarn install --immutable` in the copy's root puts them in .caches/yarn:
-# from the network, or from archives that are there already) and the
-# workspace's libraries it uses, built (`yarn build` in
-# packages/user/CommonApi/common/packages/common-lib). The description
-# names neither, and this script does neither: without them the command
-# fails, and what it said is shown.
+# AN APP'S PAGES are laid out only where they are a folder taken as it is
+# (`[pages] source`): `app-build layout` copies it. Pages that a bundler
+# makes from one file (`[pages] entry`) that command does not lay out, and
+# says so; no folder is made of such an app, and this script runs no build
+# of pages itself.
 # WHAT THIS SCRIPT DOES NOT DO, and app-build says so when it meets it:
 # a part in C++, a client plugin and a terminal view are not compiled by
 # `app-build build` at this pin.
@@ -229,20 +221,6 @@ from_psibase() { # <account> <folder of the tree> <the folder to make>
     else
         say "$1: no code to compile (the description names no service)"
     fi
-    # The pages: the plan says where they are built, by which command, and
-    # where that leaves them. Pages that are there are taken as they are.
-    pages_in=$(echo "$plan" | sed -n 's/^pages  *\(.*\)\/, built there by: .*$/\1/p')
-    pages_by=$(echo "$plan" | sed -n 's/^pages  *.*\/, built there by: \(.*\)$/\1/p')
-    pages_at=$(echo "$plan" | sed -n 's/^  *its output \(.*\)\/ becomes site\/$/\1/p')
-    if [ -n "$pages_by" ] && [ -n "$pages_at" ] && [ ! -d "$project/$pages_at" ]; then
-        say "$1: building the pages: \`$pages_by\` in psibase/$2/$pages_in/ of the copy" \
-            "(network closed${run:+; through '$run'})"
-        (cd "$project/$pages_in" && queue=$run && closed "$src" sh -c "$pages_by") ||
-            refuse "$1: the pages' own build (\`$pages_by\`, in $pages_in/) did not end well." \
-                "What it said is above${run:+, or in the log that '$run' names}. It is run" \
-                "with the network closed, and nothing is made ready for it: see the top" \
-                "of this file, AN APP'S PAGES"
-    fi
     "$app_build" layout "$project" "$built" "$3" > /dev/null ||
         refuse "$1: app-build made no folder of psibase/$2"
     made="psibase's app-build (rust/app-build) of $pin"
@@ -258,14 +236,12 @@ sdk_packs=$top/out/fetched/psisdk-packs-$sdk_release
 
 # Runs another party's program with the network closed, and with no write
 # under psinet's tree or the user's own folder but in out/sdk-work/ and in
-# the folder named first. `queue`, where a caller sets it, is the command
-# of the machine's build queue (PSINET_RUN): it is put in front.
-queue=
+# the folder named first.
 closed() { # <folder it may write> <program> <arguments...>
     may_write=$1
     shift
     [ -x /usr/bin/sandbox-exec ] || refuse "this machine has no /usr/bin/sandbox-exec"
-    $queue /usr/bin/sandbox-exec -D TOP="$top" -D HOME="$HOME" -D WORK="$top/out/sdk-work" \
+    /usr/bin/sandbox-exec -D TOP="$top" -D HOME="$HOME" -D WORK="$top/out/sdk-work" \
         -D MADE="$may_write" -p '(version 1) (allow default) (deny network*)
             (deny file-write* (subpath (param "TOP")) (subpath (param "HOME")))
             (allow file-write* (subpath (param "WORK")) (subpath (param "MADE")))' "$@"
