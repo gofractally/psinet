@@ -3,12 +3,17 @@
 psinet is one network made from fixed ingredients, and the commands that build it, boot it and
 (later) test and deploy it as a whole.
 
-The ingredients are git submodules, each pinned to one commit. Today there is one:
+The ingredients are git submodules, each pinned to one commit. Today there are two:
 [psibase](https://github.com/gofractally/psibase) in `psibase/`, which is the node, the
-consensus, the libraries and the app build (the SDK). The pinned commits are the formula. psinet
-builds what the formula says, keeps what it built in a cache named by the pinned commit, and
-boots a chain from that cache. Two people at the same commit of psinet build and boot the same
-network.
+consensus, the libraries and the app build; and one app from a repository of its own, the
+[Dev Store](https://github.com/gofractally/devstore) in `apps/devstore/`. The pinned commits
+are the formula. psinet builds what the formula says, keeps what it built in a cache named by
+the pinned commit, and boots a chain from that cache. Two people at the same commit of psinet
+build and boot the same network.
+
+What a network holds beyond its base is written as accounts: `formula.toml` lists them in
+order, each is built into a folder named for its account, and one file of plain lines deploys
+the folders. See "The accounts".
 
 A submodule is also where a change to an ingredient is tried: edit `psibase/` in place, and the
 same two commands build and boot the tree as it stands, in a cache of its own that is never the
@@ -42,12 +47,19 @@ change what a block means: it chooses commits and packages, and runs psibase's o
 | Path | What it is |
 |---|---|
 | `psibase/` | psibase at the pinned commit (a submodule) |
+| `apps/devstore/` | the Dev Store at its pinned commit (a submodule; another keeper's) |
 | `psibase.lock` | the pin; later also the sha256 of each file of an official package set |
+| `formula.toml` | the accounts of the network, in order: account, source, pin |
+| `psinet.lock` | the files psinet fetches and never builds, each with its sha256 |
 | `network.toml` | the parts list of a psinet chain: each part and where it comes from |
 | `tools/build.sh` | builds what a boot needs into a cache: the pin's, or the edited tree's |
 | `tools/boot.sh` | boots one test chain from a cache, and removes it again |
 | `tools/check-outputs.sh` | holds a cache folder to its own manifest |
-| `out/` | not tracked: the caches, the copies, the build folders, the chain |
+| `tools/accounts.sh` | builds each account of the formula into `out/accounts/<account>/` |
+| `tools/deploy-lines.sh` | makes the lines that deploy those folders, from the formula |
+| `tools/run-lines.sh` | runs a file of lines: shows each, runs it, stops at the first failure |
+| `tools/fetch.sh` | fetches the files of `psinet.lock` and checks each before it is used |
+| `out/` | not tracked: the caches, the copies, the build folders, the accounts, the chain |
 
 ## The two commands
 
@@ -180,6 +192,85 @@ that. `psibase.lock` names the commit and, so far, no bytes. When an official pa
 pin exists, its hashes are recorded in the lock (the lock says how); the check then says how
 many files of the cache are the official ones, and refuses the others only with `--official`.
 
+## The accounts
+
+What a network adds to its base is a list of accounts, and each account gets one folder. Three
+files and four commands:
+
+```sh
+sh tools/accounts.sh        # formula.toml -> out/accounts/<account>/, a folder each
+sh tools/boot.sh Minimal    # a test chain, as above
+sh tools/deploy-lines.sh    # formula.toml -> out/deploy.lines, and prints them
+sh tools/run-lines.sh       # runs the lines: shows each, stops at the first that fails
+```
+
+### `formula.toml`: the accounts, in order
+
+The one list a person edits. A table for each account: `account`, `source` (the folder its app
+is built from) and `pin` (the commit of the repository the source is in); `new = "yes"` where
+the chain a boot makes does not have the account yet. A source is a folder of the pinned
+psibase tree (`psibase/...`), whose pin is the one of `psibase.lock`, or a submodule of psinet
+(`apps/...`) at a commit of its own. The first formula names four: `brotli-svc`, `verify-k1`
+and `perms` from the psibase tree, and `devstore` from the Dev Store's repository.
+
+### `tools/accounts.sh`: a folder for each account
+
+`out/accounts/<account>/` is an app folder in psibase's own format
+(`psibase/packages/user/Ipfs/APP.md`): the service's code under `server/`, the client plugin
+under `client/`, the pages under `site/`, and `psibase.json`, which says which account each
+code file is the code of. The folder is what the account gets, whole: a deploy sets the
+account's code from it and makes it the account's site. Beside each folder, `<account>.from`
+says what it was built from and gives the sha256 of each of its files.
+
+**An app of the psibase tree** (a folder with an `app.toml`) is built by psibase's own app
+build, `psibase/rust/app-build`, from the copy of the pin under `out/src/`: `plan` reads the
+description, `build` compiles its Rust services, `layout` makes the folder. The three programs
+that takes (`app-build`, `cargo-psibase`, and the tester `psitest-rs`, which writes a service's
+schema) are built once by cargo into `out/target/<pin>/`. At this pin that build compiles Rust
+services only, and takes an app's pages where psibase's own build of the pages left them in
+the copy; it says so when an app needs more. `PSINET_RUN`, in the environment or in
+`local.env`, is put in front of the command that compiles the services, which starts cargo
+itself: a machine with a queue for its builds names the queue there, as `PSINET_CARGO` does
+for the three programs.
+
+**An app of its own repository** (a folder with a `pside.json`) is built by the SDK tool
+`psidk`, from a copy of the pinned commit. The compilers and the SDK are files psinet never
+builds: each is named in `psinet.lock` by its address and its sha256, `tools/fetch.sh`
+downloads it to `out/fetched/`, checks it, and unpacks it into a folder of its own under
+`out/`. The SDK is installed from the fetched packs with no network. The tool is another
+party's program: it is run with the network closed and its writes held to its own folders
+under `out/` (on macOS by `sandbox-exec`; a machine with no such tool known here is refused),
+and with the tool's own limits (`--sandbox`, `--max-memory`).
+
+**The Dev Store is not built yet.** Its lock (`pside.lock`) names an SDK, profile
+`pside-units`, that no release of the SDK's repository holds: the newest released tool (PsiSDK
+0.2, release candidate 2, which installs the packs of 0.1) holds five other profiles and
+refuses the project's layout with "Use ui/index.html for an application project."
+`accounts.sh devstore` passes that on and tries nothing else. The formula names the account
+all the same: its lines make the account and then stop, at the folder that is not there.
+
+### `tools/deploy-lines.sh` and `tools/run-lines.sh`: the deploy, as lines
+
+A line is a program and its arguments, with spaces between them and nothing else. The lines
+are made from the formula, never written by hand, and run by a runner with no logic in it: it
+shows a line, runs it as it stands (no shell reads it), and stops at the first that fails.
+
+Today a line calls the `psibase` tool of the pin's cache, and an account takes two lines (three
+if it is new), because that tool deploys in two commands:
+
+```
+<psibase> files upload out/accounts/perms --sender perms --api <node> --proxy unix:<socket>
+<psibase> files deploy out/accounts/perms --sender perms --api <node> --proxy unix:<socket>
+```
+
+`files upload` sends the folder into the account's files; `files deploy` is the deploy, one
+transaction, which sets the code and the site together. Run again, both say that nothing
+changed. Who (`--sender`) and where (`--api`, `--proxy`) are on every line. No key is on a
+line: on a test chain booted without a key nothing signs, and the lines do not yet say who
+signs on a chain where something does.
+
+`deploy-lines.sh <account>...` makes the lines of those accounts only.
+
 ## Trying a change to psibase
 
 Edit `psibase/` in place, then build and boot the tree as it stands:
@@ -235,10 +326,25 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
 
 - **No test of a whole network.** One node is booted and asked three questions. Nothing starts
   several nodes, and nothing tests the apps together.
-- **No deploy command.** The cache is what a deployment would carry to a machine; nothing here
-  carries it or starts a node that is not a test node.
+- **No deploy to a real network.** The cache is what a deployment would carry to a machine;
+  nothing here carries it or starts a node that is not a test node. The deploy lines are for a
+  test chain booted without a key: they name no signer.
+- **The base is still a package set.** A boot takes a package set of psibase; the accounts of
+  the formula are deployed on top of it. The base's own accounts are not built folder by
+  folder, and nothing gives an account the auth service it is to keep.
+- **The Dev Store is not built**, and no other app with a client plugin or a query service is:
+  see "The accounts". No release holds the SDK its lock names.
+- **Pages are not built by `accounts.sh`.** An app's pages are taken where psibase's own build
+  of the pages left them in the copy of the pin; a copy in which that build never ran has none,
+  and psibase's app build then says which folder it looked in.
+- **A folder is built again on every run.** Nothing yet names what went in (the commit, the
+  tools) so that a folder that is still good is kept.
+- **An app's description can lack parts.** At this pin the `app.toml` of the permissions app
+  names its pages and not its client plugin, which psibase's package of the same app carries:
+  the folder built from it has no plugin, and a deploy makes that folder the whole site.
+- **The SDK is run on macOS only**: the network is closed for it by `sandbox-exec`.
 - **Most parts of `network.toml` have no source.** The list says where each part is today.
-  Nothing reads the list yet: the boot takes a package set of psibase and package names.
+  Nothing reads the list yet; `formula.toml` is the list the tools read.
 - **No official build.** The packages are to be built by the wasm compilers of psibase's SDK,
   and the hashes of that set recorded in the lock. Today a cache is a development build, or a
   set taken from another machine.
@@ -253,12 +359,5 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
 - **`clpsi` does one read.** The boot asks the chain one question through it. The vault module
   it wants beside it for keys and sign-in (`vault.wasm`) is not built here.
 - **No pin of the compilers.** The Rust compiler is the one the tree names; the other tools are
-  whatever the machine has.
-
-## Building an app
-
-An app is described by a hand-written `app.toml` in its own folder, and psibase's app build
-(`psibase/rust/app-build`) is to build each part of `network.toml` from one. It was tried once,
-at an earlier pin (`5c0bbc002f`), on `packages/system/AuthAny`: three tools had to be built
-first by three cargo commands, it compiled Rust services only, and what came out was a folder
-for a running chain, not a package a boot takes. It has not been tried again at this pin.
+  whatever the machine has. `psinet.lock` names only the SDK tool that was fetched to try the
+  Dev Store.
