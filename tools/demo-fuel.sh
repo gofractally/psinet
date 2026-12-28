@@ -37,6 +37,39 @@
 # The two transactions each make an account (`psibase create <name>
 # --insecure`), under a name made from the time of day.
 #
+# STAGE B: BILLING IS SWITCHED ON, AND AN ACCOUNT PAYS WITH FUEL.
+#   1. A token is made for the demo, a stand-in for the network's: the
+#      producer account creates it, issues it all to itself, and gives up
+#      taking it back, freezing and cancelling. fuel takes only such a
+#      token, one that is not routed through its issuer's service either.
+#   2. fuel is told its token and who receives the fees
+#      (fuel.init_billing, sent by fuel). Billing is not on yet.
+#   3. An account is made, and fuel is bought for it: one tokens.transfer
+#      by the producer into what fuel holds for the account (an escrow of
+#      fuel's kind 31). The same for the account fuel, which sends the
+#      switch, and for the producer: from the switch on every sender pays.
+#   4. Before the switch the account reads its fuel in two transactions
+#      (fuel.get_resources, which an account may ask only for itself).
+#      The stage's check is run on the two and MUST REFUSE them: billing
+#      is off, and the fuel did not go down. The check can fail.
+#   5. The switch: fuel.enable_billing, sent by fuel.
+#   6. The account's transaction, its record kept: it reads its fuel (the
+#      answer is its fuel BEFORE this transaction is charged) and accepts
+#      the token, which stores a row.
+#   7. The account's next transaction reads its fuel again (AFTER), and
+#      asks fuel what it charges for the figures the end call of 6
+#      carried: its bytes as sent, its run time, the bytes it stored.
+#   8. A transaction of an account with no fuel (`psibase create`, which
+#      the account `accounts` pays for) is refused.
+#   THE CHECK, on two transactions of the account that follow each other:
+#   the first passes stage A's check and names the account as the one who
+#   pays; fuel says billing is on; the account's fuel after is less than
+#   before; and what was taken is what fuel's prices come to for the
+#   figures of the first one's end call (within 2 in a hundred: a price
+#   moves a little from block to block).
+#   AFTER STAGE B EVERY SENDER ON THE CHAIN NEEDS FUEL. Start a chain from
+#   the image again for anything else.
+#
 # THE RECORD is a folder of this run, out/demo/fuel-<day>-<time>/:
 # record.txt, which is what this script prints, and beside it every
 # transaction's record as the tool gave it (JSON) and the lines' output.
@@ -44,7 +77,8 @@
 # NOT HOLD: <why>". The exit status is 0 only when every stage run held.
 #
 # The acts of stage A's lines are sent as the accounts `accounts`,
-# `setcode` and `transact`: this is a test chain's demo
+# `setcode` and `transact`, and stage B's as `fuel` and the producer: this
+# is the demo of a test chain, whose accounts are anybody's
 # (tools/deploy-lines.sh says so at its top).
 set -u
 here=$(cd "$(dirname "$0")" && pwd -P)
@@ -248,11 +282,121 @@ def show(doc, bills):
             print("          %s" % ", ".join(u.get("calledServices") or []))
 
 
+def figures(doc, bills):
+    """What the end call carried, and the bytes of the start call."""
+    out = {"payer": None, "net": 0, "cpu": 0, "stored": 0}
+    for _, t in calls(doc):
+        a = t["action"]
+        if a["service"] != bills or not isinstance(a.get("data"), dict):
+            continue
+        if a["method"] == "startTransaction":
+            s = a["data"].get("start", a["data"])
+            out["payer"], out["net"] = s.get("payer"), int(s.get("netBytes") or 0)
+        if a["method"] == "endTransaction":
+            u = a["data"].get("usage", a["data"])
+            out["cpu"] = int(u.get("cpuNs") or 0)
+            out["stored"] = max(0, sum(int(r.get("objectiveAdded") or 0)
+                                       - int(r.get("objectiveRemoved") or 0)
+                                       for r in u.get("storedByAction") or []))
+    return out
+
+
+def number(x):
+    return int(x["value"]) if isinstance(x, dict) else int(x)
+
+
+def has(doc):
+    """An account's fuel as get_resources answered: (fuel, waiting in escrow)."""
+    got = answer(doc, "get_resources")
+    return None if not isinstance(got, dict) else (int(got["fuel"]), int(got["escrow"]))
+
+
+def next_actions(doc, bills, user):
+    """The account's next transaction: its fuel again, whether billing is
+    on, and fuel's prices for the figures of the transaction before."""
+    f = figures(doc, bills)
+
+    def act(method, data):
+        return {"sender": user, "service": bills, "method": method, "data": data}
+
+    print(json.dumps([act("get_resources", {"user": user}), act("is_billing_enabled", {}),
+                      act("get_net_cost", {"bytes": f["net"]}),
+                      act("get_cpu_cost", {"ns": f["cpu"]}),
+                      act("get_disk_cost", {"bytes": f["stored"]})]))
+
+
+def check_b(first, second, bills, other, user):
+    """Stage B's check, on two transactions of the account that follow each
+    other. A line for each thing looked at; True if all hold."""
+    held = check(first, bills, other)
+
+    def line(ok, text):
+        nonlocal held
+        held = held and ok
+        print("   %s %s" % ("holds:  " if ok else "REFUSED:", text))
+
+    f = figures(first, bills)
+    line(f["payer"] == user, "the one who pays for it is %s" % f["payer"])
+    on = answer(second, "is_billing_enabled")
+    line(on is True, "fuel says billing is %s" % ("on" if on is True else "off"))
+    before, after = has(first), has(second)
+    if before is None or after is None:
+        line(False, "the account's fuel was read before and after")
+        return False
+    taken = sum(before) - sum(after)
+    line(taken > 0, "the account's fuel went down: %d before, %d after, %d taken"
+         % (sum(before), sum(after), taken) if taken > 0 else
+         "the account's fuel did not go down: %d before, %d after" % (sum(before), sum(after)))
+    prices = [answer(second, m) for m in ("get_net_cost", "get_cpu_cost", "get_disk_cost")]
+    if any(p is None for p in prices):
+        line(False, "fuel said its prices for the transaction's figures")
+        return False
+    comes_to = sum(number(p) for p in prices)
+    line(taken > 0 and abs(comes_to - taken) * 50 <= taken,
+         "fuel's prices for the figures of its end call come to %d; %d was taken"
+         % (comes_to, taken))
+    return held
+
+
+def show_b(first, second, bills):
+    """What the account had, what its transaction used, and what that cost."""
+    before, after = has(first), has(second)
+    f = figures(first, bills)
+    for when, got in (("before", before), ("after ", after)):
+        print("   the account's fuel %s  %s" % (when, "not read" if got is None else
+              "%d (and %d bought, waiting to be taken in)" % got))
+    if before is not None and after is not None:
+        print("   taken                      %d" % (sum(before) - sum(after)))
+    rows = (("its %d bytes as sent" % f["net"], "get_net_cost"),
+            ("its run time, %d ns" % f["cpu"], "get_cpu_cost"),
+            ("the %d bytes it stored" % f["stored"], "get_disk_cost"))
+    print("   what fuel charges for the figures of the end call (asked in the next transaction):")
+    total = 0
+    for what, method in rows:
+        price = answer(second, method)
+        if price is not None:
+            total += number(price)
+        print("      %-28s %s" % (what, "not said" if price is None else number(price)))
+    print("      %-28s %d" % ("together", total))
+
+
 mode = sys.argv[1]
 doc = load(sys.argv[2])
-if mode == "answer":
+if mode == "next-actions":
+    next_actions(doc, sys.argv[3], sys.argv[4])
+elif mode == "check-b":
+    sys.exit(0 if check_b(doc, load(sys.argv[3]), sys.argv[4], sys.argv[5], sys.argv[6]) else 1)
+elif mode == "show-b":
+    show_b(doc, load(sys.argv[3]), sys.argv[4])
+elif mode == "token":
+    row = answer(doc, "getToken") or {}
+    print("token %s: %s decimals, issuer %s, issued %s of at most %s,\n"
+          "            flags %s, may_proxy %s"
+          % tuple(row.get(k) for k in ("id", "precision", "issuer", "issued", "max_issued",
+                                       "flags", "may_proxy")))
+elif mode == "answer":
     got = answer(doc, sys.argv[3])
-    print("" if got is None else got)
+    print("" if got is None else got if isinstance(got, str) else json.dumps(got))
 elif mode == "check":
     sys.exit(0 if check(doc, sys.argv[3], sys.argv[4]) else 1)
 elif mode == "show":
@@ -363,6 +507,193 @@ stage_a() {
     return 0
 }
 
+# ---- stage B ----------------------------------------------------------------
+
+# Actions of a file made here, sent as one transaction: <name> <the actions>
+# The record is out/demo/<run>/<name>.trace.json.
+sent() {
+    printf '%s\n' "$2" > "$folder/$1.json"
+    push "$folder/$1.json" "$folder/$1.trace.json"
+}
+said() { tail -n 1 "$folder/$1.trace.json.said"; } # <name>: the tool's last line
+# Where the producer's own balance of a token is, and what fuel holds for an
+# account as its fuel (an escrow of fuel's kind 31), as tokens.transfer
+# reads an address.
+own_balance='{"trustee":"prod","beneficiary":"prod","kind":0,"tag":"0"}'
+fuel_of() { printf '{"trustee":"fuel","beneficiary":"%s","kind":31,"tag":"0"}' "$1"; }
+buys() { # <token> <for whom> <amount>: the producer buys fuel for an account
+    printf '{"sender":"prod","service":"tokens","method":"transfer","data":{%s}}' \
+        "\"token_id\":$1,\"from\":$own_balance,\"to\":$(fuel_of "$2"),\"amount\":{\"value\":$3},\
+\"memo\":\"fuel\",\"data\":\"\",\"flags\":0,\"terms\":0"
+}
+# The account reads its fuel: <name>. And its next transaction, which reads
+# it again and asks the prices for the figures of <the one before>: <name>
+reads() {
+    sent "$1" "[{\"sender\":\"$user\",\"service\":\"fuel\",\"method\":\"get_resources\",\
+\"data\":{\"user\":\"$user\"}}$2]"
+}
+reads_after() { # <name> <the one before>
+    reader next-actions "$folder/$2.trace.json" fuel "$user" > "$folder/$1.json" &&
+        push "$folder/$1.json" "$folder/$1.trace.json"
+}
+
+stage_b() {
+    user=fdu$letters
+    supply=210000000000000
+    bought=10000000
+    say "STAGE B: billing is switched on, and an account pays with fuel"
+    say ""
+    billed_by=$(who_bills b0-who-bills) || {
+        why="Transact did not say who bills"
+        return 1
+    }
+    [ "$billed_by" = fuel ] || {
+        why="the chain is billed by '$billed_by', not by fuel: stage A comes first"
+        return 1
+    }
+    sent b0-is-on '[{"sender":"prod","service":"fuel","method":"is_billing_enabled","data":{}}]' ||
+        {
+            why="fuel did not say whether billing is on ($(said b0-is-on))"
+            return 1
+        }
+    [ "$(reader answer "$folder/b0-is-on.trace.json" is_billing_enabled)" = false ] || {
+        why="billing is on already on this chain: this stage shows the switch, so it starts"
+        why="$why from a chain on which it was not run"
+        return 1
+    }
+
+    say "1. A token for the demo, a stand-in for the network's. The producer account (prod)"
+    say "   creates it (tokens.create: 4 decimals, at most $supply of its smallest unit),"
+    say "   issues it all to itself (tokens.mint), and gives up taking it back, freezing and"
+    say "   cancelling (tokens.setTokenConf, three times)."
+    sent b1-create "[{\"sender\":\"prod\",\"service\":\"tokens\",\"method\":\"create\",\
+\"data\":{\"precision\":4,\"max_issued\":{\"value\":$supply}}}]" || {
+        why="the token was not made ($(said b1-create))"
+        return 1
+    }
+    token=$(reader answer "$folder/b1-create.trace.json" create)
+    case $token in
+        "" | *[!0-9]*)
+            why="tokens.create answered no number of a token ('$token')"
+            return 1 ;;
+    esac
+    conf() { # <the setting's number>
+        printf '{"sender":"prod","service":"tokens","method":"setTokenConf","data":{%s}}' \
+            "\"token_id\":$token,\"setting\":$1"
+    }
+    sent b1-issue "[{\"sender\":\"prod\",\"service\":\"tokens\",\"method\":\"mint\",\"data\":\
+{\"token_id\":$token,\"amount\":{\"value\":$supply},\"memo\":\"the demo's token\"}},\
+$(conf 1),$(conf 2),$(conf 4),\
+{\"sender\":\"prod\",\"service\":\"tokens\",\"method\":\"getToken\",\
+\"data\":{\"token_id\":$token}}]" || {
+        why="the token was not issued and set ($(said b1-issue))"
+        return 1
+    }
+    say "   The token service's row of it (tokens.getToken):"
+    say "   $(reader token "$folder/b1-issue.trace.json")"
+    say "   (flags 7: taking back, freezing and cancelling are given up; may_proxy 0: no"
+    say "   transfer of it is routed through its issuer's service)"
+    say ""
+    say "2. fuel is told its token and who receives the fees: fuel.init_billing, sent by fuel"
+    say "   (fee_receiver prod, token $token)."
+    sent b2-init "[{\"sender\":\"fuel\",\"service\":\"fuel\",\"method\":\"init_billing\",\
+\"data\":{\"fee_receiver\":\"prod\",\"token\":$token}}]" || {
+        why="fuel did not take the token ($(said b2-init))"
+        return 1
+    }
+    say ""
+    say "3. An account is made: psibase create $user --insecure. And fuel is bought, $bought"
+    say "   of the token's smallest unit (1,000.0000) each, for $user, for the account fuel"
+    say "   (it sends the switch) and for prod: three tokens.transfer by prod, each into what"
+    say "   fuel holds for the account (trustee fuel, beneficiary the account, kind 31)."
+    make_account "$user" "$folder/b3-account.trace.json" || {
+        why="the account $user was not made ($(tail -n 1 "$folder/b3-account.trace.json.said"))"
+        return 1
+    }
+    sent b3-buy "[$(buys "$token" "$user" "$bought"),$(buys "$token" fuel "$bought"),\
+$(buys "$token" prod "$bought")]" || {
+        why="the fuel was not bought ($(said b3-buy))"
+        return 1
+    }
+    say ""
+    say "4. BEFORE THE SWITCH the account reads its fuel in two transactions that follow each"
+    say "   other (fuel.get_resources, sent by $user)."
+    reads b4-first "" && reads_after b4-second b4-first || {
+        why="the account's fuel was not read before the switch ($(said b4-first);" \
+            "$(said b4-second))"
+        return 1
+    }
+    reader show-b "$folder/b4-first.trace.json" "$folder/b4-second.trace.json" fuel \
+        > "$folder/b4.shown"
+    shown "$folder/b4.shown"
+    say "   The stage's check, run on these two. It must refuse them:"
+    if reader check-b "$folder/b4-first.trace.json" "$folder/b4-second.trace.json" fuel \
+        vserver "$user" > "$folder/b4.check"; then
+        shown "$folder/b4.check"
+        why="the check passed two transactions sent while billing was off: it cannot fail"
+        return 1
+    fi
+    shown "$folder/b4.check"
+    say "   REFUSED, as it must be: the check can fail."
+    say ""
+    say "5. The switch: fuel.enable_billing, sent by fuel."
+    sent b5-switch '[{"sender":"fuel","service":"fuel","method":"enable_billing","data":{}}]' || {
+        why="billing was not switched on ($(said b5-switch))"
+        return 1
+    }
+    say ""
+    say "6. The account's transaction, two actions sent by $user: it reads its fuel"
+    say "   (fuel.get_resources: the answer is its fuel before this transaction is charged)"
+    say "   and accepts the token (tokens.accept, which stores a row)."
+    reads b6-billed ",{\"sender\":\"$user\",\"service\":\"tokens\",\"method\":\"accept\",\
+\"data\":{\"token_id\":$token}}" || {
+        why="the account's transaction failed ($(said b6-billed))"
+        return 1
+    }
+    reader show "$folder/b6-billed.trace.json" fuel | awk '/startTransaction was given/ { on = 1 }
+        on { print }' > "$folder/b6.shown"
+    shown "$folder/b6.shown"
+    say ""
+    say "7. The account's next transaction: its fuel again, and fuel's prices for those figures."
+    reads_after b7-after b6-billed || {
+        why="the account's fuel was not read after its transaction ($(said b7-after))"
+        return 1
+    }
+    reader show-b "$folder/b6-billed.trace.json" "$folder/b7-after.trace.json" fuel \
+        > "$folder/b7.shown"
+    shown "$folder/b7.shown"
+    say ""
+    say "8. An account with no fuel: psibase create fdn$letters --insecure, which the account"
+    say "   \`accounts\` pays for, and it has none."
+    if make_account "fdn$letters" "$folder/b8-no-fuel.trace.json"; then
+        refused=
+        say "   IT WAS NOT REFUSED."
+    else
+        refused=$(tail -n 1 "$folder/b8-no-fuel.trace.json.said" | sed 's/^ *//')
+        say "   Refused. The tool's last line: $refused"
+    fi
+    say ""
+    say "   The stage's check, run on the transactions of 6 and 7:"
+    reader check-b "$folder/b6-billed.trace.json" "$folder/b7-after.trace.json" fuel vserver \
+        "$user" > "$folder/b7.check"
+    checked=$?
+    shown "$folder/b7.check"
+    [ "$checked" = 0 ] || {
+        why="the check refused the account's transaction"
+        return 1
+    }
+    case $refused in
+        *"insufficient resource balance"*) ;;
+        *)
+            why="a transaction paid for by an account with no fuel was not refused for that"
+            return 1 ;;
+    esac
+    say "   holds:   a transaction that an account with no fuel pays for is refused"
+    say ""
+    say "   From here on every sender on this chain needs fuel."
+    return 0
+}
+
 # ---- the stages asked for ---------------------------------------------------
 
 say "demo-fuel: $(date '+%Y-%m-%d %H:%M:%S')"
@@ -385,8 +716,17 @@ case $stages in
 esac
 case $stages in
     b | ab)
-        say ""
-        say "STAGE B is not in this script yet."
-        [ "$stages" = ab ] || status=1 ;;
+        why=
+        [ "$stages" = b ] || say ""
+        if [ "$status" != 0 ]; then
+            say "STAGE B WAS NOT RUN: stage A did not hold"
+        elif stage_b; then
+            say ""
+            say "STAGE B HELD"
+        else
+            say ""
+            say "STAGE B DID NOT HOLD: $why"
+            status=1
+        fi ;;
 esac
 exit $status

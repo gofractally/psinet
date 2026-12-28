@@ -377,8 +377,9 @@ there what the transaction used.
 ```sh
 sh tools/accounts.sh fuel          # out/accounts/fuel/: the service and its schema
 sh tools/image.sh start c255-dev   # a chain from an image made WITHOUT fuel: vserver bills
-sh tools/demo-fuel.sh a            # the change, shown; the chain is left running
+sh tools/demo-fuel.sh              # both stages, shown; the chain is left running
 ```
+(`demo-fuel.sh a` and `demo-fuel.sh b` run one stage.)
 
 **Stage A of the demo** (run 28 Dec 2026, on the chain from the image `c255-dev`): Transact
 answered `vserver`; the six lines of `fuel` ran; Transact answered `fuel`; and the record of
@@ -391,6 +392,24 @@ same check, run on a transaction sent before the change, refuses it (that record
 `vserver`): the script shows that first. The record of a run is a folder,
 `out/demo/fuel-<day>-<time>/`: `record.txt`, which the script prints, and every
 transaction's record beside it.
+
+**Stage B** (run the same day, on the same chain after stage A): billing is switched on and
+an account pays with fuel. The producer account makes a token for the demo, a stand-in for
+the network's, issues it to itself and gives up taking it back, freezing and cancelling
+(`init_billing` takes only such a token, and one that is not routed through its issuer's
+service). `fuel` is told the token (`fuel.init_billing`, sent by `fuel`). An account is made,
+and fuel is bought for it with one `tokens.transfer` into what `fuel` holds for it (an escrow
+of `fuel`'s kind 31): 1,000.0000 of the token. Then the switch (`fuel.enable_billing`), and
+one transaction of the account between two readings of its fuel (`fuel.get_resources`, which
+an account may ask only for itself, so a reading is the first action of a transaction of its
+own). In the run the account had 10000000 before and 9996810 after: 3190 taken. The record of
+its transaction shows what `fuel::endTransaction` was given (111 bytes as sent, its run time,
+117 bytes stored by its second action), and `fuel`'s own prices for those figures, asked in
+the next transaction, came to 111 + 1 + 3078 = 3190. The same check, run on two transactions
+sent before the switch, refuses them (billing off, nothing taken). After the switch a
+transaction that an account with no fuel pays for is refused ("accounts has insufficient
+resource balance", for a `psibase create`): **from stage B on every sender on that chain
+needs fuel**, so start a chain from the image again for anything else.
 
 The service's first compile took 115 seconds (one crate with psibase's library, through a
 queue that allows three compiler jobs). The chain keeps `vserver`: its code and its rows stay,
