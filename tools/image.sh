@@ -3,7 +3,8 @@
 #
 #   tools/image.sh make <name> <set> [<account>...]
 #   tools/image.sh start <name>
-#   tools/boot.sh stop          stops and removes the chain `start` left
+#   tools/boot.sh stop          stops the chain `start` left (its folder is
+#                               moved aside, to out/chain.before/)
 #
 # AN IMAGE IS FOR TESTS AND BENCHMARKS. It is the state of a chain at one
 # block, in one file, with the key that signs the chain's blocks beside it,
@@ -19,7 +20,8 @@
 # the pin's own program, psinode-rs-create-snapshot, which reads the stopped
 # node's database and takes the newest state the producer signed. It prints
 # the chain id, the image's block, the file's length and sha256, and the
-# code each account runs. Then it removes the chain, as `boot.sh stop` does.
+# code each account runs. Then it stops the chain as `boot.sh stop` does:
+# the chain's folder is moved aside, to out/chain.before/, not removed.
 #
 #   out/images/<name>/snapshot    the image: the file the pin's program wrote
 #   out/images/<name>/block.key   the key, which only its owner can read
@@ -54,7 +56,7 @@
 # psinode-rs-load-snapshot, gives it the image's key in the same way, and
 # starts the cache's node on it: a test node, on the host and the port of
 # tools/boot.sh and in the same folder (out/chain/psinet-first), so there is
-# still one chain at a time, and `boot.sh stop` removes it. It prints the
+# still one chain at a time, and `boot.sh stop` stops it. It prints the
 # chain id and the head, as the program that loaded says them and as the
 # running chain answers, and the code each account runs, each held against
 # the image's note; one that differs makes the exit status 1.
@@ -78,6 +80,86 @@ umask 077
 export GIT_OPTIONAL_LOCKS=0
 here=$(cd "$(dirname "$0")" && pwd -P)
 top=$(cd "$here/.." && pwd -P)
+# --- safe_remove: begin ------------------------------------------------------
+# THE ONLY REMOVAL IN THIS SCRIPT. The same text, line for line, is in every
+# script of tools/ that removes anything (psinet's scripts read no file of
+# shell text, so each holds its own); tools/test-safe-remove.sh tries it and
+# holds the scripts to that.
+#   safe_remove folder <path> <last name>    a folder and all that is in it
+#   safe_remove file <path> <last name>      one plain file
+# It removes only what lies below out/ of the psinet this script is part of.
+# The path must be whole (from /, no ".." in it), must not be a link, must
+# be of the kind said and have the last name said; and the path the system
+# resolves it to must be the path as it was given (so no link is on the
+# way) and must begin with $safe_remove_below/. That is the folder out/
+# beside this script's own folder, worked out when the script started and
+# then fixed (readonly): no argument, no setting of the caller and no later
+# line can name another. Anything else is refused: status 1, and nothing is
+# removed.
+safe_remove_below=$(CDPATH= cd "$(dirname "$0")/.." && pwd -P)/out
+readonly safe_remove_below
+safe_remove_refused() {
+    echo "safe_remove: REFUSED, nothing removed: $*" >&2
+    return 1
+}
+safe_remove() {
+    safe_remove_kind=${1:-}
+    safe_remove_path=${2:-}
+    safe_remove_last=${3:-}
+    case $safe_remove_below in
+        /?*/out) ;;
+        *) safe_remove_refused "this script does not know where psinet's out/ is" ||
+            return 1 ;;
+    esac
+    [ -f "${safe_remove_below%/out}/psibase.lock" ] ||
+        safe_remove_refused "${safe_remove_below%/out} is not the top of a psinet" ||
+        return 1
+    [ -n "$safe_remove_path" ] || safe_remove_refused "no path was given" || return 1
+    [ -n "$safe_remove_last" ] ||
+        safe_remove_refused "no last name was given for $safe_remove_path" || return 1
+    case $safe_remove_path in
+        /*) ;;
+        *) safe_remove_refused "$safe_remove_path is not a path from /" || return 1 ;;
+    esac
+    case /$safe_remove_path/ in
+        */../*) safe_remove_refused "$safe_remove_path holds '..'" || return 1 ;;
+    esac
+    [ ! -L "$safe_remove_path" ] ||
+        safe_remove_refused "$safe_remove_path is a link" || return 1
+    [ "$(basename "$safe_remove_path")" = "$safe_remove_last" ] ||
+        safe_remove_refused "the last name of $safe_remove_path is not" \
+            "$safe_remove_last" || return 1
+    case $safe_remove_kind in
+        folder)
+            [ -d "$safe_remove_path" ] ||
+                safe_remove_refused "$safe_remove_path is not a folder" || return 1
+            safe_remove_is=$(CDPATH= cd "$safe_remove_path" 2> /dev/null && pwd -P) ||
+                safe_remove_refused "$safe_remove_path could not be entered" || return 1 ;;
+        file)
+            [ -f "$safe_remove_path" ] ||
+                safe_remove_refused "$safe_remove_path is not a plain file" || return 1
+            safe_remove_is=$(CDPATH= cd "$(dirname "$safe_remove_path")" 2> /dev/null &&
+                pwd -P) ||
+                safe_remove_refused "the folder of $safe_remove_path could not be" \
+                    "entered" || return 1
+            safe_remove_is=$safe_remove_is/$safe_remove_last ;;
+        *) safe_remove_refused "'$safe_remove_kind' is neither folder nor file" ||
+            return 1 ;;
+    esac
+    case $safe_remove_is in
+        "$safe_remove_below"/?*) ;;
+        *) safe_remove_refused "$safe_remove_path is $safe_remove_is, which is not" \
+            "below $safe_remove_below/" || return 1 ;;
+    esac
+    [ "$safe_remove_is" = "$safe_remove_path" ] ||
+        safe_remove_refused "$safe_remove_path is $safe_remove_is when resolved: a" \
+            "link is on the way, or the path is not written plainly" || return 1
+    case $safe_remove_kind in
+        folder) rm -r "$safe_remove_is" ;;
+        file) rm "$safe_remove_is" ;;
+    esac
+}
+# --- safe_remove: end --------------------------------------------------------
 host=${PSINET_HOST:-psinet-first.localhost}
 port=${PSINET_PORT:-8921}
 chain=$top/out/chain/psinet-first
@@ -102,7 +184,7 @@ fi
 fail() {
     echo "image: FAILED: $*" >&2
     echo "image: the chain is left as it is; out/boot.log and the node's log in" \
-        "out/chain/psinet-first say more. To stop and remove it: sh tools/boot.sh stop" >&2
+        "out/chain/psinet-first say more. To stop it: sh tools/boot.sh stop" >&2
     [ ! -e "$image.part" ] || echo "image: out/images/$name.part is left too, with the" \
         "key that was made for it: look, then remove that folder" >&2
     exit 1
@@ -178,7 +260,10 @@ certificate() {
         openssl x509 -req -CA "$ca/ca.pem" -CAkey "$ca/ca.key" -CAserial "$serial" \
             -CAcreateserial -days 825 -extfile "$cnf" -extensions v3_leaf \
             -out "$tls_cert" 2>> "$log"
-    rm -f "$cnf" "$serial"
+    # SAFE: two single files this function wrote, out/tmp/tls.cnf and tls.srl;
+    # safe_remove takes a plain file of that name below this psinet's out/ only.
+    [ ! -e "$cnf" ] || safe_remove file "$cnf" tls.cnf
+    [ ! -e "$serial" ] || safe_remove file "$serial" tls.srl
     [ -s "$tls_cert" ] || fail "no certificate for $host was made"
 }
 
@@ -301,7 +386,9 @@ make_image() {
         "\"data\":{\"seconds\":$interval}}]" > "$order"
     "$tool" push "$order" -a "http://$host/" --proxy "unix:$chain/socket" >> "$log" 2>&1 ||
         fail "the chain did not take the snapshot interval (transact's setSnapTime)"
-    rm "$order"
+    # SAFE: the one file written a few lines above, out/tmp/snapshot-interval.json;
+    # safe_remove takes a plain file of that name below this psinet's out/ only.
+    safe_remove file "$order" snapshot-interval.json
     say "the head was block $before after the last line. Waiting for the node to sign a" \
         "state after it (at most $patience s)"
     n=0
@@ -350,7 +437,7 @@ make_image() {
         echo "$codes"
     } > "$image.part/IMAGE" || fail "could not write the image's note"
     mv "$image.part" "$image" || fail "could not put out/images/$name in place"
-    sh "$here/boot.sh" stop || refuse "the image is made, and the chain was not removed"
+    sh "$here/boot.sh" stop || refuse "the image is made, and the chain was not stopped"
 
     say "the image $name: out/images/$name/"
     say "    chain id  $id"
@@ -431,7 +518,7 @@ start_image() {
         "its process did not boot): the head stays at block $was_block until then"
     say "AN IMAGE HOLDS NO PAGES: this chain runs the accounts' code and answers 500 for a" \
         "page of any account"
-    say "To stop and remove it: sh tools/boot.sh stop"
+    say "To stop it and set its folder aside: sh tools/boot.sh stop"
     [ "$wrong" -eq 0 ] || exit 1
 }
 
