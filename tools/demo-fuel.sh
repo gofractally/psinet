@@ -4,7 +4,9 @@
 #
 #   tools/demo-fuel.sh        stage A, then stage B
 #   tools/demo-fuel.sh a      stage A alone
-#   tools/demo-fuel.sh b      stage B alone, on a chain stage A was run on
+#   tools/demo-fuel.sh b      stage B alone, on a chain that fuel bills and
+#                             on which billing is off: one stage A was run
+#                             on, or one booted with the package Fuel
 #   tools/demo-fuel.sh c      stage C, on a chain BOOTED with the package Fuel
 #
 # FIRST, by hand:

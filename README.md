@@ -508,6 +508,12 @@ tell the two folders apart: psibase's package `ReservedNames`, which the base's 
 `DevDefault` and `PrivDefault` need, lists `psi` too, and the chain from the base's folder
 had the same account.
 
+**Stage B on that chain** (`sh tools/demo-fuel.sh b`, run the same day on the chain booted by
+the name `ProdDefault` from psinet's set folder, after stage C): it held, with the figures of
+the run above. So a chain booted from the set folder needs no line for `fuel`, and then the
+acts of stage B in their order: the token by `psi`, half to the producer, `init_billing`,
+fuel bought, the switch.
+
 ## An image, for tests
 
 ### `tools/image.sh`: an image of a test chain, and a chain started from one
