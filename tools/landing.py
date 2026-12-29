@@ -65,7 +65,12 @@ def build(pin, tree):
             shutil.copyfile(ROOT/"home/ui"/f, target)
         lock = stage/"yarn.lock"
         text = lock.read_text()
-        key = '"@psibase/xadmin-ui@workspace:'
+        workspace = stage/"package.json"
+        config = json.loads(workspace.read_bytes())
+        members = config["workspaces"]["packages"]
+        members.insert(members.index("packages/user/Home/ui")+1, "packages/user/Www/ui")
+        workspace.write_text(json.dumps(config))
+        key = '"@psibase/xadmin-ui@workspace:packages/local/XAdmin/ui":'
         if text.count(key) != 1 or '"@psibase/www-ui@workspace:' in text:
             raise SystemExit("Review landing page workspace against the new pin")
         lock.write_text(text.replace(key, (ROOT/"www/workspace.lock").read_text()+"\n"+key))
