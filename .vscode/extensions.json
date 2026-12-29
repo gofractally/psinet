@@ -1,6 +1,8 @@
 {
   "recommendations": [
+    // web
     "dbaeumer.vscode-eslint",
+    // rust
     "fill-labs.dependi"
   ]
 }
