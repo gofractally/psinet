@@ -6,3 +6,7 @@
 	path = apps/devstore
 	url = https://github.com/gofractally/devstore.git
 	branch = main
+[submodule "apps/ex"]
+	path = apps/ex
+	url = https://github.com/gofractally/exchange.git
+	branch = main

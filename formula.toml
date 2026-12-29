@@ -67,6 +67,15 @@ source = "apps/devstore"
 pin = "4f9f8e29cda3527e2b10ecd1fe9507bb90cc575e"
 new = "yes"
 
+# The exchange, from its own repository: the matching service, its order
+# index (the account ex+2), its query service (ex+1), a client plugin, a
+# terminal view and pages.
+[[account]]
+account = "ex"
+source = "apps/ex"
+pin = "90dfbccc3dbf14ea04a1752b580e5b8274fcdfc2"
+new = "yes"
+
 # The billing service: psibase's own (the account vserver, package
 # VirtualServer), copied into psinet's tree with the account's name turned
 # (fuel/FROM.md lists every change). The chain a boot makes is billed by
