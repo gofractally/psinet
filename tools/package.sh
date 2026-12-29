@@ -41,6 +41,16 @@
 # a package of an app that has a client plugin, made without it, would
 # install an app whose plugin no client can load.
 #
+# NO NAME OF THIS MACHINE'S FOLDERS IN THE MODULE. A compiler writes the
+# full path of a source file into what it builds (for the message of a
+# failure), and a client plugin is sent to every client that asks for it:
+# built plainly it carries the builder's home folder, by name. So the
+# compiler is told (--remap-path-prefix) to write /app for the copy,
+# /psinet for psinet's folder, /cargo for cargo's home and /home for the
+# home folder, and A MODULE THAT STILL HOLDS ONE OF THOSE FOLDERS' REAL
+# NAMES IS REFUSED: nothing is packed. (A service has no such step here:
+# cargo-psibase does the same for a service it builds.)
+#
 # WHAT IT LEAVES. out/packages/<Name>.psi, and beside it <Name>.from: what
 # it was made of, the file's sha256, and the package's own description of
 # itself (the meta.json inside it). The file before is moved to
@@ -189,12 +199,56 @@ if [ -f "$plugin/Cargo.toml" ]; then
         cargo=cargo${channel:+ +$channel}
     fi
     need "${cargo%% *}" "it builds the client plugin"
+    # The folders whose names stay out of the module, and what is written
+    # instead. rustc takes the LAST prefix that fits a path, so the widest
+    # folder is named first.
+    remap=
+    hidden=
+    hide() { # <folder> <the name written instead>
+        case $1 in
+            "" | /) return ;;
+            *[!A-Za-z0-9/._+@-]*)
+                refuse "the folder '$1' has a character in its name that a flag of the" \
+                    "compiler cannot carry: the client plugin would be built with that" \
+                    "folder's name in it" ;;
+        esac
+        remap="$remap --remap-path-prefix=$1=$2"
+        hidden="$hidden $1=$2"
+    }
+    hide "${HOME:-}" /home
+    hide "$top" /psinet
+    hide "${CARGO_HOME:-${HOME:+$HOME/.cargo}}" /cargo
+    hide "$staged" /app
     say "$account: building the client plugin ($source/client-plugin) with '$cargo'"
-    (cd "$plugin" && $cargo build -r --locked --target wasm32-unknown-unknown \
-        --target-dir "$target/plugins") ||
+    # Cargo reads RUSTFLAGS in preference to the variable of the target, so
+    # the flags go where it will read them; for this one command only (the
+    # service's packing below is cargo-psibase's own affair).
+    (cd "$plugin" || exit 1
+        if [ -n "${RUSTFLAGS:-}" ]; then
+            RUSTFLAGS="$RUSTFLAGS$remap"
+            export RUSTFLAGS
+        else
+            of_target=${CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS:-}
+            CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS="$of_target$remap"
+            export CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS
+        fi
+        $cargo build -r --locked --target wasm32-unknown-unknown \
+            --target-dir "$target/plugins") ||
         refuse "the client plugin of $source was not built. What cargo said is above"
     built_plugin=$target/plugins/wasm32-unknown-unknown/release/$module.wasm
     [ -f "$built_plugin" ] || refuse "cargo ended well and $built_plugin is not there"
+    for pair in $hidden; do
+        real=${pair%=*}
+        case $real in
+            /home | /psinet | /cargo | /app) continue ;; # a name this tool writes itself
+        esac
+        places=$(LC_ALL=C grep -a -o -F -e "$real/" "$built_plugin" | wc -l | tr -d ' ')
+        [ "$places" = 0 ] ||
+            refuse "the client plugin that was built holds, in $places places, the real name" \
+                "of the folder that was to be written ${pair##*=}: a module is sent to every" \
+                "client that asks for it, and a builder's folders are not a client's to know." \
+                "Nothing was packed"
+    done
     git -C "$top" cat-file blob "$tree_now:client-plugin/Cargo.lock" |
         cmp -s - "$plugin/Cargo.lock" ||
         refuse "the build left another Cargo.lock in the copy than the committed one" \
@@ -213,7 +267,8 @@ if [ -f "$plugin/Cargo.toml" ]; then
     plugin_sum=$(sum "$built_plugin")
     site_file=site/$account/client/client-plugin.wasm.br
     say "$account: the client plugin is $(wc -c < "$built_plugin" | tr -d ' ') bytes," \
-        "sha256 $plugin_sum"
+        "sha256 $plugin_sum; it holds no name of this machine's folders (the copy," \
+        "psinet's folder, cargo's home, the home folder)"
 fi
 
 say "$account: packing $name with the pin's cargo-psibase, in the copy of $source as" \
