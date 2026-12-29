@@ -6,3 +6,111 @@
 	path = apps/devstore
 	url = https://github.com/gofractally/devstore.git
 	branch = main
+[submodule "apps/accounts"]
+	path = apps/accounts
+	url = https://github.com/gofractally/accounts.git
+	branch = main
+[submodule "apps/appstore"]
+	path = apps/appstore
+	url = https://github.com/gofractally/appstore.git
+	branch = main
+[submodule "apps/bitcoin"]
+	path = apps/bitcoin
+	url = https://github.com/gofractally/bitcoin.git
+	branch = main
+[submodule "apps/bridge"]
+	path = apps/bridge
+	url = https://github.com/gofractally/bridge.git
+	branch = main
+[submodule "apps/btc-relay"]
+	path = apps/btc-relay
+	url = https://github.com/gofractally/btc-relay.git
+	branch = main
+[submodule "apps/chat"]
+	path = apps/chat
+	url = https://github.com/gofractally/chat.git
+	branch = main
+[submodule "apps/coinopoly"]
+	path = apps/coinopoly
+	url = https://github.com/gofractally/coinopoly.git
+	branch = main
+[submodule "apps/contacts"]
+	path = apps/contacts
+	url = https://github.com/gofractally/contacts.git
+	branch = main
+[submodule "apps/dns"]
+	path = apps/dns
+	url = https://github.com/gofractally/dns.git
+	branch = main
+[submodule "apps/eth-relay"]
+	path = apps/eth-relay
+	url = https://github.com/gofractally/eth-relay.git
+	branch = main
+[submodule "apps/ethereum"]
+	path = apps/ethereum
+	url = https://github.com/gofractally/ethereum.git
+	branch = main
+[submodule "apps/exchange"]
+	path = apps/exchange
+	url = https://github.com/gofractally/exchange.git
+	branch = main
+[submodule "apps/favor"]
+	path = apps/favor
+	url = https://github.com/gofractally/favor.git
+	branch = main
+[submodule "apps/forum"]
+	path = apps/forum
+	url = https://github.com/gofractally/forum.git
+	branch = main
+[submodule "apps/git"]
+	path = apps/git
+	url = https://github.com/gofractally/git.git
+	branch = main
+[submodule "apps/github"]
+	path = apps/github
+	url = https://github.com/gofractally/github.git
+	branch = main
+[submodule "apps/ipfs"]
+	path = apps/ipfs
+	url = https://github.com/gofractally/ipfs.git
+	branch = main
+[submodule "apps/mail"]
+	path = apps/mail
+	url = https://github.com/gofractally/mail.git
+	branch = main
+[submodule "apps/powerplay"]
+	path = apps/powerplay
+	url = https://github.com/gofractally/powerplay.git
+	branch = main
+[submodule "apps/profiles"]
+	path = apps/profiles
+	url = https://github.com/gofractally/profiles.git
+	branch = main
+[submodule "apps/psi"]
+	path = apps/psi
+	url = https://github.com/gofractally/psi.git
+	branch = main
+[submodule "apps/pside"]
+	path = apps/pside
+	url = https://github.com/gofractally/pside.git
+	branch = main
+[submodule "apps/relay"]
+	path = apps/relay
+	url = https://github.com/gofractally/relay.git
+	branch = main
+[submodule "apps/teams"]
+	path = apps/teams
+	url = https://github.com/gofractally/teams.git
+	branch = main
+[submodule "apps/tickets"]
+	path = apps/tickets
+	url = https://github.com/gofractally/tickets.git
+	branch = main
+[submodule "apps/tokens"]
+	path = apps/tokens
+	url = https://github.com/gofractally/tokens.git
+	branch = main
+[submodule "apps/wiki"]
+	path = apps/wiki
+	url = https://github.com/gofractally/wiki.git
+	branch = main
