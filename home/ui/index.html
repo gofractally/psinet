@@ -30,7 +30,7 @@
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#151923" />
         <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
-        <title>Home</title>
+        <title>Psinet Home</title>
     </head>
     <body>
         <!-- THE ONE BAR. Only what the dock and the supervisor know is in it: no app puts anything here. -->
@@ -70,7 +70,8 @@
             <!-- The network has not said who is signed in for a while (src/reach.ts): one line, and nobody is taken for a visitor. -->
             <p id="unreached" role="status" hidden></p>
             <section id="welcome" hidden>
-                <h1>Welcome</h1>
+                <img id="welcome-logo" width="80" height="80" alt="" hidden />
+                <h1 id="welcome-title">Welcome</h1>
                 <p>Sign in to open your apps. You sign in once, for all of them.</p>
                 <div class="row">
                     <button class="press" data-do="sign-in">Sign in</button>

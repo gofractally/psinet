@@ -1152,7 +1152,7 @@ const holdCarried = () => {
  * A browser lets a framed page of another site move the focus to one of its own fields only while its frame HAS the
  * focus (or the person has just pressed in it), so without this a page that asks for the focus as it opens is
  * refused: the Terminal's prompt (the browser wrote "focus-without-user-activation is not allowed" to the console
- * on every load), the Resources page's "Get resources" section when it is opened by its address.
+ * on every load), the Fuel page's "Get fuel" section when it is opened by its address.
  * NOT while the person is in something of the dock's own (a panel, a note, another app's approval): nothing is
  * taken from them. And only for the app in front: a page that is not shown never gets the keyboard this way.
  * ALTERNATIVE NOT TAKEN: `allow="focus-without-user-activation"` on the frames. That lets EVERY app's page take
@@ -1404,7 +1404,7 @@ const draw = () => {
     storeInstalls.sync();
     const known = active ? appOf(active) : undefined;
     const title = active ? titles.get(active) : undefined;
-    document.title = active ? `${known?.name ?? active}${title ? `: ${title}` : ""}` : settingsPage.up ? "Settings" : "Home";
+    document.title = active ? `${known?.name ?? active}${title ? `: ${title}` : ""}` : settingsPage.up ? "Settings" : `${networkLabel()} Home`;
     // What is on top of an app belongs to that app's place on the stage: shown only while it is in front.
     $("ask").hidden = !asking || asking.askerApp !== active;
     drawBar();
@@ -2612,7 +2612,7 @@ const billed = billing(() => askBilling((input, init) => fetch(input, init))(who
 /** The app the fuel is asked of; "": the chain names none, or its word is not read. */
 const fuelApp = () => billed.app ?? "";
 /** What that app is called, as the dock calls an app (its account, where it knows no name for it). */
-const fuelName = () => appOf(fuelApp())?.name || `@${fuelApp()}`;
+const fuelName = () => appOf(fuelApp())?.name || (fuelApp() === "fuel" ? "Fuel" : `@${fuelApp()}`);
 /**
  * THE FUEL AND THE BALANCE ARE WATCHED (the dock's hooks: each a live query of its app's plugin, which answers again
  * whenever the figure changes). Nothing here asks a second time, and nothing runs on a clock. `…Watch`: the way to
@@ -2842,6 +2842,11 @@ const fillTop = () => {
     const netButton = $("net");
     // (The network's own logo where it has one; else a letter, as for an app with no picture.)
     const picture = brand.logo ?? (!brand.name && originalNetwork() ? "/psinet.png" : undefined);
+    const welcomeLogo = $("welcome-logo") as HTMLImageElement;
+    welcomeLogo.hidden = !picture;
+    if (picture && welcomeLogo.getAttribute("src") !== picture) welcomeLogo.src = picture;
+    if (!picture) welcomeLogo.removeAttribute("src");
+    $("welcome-title").textContent = `Welcome to ${net}`;
     const logo = picture ? el("img", { class: "mark net icon", id: "net-logo", alt: "", "aria-hidden": "true", src: picture }) : mark(`network ${NETWORK}`, net, "mark net");
     netButton.replaceChildren(logo, el("b", {}, net), el("span", { class: "caret", "aria-hidden": "true" }, "▾"));
     // (Nobody signed in: it opens no list of an account's apps; a press goes to the dock's own first page.)
@@ -3858,7 +3863,7 @@ const fuelRows = (): Node[] => {
     if (fuelIsCant()) return [cantRow(cantFuel(), "fuel", "me-fuel")];
     const figure = el("span", {}, "Fuel ", el("span", { class: "dim", id: "fuel-percent" }, fuel ? `${fuel.percent}%` : ""));
     return isListed(app)
-        ? [el("button", { class: "item fuel-row", type: "button", id: "me-fuel", "data-open": app, "data-path": GET_RESOURCES, title: `Opens ${fuelName()}` }, el("div", { class: "line" }, figure, el("span", { class: "dim" }, "Get resources ›")), ...only(fuelLine()))]
+        ? [el("button", { class: "item fuel-row", type: "button", id: "me-fuel", "data-open": app, "data-path": GET_RESOURCES, title: `Opens ${fuelName()}` }, el("div", { class: "line" }, figure, el("span", { class: "dim" }, "Get fuel ›")), ...only(fuelLine()))]
         : [el("div", { class: "item fuel-row", id: "me-fuel" }, el("div", { class: "line" }, figure), ...only(fuelLine()))];
 };
 /**

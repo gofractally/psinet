@@ -35,9 +35,16 @@ await step(p, "Account menu shows a robot, live fuel and a PSI balance", async (
     const status = await page.evaluate(() => ({ fuel: window.__home.fuel, money: window.__home.money, apps: window.__home.store.apps }));
     check(status.apps.includes("fuel") && !status.apps.includes("vserver"), "Wrong default resource app");
     check(/psi/i.test(status.money), "PSI was not shown");
-    check((await page.locator("#me-fuel").getAttribute("data-open")) === "fuel", "Resources link is missing");
+    check((await page.locator("#me-fuel").getAttribute("data-open")) === "fuel", "Fuel link is missing");
+    check((await page.locator("#me-fuel").innerText()).includes("Get fuel"), "Account menu should offer Get fuel");
     await page.locator("#me-fuel").click();
     await page.waitForFunction(() => window.__home.active === "fuel" && window.__home.slots.fuel?.greeted && location.hash === "#get", undefined, { timeout: T });
+    const fuel = page.frameLocator('#stage iframe[data-app="fuel"]');
+    await fuel.locator("h1").waitFor({ state: "attached", timeout: T });
+    check((await fuel.locator("h1").textContent()) === "Fuel", "Wrong in-app name");
+    await page.waitForFunction(() => document.querySelector("#here")?.textContent.includes("Fuel")
+        && document.querySelector("#here img")?.naturalWidth > 0, undefined, { timeout: T });
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/fuel.png" });
     return JSON.stringify(status);
 });
 

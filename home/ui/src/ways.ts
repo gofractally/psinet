@@ -7,6 +7,7 @@
 // for every page (`/common/preferences.js`, the first script of ways.html).
 import { whoOf } from "./asks";
 import { brand } from "./brand";
+import defaults from "./network-brand.json";
 import { downloadBlock, downloads } from "./downloads";
 import { deviceNow, howTo, installing, shellKept } from "./how";
 import { type Level, type LevelSeen, installedGains, keepsOf, levelOf, nextLevel } from "./pwa-core";
@@ -37,7 +38,7 @@ const again: { installed?: () => void; download?: () => void } = {};
 const draw = (seen: LevelSeen) => {
     seenNow = seen;
     // (The network by its own name, where its profile says one: brand.ts.)
-    const network = brand.name ?? host;
+    const network = brand.name ?? defaults.name;
     const device = deviceNow();
     const using = levelOf(seen);
     const above = nextLevel(using);
