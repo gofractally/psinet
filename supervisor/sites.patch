@@ -1,3 +1,48 @@
+diff --git a/packages/user/Supervisor/ui/src/host/events.ts b/packages/user/Supervisor/ui/src/host/events.ts
+index 24159f0..37763ee 100644
+--- a/packages/user/Supervisor/ui/src/host/events.ts
++++ b/packages/user/Supervisor/ui/src/host/events.ts
+@@ -387,7 +387,7 @@ export const createEventSocket = (deps: EventSocketDeps, on: EventSocketHandlers
+      * The listeners, in the order they were registered. `awaited`: it was in this connection's first request, and
+      * the node has not answered that yet. `hearing`: it was last told a block.
+      */
+-    type Held = { listener: Listener; number: bigint; awaited: boolean; hearing: boolean };
++    type Held = { listener: Listener; number: bigint; awaited: boolean | "after-head"; hearing: boolean };
+     const listeners: Held[] = [];
+     const listen = (listener: Listener) => void listeners.push({ listener, number: deps.accountNumber(listener.service), awaited: false, hearing: false });
+     // The node's block event: the chain's head moved.
+@@ -617,6 +617,10 @@ export const createEventSocket = (deps: EventSocketDeps, on: EventSocketHandlers
+                 // too: nothing is missed across those, and nothing is told.)
+                 for (const each of [...listeners]) {
+                     if (!each.awaited) continue;
++                    if (each.awaited === "after-head") {
++                        each.awaited = true;
++                        continue;
++                    }
+                     each.awaited = false;
+                     each.hearing = true;
+                     each.listener.heard?.(message.block);
+@@ -796,6 +800,20 @@ export const createEventSocket = (deps: EventSocketDeps, on: EventSocketHandlers
+             if (!open || [...wanted.values()].some((want) => want.sent && want.service === listener.service)) return;
+             socket!.send(deps.codec.pack({ subscribe: [merged(listener.service)!] }));
+         },
++        /**
++         * A visitor's dock confirmed the node answers public queries. Its connection
++         * has only the head filter, no queries or other filter requests. Add these
++         * filters in ONE request, so its acknowledgement is unambiguous even if
++         * the head filter's own acknowledgement has yet to arrive.
++         */
++        extendHeadOnly(extra: Listener[]) {
++            const start = listeners.length;
++            if (start !== 1 || wanted.size || !extra.length) return;
++            for (const member of extra) listen(member);
++            if (!open) return;
++            for (const each of listeners.slice(start)) each.awaited = live || "after-head";
++            putBack(extra.map((member) => member.service));
++        },
+         /** Opens the socket for the head alone, if nothing has yet. */
+         start() {
+             if (!started) {
 diff --git a/packages/user/Supervisor/ui/src/host/frame.ts b/packages/user/Supervisor/ui/src/host/frame.ts
 index f7fec88..57a11c1 100644
 --- a/packages/user/Supervisor/ui/src/host/frame.ts
@@ -23,10 +68,18 @@ index f7fec88..57a11c1 100644
                  origin: event.origin,
                  window: from,
 diff --git a/packages/user/Supervisor/ui/src/host/host-plugin-updated.test.ts b/packages/user/Supervisor/ui/src/host/host-plugin-updated.test.ts
-index 6554443..127201b 100644
+index 6554443..c47d315 100644
 --- a/packages/user/Supervisor/ui/src/host/host-plugin-updated.test.ts
 +++ b/packages/user/Supervisor/ui/src/host/host-plugin-updated.test.ts
-@@ -1146,3 +1146,49 @@ describe("a plugin that runs with no page of its own (another app's plugin addre
+@@ -182,6 +182,7 @@ const made = (user = "alice") => {
+         token: () => (user ? "the-token" : undefined),
+         subscribed: memorySubscribed([]),
+         loadPlugin,
++        headStamp: async () => node.head,
+         pluginAgain,
+         socket: {
+             // (What is sent is kept as it was asked, and packed as ever.)
+@@ -1146,3 +1147,94 @@ describe("a plugin that runs with no page of its own (another app's plugin addre
          expect([...h.node.asked].sort()).toEqual(['exchange if not "file-1" at 0', 'tokens if not "file-1" at 0']);
      });
  });
@@ -60,6 +113,51 @@ index 6554443..127201b 100644
 +        expect(notices(two)).toHaveLength(1);
 +    });
 +
++    it("takes one snapshot on initial subscribe, attach while live, fork and reconnect", async () => {
++        const h = made();
++        const watch = () => h.page("home", { watchSites: ["shop"] });
++        const one = watch();
++        const ready = (p: typeof one) => p.said.flatMap((m) => m.kind === "sites-ready" ? [m.block] : []);
++        await one.connect();
++        expect(ready(one)).toEqual([]);
++        h.connections[0].onopen({});
++        h.socket.subscribed(10);
++        h.socket.subscribed(11);
++        h.socket.head(12);
++        const two = watch();
++        await two.connect();
++        expect(ready(one)).toEqual([10]);
++        expect(ready(two)).toEqual([12]);
++        h.socket.reset(11);
++        h.socket.drops();
++        h.timers.at(-1)!.run();
++        h.connections.at(-1)!.onopen({});
++        h.socket.subscribed(20);
++        h.socket.head(21);
++        expect(ready(one)).toEqual([10, 11, 20]);
++        expect(ready(two)).toEqual([12, 11, 20]);
++    });
++
++    it.each([false, true])("a guest that already asked for heads waits for the site filters' own acknowledgement (head acknowledged: %s)", async (live) => {
++        const h = made("");
++        if (live) h.socket.open(10);
++        else {
++            h.hostCall("shop", 90, "subscribe", { request: { content_type: "application/x-psibase-head", body: "" } });
++            h.connections[0].onopen({});
++        }
++        const visitor = h.page("home", { watchSites: ["home"], allowGuestSites: true });
++        const ready = () => visitor.said.flatMap((m) => m.kind === "sites-ready" ? [m.block] : []);
++        await visitor.connect();
++        expect(h.connections).toHaveLength(1);
++        expect(h.sent().map((m) => m.subscribe?.length)).toEqual([1, 3]);
++        if (!live) h.socket.subscribed(10);
++        expect(ready()).toEqual([]);
++        h.socket.subscribed(12);
++        h.socket.subscribed(13);
++        h.socket.head(14);
++        expect(ready()).toEqual([12]);
++    });
++
 +    it("a guest gets no site hints unless its own dock confirmed public access", async () => {
 +        const h = made("");
 +        const guest = h.page("home", { watchSites: ["home"] });
@@ -77,7 +175,7 @@ index 6554443..127201b 100644
 +    });
 +});
 diff --git a/packages/user/Supervisor/ui/src/host/host.ts b/packages/user/Supervisor/ui/src/host/host.ts
-index 1533f13..b4cbff6 100644
+index 1533f13..75de07e 100644
 --- a/packages/user/Supervisor/ui/src/host/host.ts
 +++ b/packages/user/Supervisor/ui/src/host/host.ts
 @@ -59,7 +59,7 @@ import { AskBounds, KEY_DIRECTORY, KEY_HELD, firstContactOf, keyAskAnswer, keyAs
@@ -89,15 +187,16 @@ index 1533f13..b4cbff6 100644
  import { compilePlugin, startPlugin } from "./wasm-module";
 
  // What a page is told. (The same shapes as common-lib's client-plugin.ts.)
-@@ -91,6 +91,7 @@ export const keyNeededWords = (account: string) => `Not sent. Use your passkey f
+@@ -91,6 +91,8 @@ export const keyNeededWords = (account: string) => `Not sent. Use your passkey f
   */
  export const notEnteredWords = (said: { app: string; account: string }) => `Not sent. ${said.app} is not signed in as ${said.account} in this browser.`;
  export type Payload =
 +    | { kind: "site-changed"; app: string; path: string; block: number }
++    | { kind: "sites-ready"; block: number }
      | { kind: "state"; state: HostState }
      /** `beside`: the result's byte values, as BYTES, for a call that was made with its own beside it. */
      | { kind: "reply"; id: number; ok: true; json: string; beside?: Beside }
-@@ -251,7 +252,7 @@ export type RequestWaiting = {
+@@ -251,7 +253,7 @@ export type RequestWaiting = {
   * plugin (`dock/<app>`: no page of the app is behind it). Absent: not known to be one.
   * Only a background transaction and a wake ask it (`appPage`).
   */
@@ -106,18 +205,19 @@ index 1533f13..b4cbff6 100644
  /** Whether `channel` is an APP'S PAGE in the dock: another app's view is shown for its requests. */
  const isDocked = (channel: { shell?: string }) => channel.shell === DOCK_APP;
 
-@@ -858,6 +859,10 @@ export class ClientHost {
+@@ -858,6 +860,11 @@ export class ClientHost {
      /** A page of `channel.app` is there: its plugin is started if it is not, and its file asked for again first if it may be another by now (`fresh`). */
      attach(channel: Channel) {
          this.channels.add(channel);
 +        if (channel.app === DOCK_APP && channel.shell === undefined && channel.watchSites?.length && (this.deps.user || channel.allowGuestSites === true)) {
 +            this.watches.set(channel, new Map());
++            if (this.sitesFrom !== undefined) channel.send({ kind: "sites-ready", block: Math.max(this.sitesFrom, this.head) });
 +            this.events().start();
 +        }
          this.moment(channel.app, true);
          // A new page view has no floor: it takes the node's head from its first answer (floor.ts).
          if (!this.floors.has(channel)) this.floors.set(channel, 0);
-@@ -913,6 +918,7 @@ export class ClientHost {
+@@ -913,6 +920,7 @@ export class ClientHost {
 
      detach(channel: Channel) {
          this.channels.delete(channel);
@@ -125,7 +225,7 @@ index 1533f13..b4cbff6 100644
          this.served.delete(channel);
          this.unstarted.delete(channel);
          this.floors.delete(channel);
-@@ -1167,6 +1173,7 @@ export class ClientHost {
+@@ -1167,6 +1175,7 @@ export class ClientHost {
          this.asks.clear();
          this.lives.clear();
          this.channels.clear();
@@ -133,7 +233,7 @@ index 1533f13..b4cbff6 100644
          this.served.clear();
          this.floors.clear();
          this.apart.clear();
-@@ -1498,18 +1505,29 @@ export class ClientHost {
+@@ -1498,18 +1507,29 @@ export class ClientHost {
          this.failedReads.delete(app);
      }
 
@@ -174,11 +274,12 @@ index 1533f13..b4cbff6 100644
      }
 
      // ------------------------------------------------- what comes out
-@@ -2982,16 +3000,18 @@ export class ClientHost {
+@@ -2982,16 +3002,22 @@ export class ClientHost {
          sub.pending = pending;
      }
 
 +    private sitesRegistered = false;
++    private sitesFrom: number | undefined;
      private events(): EventSocket {
 -        if (this.socket) return this.socket;
 -        const socket = (this.socket = this.eventSocket());
@@ -187,21 +288,42 @@ index 1533f13..b4cbff6 100644
 -        // it). Of changed sites a signed-in user's host is told, and no other: the node tells a guest of blocks
 -        // only.
 -        if (this.deps.user)
+-            for (const filter of SITE_FILTERS)
+-                socket.register({ ...filter, event: (block, body) => this.siteChanged(block, body), heard: (block) => this.heard(filter.service, block) });
 +        const socket = (this.socket ??= this.eventSocket());
 +        // Reuse the socket's filters. On a public host a visitor's dock can opt in after
 +        // the block subscription started. Its plugin subscriptions stay unchanged.
 +        if (!this.sitesRegistered && (this.deps.user || this.watches.size)) {
 +            this.sitesRegistered = true;
-             for (const filter of SITE_FILTERS)
--                socket.register({ ...filter, event: (block, body) => this.siteChanged(block, body), heard: (block) => this.heard(filter.service, block) });
-+                socket.register({ ...filter, event: (block, body) => this.siteChanged(block, body), heard: (block) => {
-+                    if (this.deps.user) this.heard(filter.service, block);
-+                } });
++            const listeners = SITE_FILTERS.map((filter) => ({
++                ...filter,
++                event: (block: number, body: Uint8Array) => this.siteChanged(block, body),
++                heard: (block: number | undefined) => this.heard(filter.service, block),
++            }));
++            if (this.deps.user) for (const listener of listeners) socket.register(listener);
++            else socket.extendHeadOnly(listeners);
 +        }
          return socket;
      }
 
-@@ -3047,6 +3067,7 @@ export class ClientHost {
+@@ -3005,7 +3031,15 @@ export class ClientHost {
+     private heard(service: string, block: number | undefined) {
+         if (block === undefined) this.heardOf.delete(service);
+         else this.heardOf.add(service);
+-        this.heardFrom = this.heardOf.size === SITE_FILTERS.length ? block : undefined;
++        const from = this.heardOf.size === SITE_FILTERS.length ? block : undefined;
++        // Visitors' plugin reads retain their usual conservative freshness checks.
++        if (this.deps.user) this.heardFrom = from;
++        if (from === this.sitesFrom) return;
++        this.sitesFrom = from;
++        // Only the node's acknowledgement closes the gap between the dock's load
++        // and its subscription. Ask for one snapshot after each such gap.
++        if (from !== undefined)
++            for (const channel of this.watches.keys()) channel.send({ kind: "sites-ready", block: from });
+     }
+
+     private eventSocket(): EventSocket {
+@@ -3047,6 +3081,7 @@ export class ClientHost {
                      this.head = block;
                      this.headTime = time;
                      this.saw(block);
@@ -209,14 +331,12 @@ index 1533f13..b4cbff6 100644
                      // The block moved on for everybody, also for those it held nothing for.
                      for (const [number, sub] of [...this.subs]) {
                          if (keptLong(sub, this.deps.now())) this.failedSubs.delete(sub.app);
-@@ -3113,6 +3134,10 @@ export class ClientHost {
+@@ -3113,6 +3148,8 @@ export class ClientHost {
                      this.dropFloors("the chain switched forks", false);
                      for (const file of this.files.values()) file.asOf = 0;
                      this.changed.clear();
-+                    for (const [channel, pending] of this.watches) {
-+                        pending.clear();
-+                        for (const app of channel.watchSites ?? []) pending.set(app, { path: "", block });
-+                    }
++                    this.sitesFrom = undefined;
++                    for (const pending of this.watches.values()) pending.clear();
                      void import("./signed-proofs").then((proofs) => proofs.forkNoticed(block));
                  },
                  ended: (number, reason) => {
