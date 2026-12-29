@@ -163,7 +163,7 @@ const parts = [
         const { context, page, t } = await open(browser, { width: 1280, height: 900, plain: false, tag: "sample" });
         try {
             check(JSON.stringify(await screensOf(page)) === JSON.stringify(KEPT_START), "with nothing kept the mock shows its sample: two pages, the folder Network the last of the first");
-            check((await page.evaluate(() => document.getElementById("here").textContent)) === "⌂Home", "the bar says Home");
+            check(await page.locator("#net b").isVisible() && await page.locator("#here, #top .slash").evaluateAll((nodes) => nodes.every((n) => !n.getClientRects().length)), "only the network identifies the launcher");
             await t.picture("normal");
             const [first, second] = await order(page);
             const to = await page.evaluate((key) => document.querySelector(`#track .slot[data-key="${key}"]`).getBoundingClientRect(), second);

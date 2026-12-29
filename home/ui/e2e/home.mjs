@@ -263,6 +263,7 @@ const seen = async (tab) =>
                 // (Every frame in the stage, as the document has it: an app's page, whatever the dock says it holds.)
                 staged: [...document.querySelectorAll("#stage iframe")].map((f) => f.getAttribute("src") ?? ""),
                 here: words("here"),
+                networkOnly: shown("net") && !shown("here") && !document.querySelector("#top .slash")?.getClientRects().length,
                 me: document.getElementById("me").getAttribute("aria-label") ?? "",
                 lead: words("lead"),
                 // (The home screen's icons of the account's apps, by the names under them: launcher.tsx. The way to the store is an icon too, counted only where the store is one of the account's apps.)
@@ -298,7 +299,7 @@ const noWelcome = (s, who, where) => {
 /** The dock's own landing page, in front, with no app's frame. */
 const landed = (s, who, where) => {
     check(s.account === who && s.active === null && s.frames.length === 0 && s.staged.length === 0, `${where}: the dock has ${JSON.stringify({ account: s.account, active: s.active, frames: s.frames, staged: s.staged })}`);
-    check(s.desktop && s.here.endsWith("Home") && s.address === "/", `${where}: the landing page is not in front (the bar says "${s.here}", at ${s.address})`);
+    check(s.desktop && s.here === "" && s.networkOnly && s.address === "/", `${where}: the landing page is not in front (the bar says "${s.here}", at ${s.address})`);
 };
 /**
  * The invite's own record on the chain, asked by this walk through the dock's host, and what that host is told of
@@ -526,7 +527,7 @@ await step(p, `THE WELCOME IS PROFILE'S PAGE ALONE (no Contacts step, and NO FAV
     // (The bar's Home: the landing page in front again. An app that was opened stays loaded behind it.)
     await pressHome(page);
     s = await seen(page);
-    check(s.active === null && s.desktop && s.here.endsWith("Home") && s.address === "/", `the bar's Home: ${JSON.stringify({ active: s.active, desktop: s.desktop, here: s.here, address: s.address })}`);
+    check(s.active === null && s.desktop && s.here === "" && s.networkOnly && s.address === "/", `the bar's Home: ${JSON.stringify({ active: s.active, desktop: s.desktop, here: s.here, address: s.address })}`);
     return `${said.join("; ")}; then the landing page: ${s.tiles.join(", ")}`;
 });
 

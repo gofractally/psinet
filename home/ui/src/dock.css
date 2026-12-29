@@ -80,6 +80,8 @@ img.mark.icon { background: none; object-fit: cover; padding: 0; }
 .caret { color: var(--dim); font-size: 14px; }
 .slash { color: var(--dim); }
 #here { padding: 0 9px; white-space: nowrap; }
+/* The network button alone identifies the launcher and the visitor welcome. */
+#here:empty, #top:has(#here:empty) .slash { display: none; }
 /* The three bars use the network profile image. The word follows Home's
    palette and yields to the original button text in forced colors. */
 #top #net.psinet #net-logo { width: 28px; height: 28px; border-radius: 0; filter: var(--psinet-filter); }
@@ -120,7 +122,8 @@ body[data-width="narrow"] #top .mark, body[data-width="narrow"] #top .avatar { w
 body[data-width="narrow"] #top .avatar { border-radius: 50%; }
 body[data-width="narrow"] #here { gap: 7px; padding: 0 4px; }
 body[data-width="narrow"] #here b { font-size: 17px; }
-body[data-width="narrow"] #net b { display: none; }
+body[data-width="narrow"] #top:has(#here:empty) { display: flex; justify-content: space-between; }
+body[data-width="narrow"] #top:has(#here:not(:empty)) #net b { display: none; }
 body[data-width="narrow"][data-signed="in"] #me .who, body[data-width="narrow"][data-signed="in"] #me .caret, body[data-width="narrow"][data-signed="in"] #me > .avatar { display: none; }
 body[data-width="narrow"][data-signed="in"] #me .ava { display: inline-grid; }
 

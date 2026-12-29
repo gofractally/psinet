@@ -1405,7 +1405,7 @@ const draw = () => {
     const known = active ? appOf(active) : undefined;
     const title = active ? titles.get(active) : undefined;
     const appName = known?.name ?? active;
-    document.title = active ? `${appName}${title && title !== appName ? `: ${title}` : ""}` : settingsPage.up ? "Settings" : `${networkLabel()} Home`;
+    document.title = active ? `${appName}${title && title !== appName ? `: ${title}` : ""}` : settingsPage.up ? "Settings" : networkLabel();
     // What is on top of an app belongs to that app's place on the stage: shown only while it is in front.
     $("ask").hidden = !asking || asking.askerApp !== active;
     drawBar();
@@ -2876,7 +2876,7 @@ const fillTop = () => {
               : who && storeUp && !stray
                 ? // (The store's list, the screen behind its icon: the dock's own name for the store.)
                   [mark(STORE_APP, appOf(STORE_APP)?.name ?? STORE_APP), el("b", {}, appOf(STORE_APP)?.name ?? STORE_APP)]
-                : [el("span", { class: "mark plain", "aria-hidden": "true" }, "⌂"), el("b", {}, "Home")]),
+                : []),
     );
 
     // SOMEBODY IS TRYING TO REACH THE ACCOUNT in an app whose page is not open: how many, said here. The dock's own

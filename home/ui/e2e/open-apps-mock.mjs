@@ -94,7 +94,7 @@ const open = async (browser, { width, height, scheme = "light", touch = false, h
             await pressOn(t, `${frame(app)} .mock-next`, `"Next page" in ${NAMES[app]}'s page`);
             await until(page, ([selector, was]) => (document.querySelector(`${selector} .mock-page`)?.textContent ?? was) !== was, [frame(app), was]);
         },
-        homeShown: () => until(page, () => !document.getElementById("launcher-root").hidden && document.getElementById("mock-app").hidden && document.getElementById("store-screen").hidden && document.getElementById("here").textContent === "⌂Home" && !!document.querySelector("#track .slot .launch")),
+        homeShown: () => until(page, () => !document.getElementById("launcher-root").hidden && document.getElementById("mock-app").hidden && document.getElementById("store-screen").hidden && document.getElementById("here").matches(":empty") && !!document.querySelector("#track .slot .launch")),
         storeShown: () => until(page, () => !document.getElementById("store-screen").hidden && !!document.querySelector("#store-list .store-row")),
     };
     return { context, page, t };

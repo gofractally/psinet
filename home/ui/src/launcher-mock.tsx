@@ -465,7 +465,6 @@ document.addEventListener("visibilitychange", readsSeen);
 const ask = (app: string, reason: string) => dummy.backgroundAsk(app, reason);
 const nextAsker = () => ASKERS.find(([app]) => !dummy.data.background.some((row) => row.app === app) && !dummy.backgroundAsking.some((one) => one.app === app));
 
-const HERE_HOME = () => [el("span", { class: "mark plain", "aria-hidden": "true" }, "⌂"), el("b", {}, "Home")];
 const fillTop = () => {
     const who = dummy.data.account;
     const fuel = Math.round((Number(dummy.data.fuel.balance) / Number(dummy.data.fuel.capacity)) * 100);
@@ -524,7 +523,7 @@ const draw = () => {
     $("desktop").hidden = view !== "home" && view !== "store";
     $("settings").hidden = view !== "settings";
     $("mock-app").hidden = OWN.includes(view);
-    $("here").replaceChildren(...(view === "home" ? HERE_HOME() : view === "settings" ? HERE_SETTINGS() : [mark(view === "store" ? STORE_APP : view, nameOf(view === "store" ? STORE_APP : view)), el("b", {}, nameOf(view === "store" ? STORE_APP : view))]));
+    $("here").replaceChildren(...(view === "home" ? [] : view === "settings" ? HERE_SETTINGS() : [mark(view === "store" ? STORE_APP : view, nameOf(view === "store" ? STORE_APP : view)), el("b", {}, nameOf(view === "store" ? STORE_APP : view))]));
     if (!OWN.includes(view)) $("mock-app-body").replaceChildren(mark(view, nameOf(view)), el("h1", {}, nameOf(view)));
     // (Of the open apps' pages the one in front is shown; each is as it was left. And the panel says which are open.)
     open.seen(front());

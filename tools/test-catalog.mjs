@@ -31,7 +31,8 @@ await step(p, "The sign-in page has Psinet's name and logo", async () => {
         document.querySelector("#net-logo")?.naturalWidth > 0 &&
         document.querySelector("#welcome-logo")?.naturalWidth > 0 &&
         document.querySelector("#welcome-title")?.textContent === "Welcome to Psinet" &&
-        document.title === "Psinet Home", undefined, bound);
+        document.title === "Psinet" && !document.querySelector("#here").getClientRects().length &&
+        !document.querySelector("#top .slash").getClientRects().length, undefined, bound);
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/welcome.png" });
 });
 
