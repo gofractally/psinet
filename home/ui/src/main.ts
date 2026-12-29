@@ -1844,6 +1844,8 @@ const askStart = () => {
         async () => {
             asks++;
             const provider = await billed.read();
+            // The figures may have shared the failed request. Start their watch once a retry names the provider.
+            if (provider && who === as && figuresShown && !fuelWatch) openFigures();
             return roles.startingGrid(startingApps(CANDIDATES, provider));
         },
         () => who === as && asks < STORE_ASKS,

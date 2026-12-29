@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import names from "../../../../../rust/psibase_client_plugin/apps.txt?raw";
+import { STORE_ASKS } from "./arrive";
+import { billing } from "./billing";
+import { gridList } from "./grid";
+import { askTillAnswered } from "./roles-core";
 import { appsOf, isIcon } from "./desk";
 import { appPicture, startingApps } from "./psinet-apps";
 import { cardOf, namedOf } from "./store";
@@ -11,6 +15,32 @@ describe("psinet launchers", () => {
         expect(startingApps(all, null)).toEqual(["tokens", "ipfs", "profiles", "invite", "accounts", "auth-sig"]);
         expect(startingApps(all, "credits")).toContain("credits");
         expect(all.map(({ app }) => app)).toContain("relay");
+    });
+    it("does not cache an incomplete grid when billing times out, and retries on reconnect", async () => {
+        const saved: string[][] = [];
+        const list = gridList({ chosen: () => undefined, kept: () => ["tokens", "fuel"], keep: (value) => saved.push([...value]), changed: () => {} });
+        const apps = appsOf(names);
+        let reads = 0;
+        const billed = billing(async () => ++reads > STORE_ASKS + 1 ? "fuel" : undefined);
+        const ask = async () => {
+            list.asking();
+            let tries = 0;
+            const result = await askTillAnswered(async () => {
+                tries++;
+                return startingApps(apps, await billed.read());
+            }, () => tries < STORE_ASKS, async () => {});
+            if (result) list.started(result.answer);
+            else list.unasked();
+        };
+        await ask();
+        expect(reads).toBe(STORE_ASKS);
+        expect(list.wantsStart()).toBe(true);
+        expect(list.names()).toEqual(["tokens", "fuel"]);
+        expect(saved).toEqual([]);
+        await ask();
+        expect(reads).toBe(STORE_ASKS + 2);
+        expect(list.wantsStart()).toBe(false);
+        expect(saved).toEqual([startingApps(apps, "fuel")]);
     });
     it("shows different built-in artwork before an app opens, without any page requests", () => {
         const images = ["profiles", "accounts", "auth-sig", "appstore"].map((app) => appPicture(undefined, {}, app));

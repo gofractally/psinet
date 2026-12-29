@@ -129,6 +129,6 @@ it("uses the network's resource provider only once in the starter grid", () => {
     expect(resourceCandidates(names, "fuel")).toEqual(["tokens", "fuel", "chat"]);
     expect(resourceCandidates(names, "vserver")).toEqual(names);
     expect(resourceCandidates(names, null)).toEqual(["tokens", "chat"]);
-    expect(resourceCandidates(names, undefined)).toEqual(["tokens", "chat"]);
+    expect(() => resourceCandidates(names, undefined)).toThrow("billingService");
     expect(resourceCandidates([...names, "fuel"], "fuel")).toEqual(["tokens", "fuel", "chat"]);
 });

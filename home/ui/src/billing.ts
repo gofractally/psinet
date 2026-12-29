@@ -1,5 +1,6 @@
 import { appNamePattern } from "../../../../shared-ui/lib/account-form.ts";
 import { type Who, throughHome } from "./asks";
+import { couldNotAsk } from "./roles-core";
 // WHICH APP BILLS IS THE CHAIN'S WORD.
 //
 // The account's fuel is said by the app that bills, and which app that is differs from network to network: a
@@ -8,9 +9,8 @@ import { type Who, throughHome } from "./asks";
 // host for the account that is signed in (asks.ts `throughHome`: there is no address to ask at for a visitor, and
 // a visitor's dock shows no account line that would need one).
 //
-// THE COST: one request of the node in a load of the dock. While that request fails, one more at each event that
-// opens the account's figures again (main.ts `openFigures`); never on a clock. The chain's word is kept for the
-// load: a network that names another app while a dock is open is read at that dock's next load.
+// The first successful answer is kept for the load. A failed read can be retried by the first grid's bounded
+// retries (main.ts `askStart`) or the next event that opens the account's figures (`openFigures`).
 
 /** The service that answers for the chain itself. */
 const CHAIN_APP = "transact";
@@ -108,5 +108,8 @@ export const keyWords = (said: Billing | undefined) => {
 // Psibase includes its default resource provider in the starting grid.
 // Substitute the network's provider before checking who controls the
 // accounts. A saved personal grid never goes through this function.
-export const resourceCandidates = (names: readonly string[], provider: Billing | undefined) =>
-    [...new Set(names.flatMap((name) => name === "vserver" ? (provider ? [provider] : []) : [name]))];
+export const resourceCandidates = (names: readonly string[], provider: Billing | undefined) => {
+    // Only an explicit null can remove the provider. Reject an unread answer so askStart retries before saving the grid.
+    if (provider === undefined) throw couldNotAsk("billingService did not answer");
+    return [...new Set(names.flatMap((name) => name === "vserver" ? (provider === null ? [] : [provider]) : [name]))];
+};
