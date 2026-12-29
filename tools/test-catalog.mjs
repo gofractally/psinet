@@ -204,6 +204,16 @@ for (const app of apps) {
             const log = await editor.locator("#log").innerText();
             check(log.includes("Built  "), "Default PsiDE project did not build. " + log.slice(-220));
             await editor.frameLocator("#frame iframe").getByText("Late show", { exact: true }).first().waitFor({ timeout: 15000 });
+            // The fresh account installed GitHub above but has no repository grant.
+            // Opening the picker must stop before any credential or consent flow.
+            await editor.locator("#open").click(bound);
+            const picker = editor.locator("#op-dialog[open]");
+            await picker.locator("#op-access").waitFor(bound);
+            check((await picker.locator("#op-access").innerText()).trim() === "Request read access",
+                "PsiDE did not detect the GitHub app. " + (await picker.locator("#op-status").innerText()).slice(0, 160));
+            check(!await picker.locator('input[type=password],a[href*="settings/tokens"]').count(),
+                "The project picker requested a GitHub token");
+            await picker.locator("#op-close").click(bound);
         }
         if (app === "ex" && process.env.SHOTS)
             await page.screenshot({ path: process.env.SHOTS + "/exchange.png" });
