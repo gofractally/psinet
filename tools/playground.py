@@ -437,6 +437,14 @@ def verify(apps, report, pin):
         print(f"@{name}: {len(physical)} stored files and {len(deployed)} served files matched", flush=True)
     for name in ("contacts", "chat", "oply"):
         require(request(name, "/pql-schema"), f"empty query schema for {name}")
+    # Exercise both query and index access via the Exchange hostname.
+    # An empty market list is expected on a fresh chain.
+    book = query("ex", "{public{config{gridBits maxLevels} markets(first:1){nodes{id}}"
+                       " indexed(market:1){handed done}}}")["public"]
+    require(book["config"]["gridBits"] > 0 and book["config"]["maxLevels"] > 0 and
+            isinstance(book["markets"]["nodes"], list) and
+            0 <= book["indexed"]["done"] <= book["indexed"]["handed"],
+            "unexpected Exchange configuration or index counts")
     response = json.loads(request("oply", "/graphql", b'{inspect(session:"")}'))
     require("data" in response, f"Coinopoly inspect failed: {response}")
     game = json.loads(response["data"]["inspect"])
@@ -449,12 +457,15 @@ def check_catalog(apps):
     """Verify the public card, served icon and platform helpers, not just the package."""
     expected = {a["account"]: (OUT/"accounts"/a["account"]/"appstore/img/icon.svg")
                 for a in apps if a.get("lists") == "yes"}
+    expected["fuel"] = ROOT/"fuel/listing/appstore/img/icon.svg"
     expected["auth-multi"] = ROOT/"branding/shared-accounts.svg"
     store = query("appstore", "{apps(first:100){edges{node{account name icon}} hasNextPage} featured{account}}")
     require(not store["apps"]["hasNextPage"], "extend the Store check for pagination")
     cards = {e["node"]["account"]: e["node"] for e in store["apps"]["edges"]}
     require([c["account"] for c in store["featured"]] ==
             tomllib.loads(Path("formula.toml").read_text())["store"]["featured"], "wrong featured apps")
+    for account, title in (("ex", "Exchange"), ("fuel", "Fuel")):
+        require(cards.get(account, {}).get("name") == title, f"unexpected Store name for {account}")
     icons = {}
     for account, path in expected.items():
         require(cards.get(account, {}).get("icon"), f"missing Store icon for {account}")
@@ -506,7 +517,7 @@ def check_network(pin, packages):
             "signup does not grant test fuel")
     store = store_choices()
     require("fuel" in store["preAdded"] and "vserver" not in store["preAdded"]
-            and not store["app"], "wrong Resources defaults")
+            and not store["app"], "wrong Fuel defaults")
     card = query("appstore", '{app(account:"fuel"){card{version}}}')["app"]
     folder = query("ipfs", '{folder(account:"fuel",path:"/site/listing"){id}}')["folder"]
     require(card and folder and card["card"]["version"] == folder["id"], "wrong Fuel listing")

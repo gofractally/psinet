@@ -284,12 +284,12 @@ many files of the cache are the official ones, and refuses the others only with 
 |---|---|
 | `[[base]]` | Add InviteService and Invite to the pinned platform package closure. |
 | `[[site]]` | Build psinet Home in the position of the base Home, with matching package metadata. |
-| `[[account]]` | Build Fuel and the twelve SDK applications, including their provider dependencies. |
+| `[[account]]` | Build Fuel and the thirteen SDK applications, including their provider dependencies. |
 | `[store]` | Select featured apps among the accounts listed at boot. |
 | `[[catalog.account]]` | Allow explicit trial builds outside the boot set. |
 
 The SDK apps are Dev Store, AI, Civility, Veil, Contacts, Chat, Coinopoly,
-Forum, Teams Lab (`@teamlab`), Git, GitHub and PsiDE. The `[store]` entry
+Exchange (`@ex`), Forum, Teams Lab (`@teamlab`), Git, GitHub and PsiDE. The `[store]` entry
 selects Chat and PsiDE as featured apps from the listings installed at boot.
 Home ships the Psinet mark for first paint. The same mark and the network
 profile in Home are published through Files and Branding during boot.
@@ -458,7 +458,7 @@ and Fuel's postinstall action selects `@fuel` in Transact. The generated set
 uses the base App Store's default apps in the same order, replacing `vserver`
 with `fuel`. A postboot action removes the duplicate `vserver` listing.
 Playground verifies the selected billing account, its token and fee receiver,
-the default app list and the version of the active Resources listing.
+the default app list and the version of the active Fuel listing.
 
 On a fresh local chain `tools/signup.sh` creates the test PSI token, funds
 accounts, initializes billing and enables it before opening the development
@@ -633,7 +633,7 @@ fault: `fuel/FROM.md`, "Its tests".
 
 **Store listing.** The Fuel package lists itself with `appstore.listIfReady`.
 `tools/test-fuel-package.py` checks the actions, listing files, modules and page.
-The network sets the Resources defaults after package initialization.
+The network sets the Fuel defaults after package initialization.
 
 **Home.** The network keeps its changes to the dock under `home/`.
 `tools/site-package.sh home` builds the page and takes the other package

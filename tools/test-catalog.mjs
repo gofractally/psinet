@@ -1,5 +1,5 @@
 // On a fresh disposable Playground this creates one account with Chromium's
-// virtual passkey and adds six apps to that test account's public Store list.
+// virtual passkey and adds seven apps to that test account's public Store list.
 // PSIBASE_HOST=<test>.localhost PSIBASE_CA="$HOME/.psibase-dev-ca" \
 //   node tools/test-catalog.mjs <port>
 // PLAYWRIGHT_CORE may name the directory containing node_modules/playwright-core.
@@ -11,7 +11,7 @@ await needsNewAccounts("psinet-catalog");
 const p = await person();
 const { page } = p;
 const name = "ps" + rand();
-const apps = ["chat", "forum", "teamlab", "git", "github", "pside"];
+const apps = ["chat", "ex", "forum", "teamlab", "git", "github", "pside"];
 const icons = [
     "ai", "appstore", "auth-multi", "civility", "config", "contacts", "devstore",
     "fuel", "invite", "ipfs", "oply", "tokens", "verify-384", ...apps,
@@ -28,7 +28,11 @@ const bound = { timeout: T };
 await step(p, "The sign-in page has Psinet's name and logo", async () => {
     await page.goto(HOME + "/");
     await page.waitForFunction(() => document.querySelector("#net b")?.textContent === "Psinet" &&
-        document.querySelector("#net-logo")?.naturalWidth > 0, undefined, bound);
+        document.querySelector("#net-logo")?.naturalWidth > 0 &&
+        document.querySelector("#welcome-logo")?.naturalWidth > 0 &&
+        document.querySelector("#welcome-title")?.textContent === "Welcome to Psinet" &&
+        document.title === "Psinet Home", undefined, bound);
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/welcome.png" });
 });
 
 await step(p, "Sign up and load the verified network profile", async () => {
@@ -106,6 +110,7 @@ async function ready(app) {
         await frame.waitForFunction((a) => {
             const has = (selector) => document.querySelector(selector);
             switch (a) {
+                case "ex": return has("#firstmarket")?.textContent === "New market" || !!has("#app[data-ntab]");
                 case "chat": return !!has('[data-testid="gate-setup"]');
                 case "forum": return !!has("a[href='/new']") && (!!has('[data-testid="community-card"]') || document.body.innerText.includes("No communities yet."));
                 case "teamlab": return !!has("#app:not([aria-busy])") && !!has("#have-invitation");
@@ -134,6 +139,8 @@ for (const app of apps) {
         await inFront(app);
         check((await icon(page.locator("#here"), app, true)) === version, "Toolbar uses the wrong version");
         await ready(app);
+        if (app === "ex" && process.env.SHOTS)
+            await page.screenshot({ path: process.env.SHOTS + "/exchange.png" });
         await page.locator("#net").click(bound);
         check((await icon(page.locator(`#panel-net [data-open="${app}"]`), app, true)) === version, "Menu uses the wrong version");
         if (app === "pside" && process.env.SHOTS)

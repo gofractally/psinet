@@ -12,6 +12,8 @@ python3 -I tools/playground.py run
 ```
 
 Open [App Store under Home](https://home.playground18.localhost:8793/@appstore/),
+[Exchange](https://home.playground18.localhost:8793/@ex/),
+[Fuel](https://home.playground18.localhost:8793/@fuel/),
 [PsiDE](https://home.playground18.localhost:8793/@pside/),
 [Coinopoly](https://home.playground18.localhost:8793/@oply/),
 [Dev Store](https://home.playground18.localhost:8793/@devstore/),
@@ -24,7 +26,7 @@ existing chain. `sh tools/boot.sh stop` **removes that test chain and its data**
 
 Playground boots **the same psinet `ProdDefault`** used for a new network and test
 images. It uses the committed psinet Home, Invite, the Fuel billing service and all
-twelve SDK apps. Accounts can sign up with the development provider and receive
+thirteen SDK apps. Accounts can sign up with the development provider and receive
 test fuel. Transact bills their actions through `@fuel`. Guest browsing is enabled.
 Playground installs the pinned XIntro package on its local node so signed-in
 Home sessions can request introductions for apps such as Chat. Other hosts
@@ -44,7 +46,7 @@ billing and enrollment policy.
 
 | Command | Work |
 |---|---|
-| `python3 -I tools/playground.py build` | Fetch only required gitlinks and locked SDK inputs, check the base cache, build packages, compare dependency locks with the target services, run all twelve SDK app suites and assemble the package set. |
+| `python3 -I tools/playground.py build` | Fetch only required gitlinks and locked SDK inputs, check the base cache, build packages, compare dependency locks with the target services, run all thirteen SDK app suites and assemble the package set. |
 | `python3 -I tools/playground.py build --rebuild` | Rebuild application outputs from their pinned source archives. Preserve the base cache. |
 | `python3 -I tools/playground.py start` | Verify the tested artifacts, boot a new local chain with all apps, initialize test billing, open development sign-up and verify. |
 | `python3 -I tools/playground.py verify` | Read back the published files, code hashes, App Store listings, Home, Fuel, sign-up, query endpoints and network identity without altering the node. |
@@ -130,9 +132,11 @@ node tools/test-catalog.mjs 8793
 
 ## Coverage
 
-The twelve SDK apps are Dev Store, AI, Civility, Veil, Contacts, Chat, Coinopoly,
-Forum, Teams Lab (`@teamlab`), Git, GitHub and PsiDE. The Store features
-Chat and PsiDE. The catalog smoke test checks startup and artwork, without
+The thirteen SDK apps are Dev Store, AI, Civility, Veil, Contacts, Chat, Coinopoly,
+Exchange (`@ex`), Forum, Teams Lab (`@teamlab`), Git, GitHub and PsiDE. The Store features
+Chat and PsiDE. Exchange installs its transaction, query and index services.
+A new chain has no markets. Verification reads the public configuration and
+the market and index queries without placing orders. The catalog smoke test checks startup and artwork, without
 using GitHub credentials or signing Git commits.
 Veil is unlisted because this App Store does not accept its category. The checks cover
 the published application packages. They do not provision model weights, the optional
@@ -141,14 +145,14 @@ The browser can play a local game. The separate [signed room probe](tools/test-s
 creates a disposable account and buys fuel for it from the local producer's test balance.
 The probe is outside the package verification suite. See the [Coinopoly tests](apps/coinopoly/README.md).
 
-`formula.toml` includes twelve SDK accounts and Fuel. The pinned base already
-supplies BrotliSvc. Home replaces the base package of the same name. Fifteen
+`formula.toml` includes thirteen SDK accounts and Fuel. The pinned base already
+supplies BrotliSvc. Home replaces the base package of the same name. Fourteen
 more app projects from the trial are explicit build candidates only. Use
 `sh tools/accounts.sh <account>` to build one of them. The default network
 retains the base Accounts, App Store, Files, Profiles, Relay and Tokens.
 
-Eleven of the 27 standalone apps in that trial still declare older interfaces in at
-least one lock on this pin. These are Relay, BTC Relay, ETH Relay, Signing, Exchange,
+Ten of the 27 standalone apps in that trial still declare older interfaces in at
+least one lock on this pin. These are Relay, BTC Relay, ETH Relay, Signing,
 Bridge, Bitcoin, Ethereum, Favor, Tickets and Wiki. Check the changed Claim
 shape, removed methods and Tickets' Tokens dependency before promoting those apps.
 Keep the base Relay. A successful compile or an empty dependency lock does not exercise
