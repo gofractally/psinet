@@ -1058,5 +1058,112 @@ describe("public site hints for the dock", () => {
         expect(posted.every((m) => m.channel !== "dock-sites" && !("watchSites" in m))).toBe(true);
         carry.watchSites(true);
         expect(posted.at(-1)).toMatchObject({ channel: "dock-sites", action: "open", allowGuestSites: true });
+
+    });
+});
+
+it("keeps Supervisor device reports on the account menu channel", () => {
+    const deviceSync = vi.fn();
+    const { carry, told } = made("alice", { deviceSync });
+    const status = { kind: "device-sync", user: "alice", peers: 1, phase: "synced" };
+    carry.back(back("dock/home", status));
+    carry.back(back("dock", { ...status, phase: "unknown" }));
+    carry.back(back("dock", { ...status, peers: -1 }));
+    expect(deviceSync).not.toHaveBeenCalled();
+    carry.back(back("dock", status));
+    expect(deviceSync).toHaveBeenCalledTimes(1);
+    expect(deviceSync).toHaveBeenCalledWith(status);
+    expect(told).toHaveLength(0);
+});
+
+describe("Supervisor peer controls", () => {
+    const event = (more: object, channel = "dock") => back(channel, { kind: "peer-control", event: { user: "alice", chain: "dev", ...more } });
+    it("keeps app permissions on Home’s own channel and scopes each request to the active account and network", async () => {
+        const value = { receive: true, notify: true, presence: "online" as const, receipts: false };
+        const peerChain = vi.fn(), peerNotice = vi.fn(), peerAccess = vi.fn(async () => value);
+        const { carry, posted, told, unserved } = made("alice", { peerChain, peerNotice, peerAccess });
+        carry.from(1, "mail", ask("peer-control", { command: { op: "apps", apps: ["mail"] } }, "dock"));
+        carry.back(event({ op: "chain" }, "mail:1:dock"));
+        carry.back(event({ op: "chain", user: "carol" }));
+        carry.backgroundPeers("alice", ["mail"]);
+        expect(peerChain).not.toHaveBeenCalled();
+        expect(posted).toEqual([]);
+        carry.back(event({ op: "chain" }));
+        expect(peerChain).toHaveBeenCalledWith("dev");
+        unserved.add("removed");
+        carry.backgroundPeers("alice", ["mail", "removed"]);
+        carry.peerFlush("alice", "mail");
+        carry.peerFlush("alice", "removed");
+        carry.peerFlush("carol", "mail");
+        const auth = { op: "access", account: "bob", id: 4, app: "mail" };
+        carry.back(event({ ...auth, app: "removed" }));
+        carry.back(event({ ...auth, user: "carol" }));
+        carry.back(event({ ...auth, chain: "elsewhere" }));
+        carry.back(event(auth));
+        await Promise.resolve();
+        expect(peerAccess).toHaveBeenCalledTimes(1);
+        expect(peerAccess).toHaveBeenCalledWith("mail", "bob");
+        const command = (options: object) => ask("peer-control", { command: { user: "alice", chain: "dev", ...options } }, "dock");
+        expect(posted).toEqual([command({ op: "apps", apps: ["mail"] }), command({ op: "flush", app: "mail" }), command({ op: "answer", id: 4, value })]);
+        const notice = { op: "notice", app: "mail", account: "bob", kind: "read" };
+        carry.back(event({ ...notice, user: "carol" }));
+        carry.back(event({ ...notice, app: "removed" }));
+        carry.back(event({ ...notice, kind: "bad" }));
+        carry.back(event(notice));
+        expect(peerNotice).toHaveBeenCalledTimes(1);
+        expect(peerNotice).toHaveBeenCalledWith("mail", "bob", "read");
+        expect(told).toEqual([]);
+    });
+
+    it("takes live commands and events only for the current Home identity, channel and installed app", async () => {
+        const value = { receive: true, notify: true, presence: "away" as const, receipts: false };
+        const peerLive = vi.fn(), peerAccess = vi.fn(), peerLiveAccess = vi.fn(async () => value);
+        const { carry, posted, unserved } = made("alice", { peerLive, peerLiveAccess, peerAccess });
+        const command = { op: "live", id: 1, app: "chat", action: "present" };
+        expect(carry.peerLive("alice", command)).toBe(false);
+        carry.back(event({ op: "chain" }));
+        unserved.add("gone");
+        expect(carry.peerLive("alice", { ...command, app: "gone" })).toBe(false);
+        expect(carry.peerLive("alice", { ...command, op: "apps" })).toBe(false);
+        expect(carry.peerLive("bob", command)).toBe(false);
+        expect(carry.peerLive("alice", command)).toBe(true);
+        expect(posted).toEqual([ask("peer-control", {command:{ ...command, user:"alice", chain:"dev" }}, "dock")]);
+        const access = { op: "access", id: 4, live: true, app: "chat", account: "bob" };
+        carry.back(event(access));
+        await Promise.resolve();
+        expect(peerLiveAccess).toHaveBeenCalledWith("chat", "bob");
+        expect(peerAccess).not.toHaveBeenCalled();
+        expect(posted.at(-1)?.command).toMatchObject({op:"answer",id:4,value});
+        for (const op of ["live-result", "live-event", "ring", "ring-end"]) {
+            const m = {op, app:"chat"};
+            carry.back(event(m, "dock/chat"));
+            carry.back(event({...m,app:"gone"}));
+            carry.back(event({...m,user:"bob"}));
+            carry.back(event({...m,chain:"wrong"}));
+            expect(peerLive).not.toHaveBeenCalled();
+            carry.back(event(m));
+            expect(peerLive).toHaveBeenCalledWith({...m,user:"alice",chain:"dev"});
+            peerLive.mockClear();
+        }
+    });
+
+    it("drops a pending peer read on a network switch and ignores late or misaddressed responses", async () => {
+        const { carry, posted } = made();
+        const cid = Uint8Array.from([1, 85, 18, 32, ...new Uint8Array(32)]);
+        const data = Uint8Array.of(35, 13);
+        const pendingId = () => (posted.at(-1)?.command as { id: number }).id;
+        carry.back(event({ op: "chain" }));
+        const first = carry.peerFetch("alice", "ipfs", "bob", cid);
+        const previous = pendingId();
+        carry.back(event({ op: "chain", chain: "other" }));
+        expect(await first).toBeUndefined();
+        const second = carry.peerFetch("alice", "ipfs", "bob", cid);
+        const id = pendingId();
+        const other = { op: "result", chain: "other", id, data: Uint8Array.of(0) };
+        carry.back(event({ ...other, id: previous }));
+        carry.back(event({ ...other, user: "carol" }));
+        carry.back(event({ ...other, chain: "dev" }));
+        carry.back(event({ ...other, data }));
+        expect(await second).toEqual(data);
     });
 });

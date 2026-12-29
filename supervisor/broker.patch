@@ -1,0 +1,3195 @@
+diff --git a/rust/psibase_broker/src/broker.rs b/rust/psibase_broker/src/broker.rs
+index 2a09881ac722f9c97b9778d3c3286c784cd3d671..c7c77ca3709d042a9b8e6ebc417cdab7d0bf007e 100644
+--- a/rust/psibase_broker/src/broker.rs
++++ b/rust/psibase_broker/src/broker.rs
+@@ -1201,10 +1201,10 @@ impl Broker {
+             from: HOST.to_string(),
+             to: address.clone(),
+             method: LOGIN.to_string(),
+-            body: psio::to_pssz(&(self.user.clone(), app.to_string(), self.chain.clone())),
++            body: psio::to_pssz(&(self.user.as_str(), app, self.chain.as_str())),
+             ..Envelope::default()
+         };
+-        self.hand(&address, login);
++        self.hand(&address, &login);
+     }
+
+     /// What ends with an instance: the requests it made are forgotten (their
+@@ -1260,7 +1260,7 @@ impl Broker {
+             body: psio::to_pssz(&id),
+             ..Envelope::default()
+         };
+-        self.hand(callee, envelope);
++        self.hand(callee, &envelope);
+     }
+
+     /// Why the item the callee of the open request `id` sent (`len` bytes)
+@@ -1338,14 +1338,14 @@ impl Broker {
+     }
+
+     /// Delivers to a member and queues what it sends in turn.
+-    fn hand(&mut self, address: &str, envelope: Envelope) {
++    fn hand(&mut self, address: &str, envelope: &Envelope) {
+         let Some(member) = self.members.get_mut(address) else {
+             return;
+         };
+         if member.dead || member.instance != envelope.instance {
+             return;
+         }
+-        match member.module.deliver(&envelope) {
++        match member.module.deliver(envelope) {
+             Ok(sent) => {
+                 for out in sent {
+                     self.queue.push_back((address.to_string(), out));
+@@ -1376,7 +1376,7 @@ impl Broker {
+             body,
+             ..Envelope::default()
+         };
+-        self.hand(address, envelope);
++        self.hand(address, &envelope);
+     }
+
+     /// A request made from outside any module, as `from` (`psicl call` asks
+@@ -1408,7 +1408,7 @@ impl Broker {
+     }
+
+     pub fn host_fail(&mut self, id: u64, why: &str) {
+-        self.reply(HOST, id, ERROR, psio::to_pssz(&why.to_string()));
++        self.reply(HOST, id, ERROR, psio::to_pssz(&why));
+     }
+
+     /// Whether a host call is still wanted (its asker has not ended).
+@@ -1420,7 +1420,7 @@ impl Broker {
+         let Some(callee) = self.pending.get(&id).map(|p| p.callee.clone()) else {
+             return;
+         };
+-        self.reply(&callee, id, ERROR, psio::to_pssz(&why.to_string()));
++        self.reply(&callee, id, ERROR, psio::to_pssz(&why));
+     }
+
+     /// A reply from `from` to the open request `id`.
+@@ -1514,7 +1514,7 @@ impl Broker {
+                     body,
+                     ..Envelope::default()
+                 };
+-                self.hand(&pending.requester, envelope);
++                self.hand(&pending.requester, &envelope);
+             }
+             None => self.outside.push(Outside {
+                 to: pending.requester,
+@@ -1561,7 +1561,7 @@ impl Broker {
+                 ..Envelope::default()
+             };
+             // (An outside requester has no clock of the broker's kind.)
+-            self.hand(&requester, envelope);
++            self.hand(&requester, &envelope);
+         }
+     }
+
+@@ -1579,7 +1579,7 @@ impl Broker {
+             from: HOST.to_string(),
+             in_reply_to: Some(envelope.request),
+             method: ERROR.to_string(),
+-            body: psio::to_pssz(&why.to_string()),
++            body: psio::to_pssz(&why),
+         };
+         if self.members.contains_key(sender) {
+             let envelope = Envelope {
+@@ -1591,7 +1591,7 @@ impl Broker {
+                 body: reply.body,
+                 ..Envelope::default()
+             };
+-            self.hand(sender, envelope);
++            self.hand(sender, &envelope);
+         } else {
+             self.outside.push(reply);
+         }
+@@ -1801,10 +1801,10 @@ impl Broker {
+                             from: call.from.clone(),
+                             to: landing.to_string(),
+                             method: psibase_client_plugin::card::CHANGED.to_string(),
+-                            body: psio::to_pssz(&(call.app.clone(),)),
++                            body: psio::to_pssz(&(call.app.as_str(),)),
+                             ..Envelope::default()
+                         };
+-                        self.hand(landing, told);
++                        self.hand(landing, &told);
+                     }
+                 }
+                 return;
+@@ -1864,7 +1864,7 @@ impl Broker {
+                     body: envelope.body,
+                     ..Envelope::default()
+                 };
+-                self.hand(&view, event);
++                self.hand(&view, &event);
+             }
+             return;
+         }
+@@ -1953,7 +1953,7 @@ impl Broker {
+                     origin: origin.clone(),
+                     deadline: self.now + REQUEST_TIMEOUT_MS,
+                     parent: serving,
+-                    call: Some((envelope.method.clone(), envelope.body.clone())),
++                    call: None,
+                     parked: None,
+                     refusal: None,
+                     held: false,
+@@ -1972,7 +1972,14 @@ impl Broker {
+             on_behalf_of: None,
+             origin: Some(origin),
+         };
+-        self.hand(&to, delivered);
++        self.hand(&to, &delivered);
++        // Delivery queues the reply. Keep the original bytes for a possible
++        // retry before pump reads that queue. A trapped module already ended it.
++        if id != 0 {
++            if let Some(pending) = self.pending.get_mut(&id) {
++                pending.call = Some((delivered.method, delivered.body));
++            }
++        }
+     }
+
+     /// `present` and `dismiss`: a plugin has its own app's view brought to
+@@ -2084,7 +2091,7 @@ impl Broker {
+                 pending.parked = None;
+                 pending.redelivered = true;
+                 pending.deadline = now + REQUEST_TIMEOUT_MS;
+-                if let Some((method, body)) = pending.call.clone() {
++                if let Some((method, body)) = pending.call.take() {
+                     again.push(Envelope {
+                         instance,
+                         request: *id,
+@@ -2102,7 +2109,7 @@ impl Broker {
+         again.sort_by_key(|e| e.request);
+         self.unhold();
+         for envelope in again {
+-            self.hand(app, envelope);
++            self.hand(app, &envelope);
+         }
+     }
+
+@@ -2517,13 +2524,12 @@ impl Broker {
+                     }
+                 }
+                 // The bounds, over what is attached already and this.
+-                let all: Vec<Evidence> = self.txs[&a.handle]
++                let all = self.txs[&a.handle]
+                     .evidence
+                     .iter()
+-                    .map(|(_, piece)| piece.clone())
+-                    .chain(a.evidence.iter().cloned())
+-                    .collect();
+-                if let Some(why) = psibase_client_plugin::host::evidence_out_of_bounds(&all) {
++                    .map(|(_, piece)| piece)
++                    .chain(a.evidence.iter());
++                if let Some(why) = psibase_client_plugin::host::evidence_refs_out_of_bounds(all) {
+                     self.counters.refused += 1;
+                     return Err(why);
+                 }
+@@ -2920,7 +2926,7 @@ impl Broker {
+             on_behalf_of: None,
+             origin: Some(fuel.clone()),
+         };
+-        self.hand(&fuel, envelope);
++        self.hand(&fuel, &envelope);
+         None
+     }
+
+@@ -3415,7 +3421,7 @@ impl Broker {
+                 continue;
+             }
+             match envelope.in_reply_to {
+-                Some(id) => self.reply(&sender, id, &envelope.method.clone(), envelope.body),
++                Some(id) => self.reply(&sender, id, &envelope.method, envelope.body),
+                 None => self.route_request(&sender, app, kind, instance, envelope),
+             }
+         }
+@@ -3934,6 +3940,18 @@ mod tests {
+         assert_eq!(plugin.seen().len(), 1);
+     }
+
++    #[test]
++    fn a_request_reuses_its_original_body_for_a_possible_retry() {
++        let mut broker = Broker::new("alice", "c");
++        let plugin = Fake::default();
++        broker.add_plugin("mail", Box::new(plugin.clone()));
++        let body = vec![0xba; 256 * 1024];
++        let allocation = body.as_ptr();
++        broker.request_as("mail/view", "mail", "read", body);
++        let pending = &broker.pending[&plugin.last().request];
++        assert_eq!(pending.call.as_ref().unwrap().1.as_ptr(), allocation);
++    }
++
+     #[test]
+     fn a_request_is_stamped_with_its_sender_and_its_reply_finds_the_way_back() {
+         let mut broker = Broker::new("alice", "c");
+@@ -4382,6 +4400,49 @@ mod tests {
+         broker.pump()
+     }
+
++    #[test]
++    fn a_packed_table_scan_uses_the_calling_app_and_only_the_hosts_first_answer() {
++        use psibase_client_plugin::page::{ScanConnection, ScanPage};
++        let mut broker = Broker::new("alice", "c");
++        let (git, mail) = (Fake::default(), Fake::default());
++        broker.add_plugin("git", Box::new(git.clone()));
++        broker.add_plugin("mail", Box::new(mail.clone()));
++        let mut scan = host_request(
++            "table_scan",
++            9,
++            psio::to_pssz(&("t", ScanPage::first(1))),
++            0,
++        );
++        scan.from = "mail".into();
++        scan.origin = Some("mail".into());
++        let packed = psio::to_pssz(&scan);
++        let allocation = packed.as_ptr();
++        git.send_next(Envelope::from_packed(packed).unwrap());
++        let call = poke(&mut broker, "git").pop().unwrap();
++        assert_eq!(call.from, "git");
++        assert_eq!(call.app, "git");
++        assert_eq!(call.origin, "git");
++        let body = crate::table_wire::request(&call.method, call.body).unwrap();
++        assert_eq!(body.as_ptr(), allocation);
++        assert_eq!(body, scan.body);
++
++        mail.send_next(Envelope {
++            in_reply_to: Some(call.id),
++            from: HOST.into(),
++            method: OK.into(),
++            ..Default::default()
++        });
++        poke(&mut broker, "mail");
++        assert!(broker.is_open(call.id));
++        let rows = psio::to_pssz(&ScanConnection::default());
++        let answer = crate::table_wire::reply(&call.method, rows.clone()).unwrap();
++        broker.host_reply(call.id, OK, answer);
++        broker.host_fail(call.id, "late");
++        assert_eq!(git.last().in_reply_to, Some(9));
++        assert_eq!(git.last().body, rows);
++        assert_eq!(broker.counters.stale_replies, 1);
++    }
++
+     #[test]
+     fn a_users_own_view_on_its_own_service_is_not_asked_and_the_service_is_the_brokers() {
+         let mut broker = Broker::new("alice", "c");
+@@ -9592,6 +9653,7 @@ mod tests {
+         });
+         poke(&mut broker, "profiles");
+         // Delivered once more, the plugin says needs-user again: not a loop.
++        assert!(broker.pending[&at_profiles].call.is_none());
+         profiles.send_next(Envelope {
+             in_reply_to: Some(at_profiles),
+             method: "error".into(),
+diff --git a/rust/psibase_broker/src/lib.rs b/rust/psibase_broker/src/lib.rs
+index 8cf34c29018c29c07b0d485ddc5c2179fd80da6a..7d59de90de9493298dd1810feb0c672a4c4ed21f 100644
+--- a/rust/psibase_broker/src/lib.rs
++++ b/rust/psibase_broker/src/lib.rs
+@@ -18,6 +18,10 @@
+ pub mod broker;
+ pub mod live;
+ pub mod reflect;
++#[cfg(any(target_arch = "wasm32", test))]
++mod service_wire;
++#[cfg(any(target_arch = "wasm32", test))]
++mod table_wire;
+ #[cfg(target_arch = "wasm32")]
+ pub mod wasm;
+
+diff --git a/rust/psibase_broker/src/live.rs b/rust/psibase_broker/src/live.rs
+index 47299655ec96c7c259a5f697b2c587b227a6a2c5..0b3a0ed36e6946fe3cad07e0b023a648134f447d 100644
+--- a/rust/psibase_broker/src/live.rs
++++ b/rust/psibase_broker/src/live.rs
+@@ -13,8 +13,9 @@
+
+ use crate::broker::{valid_app, Broker, Outside};
+ use psibase_client_plugin::envelope::{view_address, ERROR, NEXT};
+-use psibase_client_plugin::live::{Live, METHOD};
++use psibase_client_plugin::live::{Live, LivePsszAccessors, METHOD};
+ use psibase_client_plugin::CONTRACT_STREAMS;
++use psio::PsszView;
+ use std::collections::HashMap;
+
+ /// The most a live query's prepared bytes may be, from a page.
+@@ -29,6 +30,12 @@ pub enum LiveOut {
+     End(Option<String>),
+ }
+
++/// The browser can retain the packed message until it hands the answer to its page.
++pub(crate) enum LiveViewOut<'a> {
++    Item(PsszView<'a, Live>),
++    End(Option<String>),
++}
++
+ /// The live queries pages have open: whose view asked, by the number
+ /// `open` gave.
+ #[derive(Default)]
+@@ -56,12 +63,7 @@ impl LiveCalls {
+                 "{app}'s client plugin answers no live query: it is of contract {contract}, and only a module of contract {CONTRACT_STREAMS} answers more than once"
+             ));
+         }
+-        let request = broker.request_as(
+-            &view_address(app),
+-            app,
+-            METHOD,
+-            psio::to_pssz(&(query.to_vec(),)),
+-        );
++        let request = broker.request_as(&view_address(app), app, METHOD, psio::to_pssz(&(query,)));
+         self.0.insert(request, app.to_string());
+         Ok(request)
+     }
+@@ -88,14 +90,30 @@ impl LiveCalls {
+     /// that serves it is told that nobody waits (the caller carries on:
+     /// `Broker::pump`).
+     pub fn out(&mut self, broker: &mut Broker, message: &Outside) -> Option<LiveOut> {
++        Some(match self.out_view(broker, message)? {
++            LiveViewOut::Item(item) => LiveOut::Item(Live {
++                block: item.block().get(),
++                pending: item.pending().get(),
++                followed: item.followed().get(),
++                answer: item.answer().bytes().to_vec(),
++            }),
++            LiveViewOut::End(why) => LiveOut::End(why),
++        })
++    }
++
++    pub(crate) fn out_view<'a>(
++        &mut self,
++        broker: &mut Broker,
++        message: &'a Outside,
++    ) -> Option<LiveViewOut<'a>> {
+         let request = message.in_reply_to.filter(|id| self.0.contains_key(id))?;
+         if message.method == NEXT {
+-            return Some(match psio::from_pssz::<Live>(&message.body) {
+-                Ok(live) => LiveOut::Item(live),
++            return Some(match PsszView::<Live>::new(&message.body) {
++                Ok(live) => LiveViewOut::Item(live),
+                 Err(_) => {
+                     self.0.remove(&request);
+                     broker.cancel_as(&message.to, request);
+-                    LiveOut::End(Some(format!(
++                    LiveViewOut::End(Some(format!(
+                         "{} answered a live query with what is not an answer of one",
+                         message.from
+                     )))
+@@ -103,8 +121,44 @@ impl LiveCalls {
+             });
+         }
+         self.0.remove(&request);
+-        Some(LiveOut::End((message.method == ERROR).then(|| {
++        Some(LiveViewOut::End((message.method == ERROR).then(|| {
+             psio::from_pssz::<String>(&message.body).unwrap_or_else(|_| "failed".to_string())
+         })))
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn the_browser_can_borrow_an_answer_directly_from_the_validated_message() {
++        let mut broker = Broker::new("alice", "test");
++        let mut calls = LiveCalls::default();
++        calls.0.insert(42, "mail".into());
++        let answer = Live {
++            block: 19,
++            pending: true,
++            followed: false,
++            answer: vec![0xab; 512 * 1024],
++        };
++        let message = Outside {
++            from: "mail".into(),
++            to: view_address("mail"),
++            in_reply_to: Some(42),
++            method: NEXT.into(),
++            body: psio::to_pssz(&answer),
++        };
++        let Some(LiveViewOut::Item(view)) = calls.out_view(&mut broker, &message) else {
++            panic!("expected an answer");
++        };
++        let bytes = view.answer().bytes();
++        assert!(message.body.as_ptr_range().contains(&bytes.as_ptr()));
++        assert_eq!(bytes, answer.answer);
++        assert_eq!(
++            calls.out(&mut broker, &message),
++            Some(LiveOut::Item(answer))
++        );
++        assert!(calls.has(42));
++    }
++}
+diff --git a/rust/psibase_broker/src/reflect.rs b/rust/psibase_broker/src/reflect.rs
+index 96ac75fd8cd24d01342b10420e38d9491510dbcf..05c02bfbeca5274bb3202c094bb83d0b7ca81787 100644
+--- a/rust/psibase_broker/src/reflect.rs
++++ b/rust/psibase_broker/src/reflect.rs
+@@ -57,6 +57,27 @@ use psio::IJson as Json;
+
+ /// The most the byte values of one call, or of one result, may be together.
+ pub const MAX_BESIDE_BYTES: usize = 8 * 1024 * 1024;
++
++/// The size limit applies to one entire typed page frame.
++pub const MAX_PAGE_BYTES: usize = 8 * 1024 * 1024;
++fn within_page_limit(body: &[u8]) -> Result<()> {
++    if body.len() > MAX_PAGE_BYTES {
++        return Err(anyhow!("page frame exceeds 8 MiB"));
++    }
++    Ok(())
++}
++
++pub(crate) fn peer_callback(method: &str) -> bool {
++    matches!(
++        method,
++        "peer_pending" | "peer_next" | "peer_receive" | "peer_delivered" | "peer_chunk"
++    )
++}
++
++pub(crate) fn supervisor_method(method: &str) -> bool {
++    peer_callback(method) || matches!(method, "shared_changed" | "login")
++}
++
+ /// The most byte values one call, or one result, may hold.
+ pub const MAX_BESIDE_VALUES: usize = 64;
+ /// The digits of what the sender chose, in a marker.
+@@ -663,6 +684,65 @@ impl Reflect {
+         })
+     }
+
++    /// A page can call only its own published methods. Host notifications
++    /// use dedicated authenticated dispatch paths even if also in the schema.
++    pub fn check_page_request(&self, method: &str, body: &[u8]) -> Result<()> {
++        if supervisor_method(method) {
++            return Err(anyhow!("callback belongs to Supervisor"));
++        }
++        let (interface, _) = self.method(method)?;
++        self.check_page_type(self.arguments(interface, method)?, body)
++            .map_err(|e| anyhow!("the arguments of {method}: {e}"))
++    }
++
++    /// Direct page frames use the exact schema that was accepted with the
++    /// running module. Never let a caller append unadvertised fields.
++    fn check_page_type(&self, ty: &AnyType, body: &[u8]) -> Result<()> {
++        within_page_limit(body)?;
++        psio::pssz_dynamic::decode_exact::<Pssz>(&self.schema, ty, body)
++            .map_err(|e| anyhow!("{e}"))?;
++        Ok(())
++    }
++
++    pub fn check_page_result(&self, method: &str, body: &[u8]) -> Result<()> {
++        let (_, func) = self.method(method)?;
++        match &func.result {
++            Some(result) => self
++                .check_page_type(result, body)
++                .map_err(|e| anyhow!("the result of {method}: {e}")),
++            None if body.is_empty() => Ok(()),
++            None => Err(anyhow!("unexpected result for {method}")),
++        }
++    }
++
++    pub fn check_page_event(&self, name: &str, body: &[u8]) -> Result<()> {
++        let (interface, _) = self
++            .func(name, true)
++            .ok_or_else(|| anyhow!("{} has no event {name}", self.service))?;
++        self.check_page_type(self.arguments(interface, name)?, body)
++    }
++
++    /// Verify packed arguments against the loaded plugin before delivering a host notification.
++    #[cfg(target_arch = "wasm32")]
++    pub fn check_request(&self, method: &str, body: &[u8]) -> Result<()> {
++        let (interface, _) = self.method(method)?;
++        decode_compatible::<Pssz>(&self.schema, self.arguments(interface, method)?, body)
++            .map_err(|e| anyhow!("the arguments of {method}: {e}"))?;
++        Ok(())
++    }
++
++    #[cfg(target_arch = "wasm32")]
++    pub fn check_peer_result(&self, method: &str, body: &[u8]) -> Result<()> {
++        let (_, func) = self.method(method)?;
++        if let Some(result) = &func.result {
++            decode_compatible::<Pssz>(&self.schema, result, body)
++                .map_err(|e| anyhow!("the result of {method}: {e}"))?;
++        } else if !body.is_empty() {
++            return Err(anyhow!("unexpected peer result"));
++        }
++        Ok(())
++    }
++
+     /// A method's arguments, packed to JSON (an object by parameter name).
+     pub fn request_json(&self, method: &str, body: &[u8]) -> Result<String> {
+         let (interface, _) = self.method(method)?;
+diff --git a/rust/psibase_broker/src/service_wire.rs b/rust/psibase_broker/src/service_wire.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..23be8640850ecb5b44e40503e173668d48c5df1c
+--- /dev/null
++++ b/rust/psibase_broker/src/service_wire.rs
+@@ -0,0 +1,114 @@
++//! Browser service boundary. Only the broker can create Submit, including
++//! the attribution used by the host's approval and answer filtering rules.
++//! Keep the layouts in sync with Supervisor's service-wire.ts.
++use crate::broker::{Submit, SUBMIT};
++use psibase_client_plugin::{
++    host::{api::args, Applied, Update},
++    stamp::Stamped,
++};
++use psio::validate_pssz;
++
++pub fn is_service(method: &str) -> bool {
++    matches!(method, "query" | "read" | "read_at" | "subscribe" | SUBMIT)
++}
++
++/// Borrow the frame for validation. The original allocation then moves to
++/// the caller, without visiting a JSON codec or rebuilding byte vectors.
++pub fn request(method: &str, body: Vec<u8>) -> Option<Vec<u8>> {
++    match method {
++        "query" => validate_pssz::<args::query>(&body).ok()?,
++        "subscribe" => validate_pssz::<args::subscribe>(&body).ok()?,
++        "read" => validate_pssz::<args::read>(&body).ok()?,
++        "read_at" => validate_pssz::<args::read_at>(&body).ok()?,
++        SUBMIT => validate_pssz::<Submit>(&body).ok()?,
++        _ => return None,
++    }
++    Some(body)
++}
++pub fn reply(method: &str, body: Vec<u8>) -> Option<Vec<u8>> {
++    match method {
++        "query" => validate_pssz::<Vec<u8>>(&body).ok()?,
++        "subscribe" => validate_pssz::<Update>(&body).ok()?,
++        "read" | "read_at" => validate_pssz::<Stamped>(&body).ok()?,
++        SUBMIT => validate_pssz::<Applied>(&body).ok()?,
++        _ => return None,
++    }
++    Some(body)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::broker::TxAction;
++    use psibase_client_plugin::{
++        host::{Evidence, Query, PQL},
++        stamp::Stamp,
++    };
++    use psio::to_pssz;
++    #[test]
++    fn service_frames_are_checked_in_place_with_the_pending_methods_actual_types() {
++        let bytes: Vec<u8> = (0..=255).cycle().take(65537).collect();
++        let q = Query {
++            content_type: PQL.into(),
++            body: bytes.clone(),
++        };
++        let block = Some(Stamp {
++            number: 33,
++            id: "ff".repeat(32),
++        });
++        let stamped = Stamped {
++            body: bytes.clone(),
++            block: block.clone(),
++        };
++        let tx = Submit {
++            actions: vec![TxAction {
++                service: "chat".into(),
++                method: "say".into(),
++                data: bytes.clone(),
++            }],
++            evidence: Some(vec![Evidence {
++                verify_service: "proof".into(),
++                claim: vec![0; 32],
++                proof: vec![1, 0, 255],
++            }]),
++            evidence_by: Some(vec!["chat".into()]),
++            own: Some(vec![0]),
++        };
++        let applied = Applied {
++            id: "123".into(),
++            block,
++            answers: Some(vec![bytes.clone()]),
++        };
++        for (method, args, answer) in [
++            ("query", to_pssz(&(q.clone(),)), to_pssz(&bytes)),
++            (
++                "subscribe",
++                to_pssz(&(q.clone(),)),
++                to_pssz(&Update {
++                    block: 81,
++                    answer: Some(bytes.clone()),
++                    events: vec![vec![0, 255]],
++                    time: Some(30),
++                }),
++            ),
++            ("read", to_pssz(&(q.clone(),)), to_pssz(&stamped)),
++            ("read_at", to_pssz(&(q, 34u32)), to_pssz(&stamped)),
++            (SUBMIT, to_pssz(&tx), to_pssz(&applied)),
++        ] {
++            assert!(is_service(method));
++            let (a, b) = (args.as_ptr(), answer.as_ptr());
++            let accepted = request(method, args).unwrap();
++            let result = reply(method, answer).unwrap();
++            assert_eq!(accepted.as_ptr(), a);
++            assert_eq!(result.as_ptr(), b);
++            assert!(request(method, vec![255]).is_none());
++            // A query result is an unframed byte sequence. Every byte is valid.
++            assert_eq!(reply(method, vec![255]).is_some(), method == "query");
++        }
++        for method in ["other", "table_get", "login", "tx_submit", "present"] {
++            assert!(!is_service(method));
++            assert!(request(method, to_pssz(&tx)).is_none());
++            assert!(reply(method, to_pssz(&applied)).is_none());
++        }
++    }
++}
+diff --git a/rust/psibase_broker/src/table_wire.rs b/rust/psibase_broker/src/table_wire.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..4ac37253415331af6087ca6a9ab38c4197ea4a15
+--- /dev/null
++++ b/rust/psibase_broker/src/table_wire.rs
+@@ -0,0 +1,231 @@
++//! The browser's table ABI. Keep the records in sync with Supervisor's table-wire.ts.
++use psibase_client_plugin::{
++    host::api::args,
++    page::{
++        cursor_of, key_of, Connection, Edge, Page, PageInfo, PagePsszAccessors, ScanConnection,
++        ScanConnectionPsszAccessors, ScanEdgePsszAccessors, ScanPage, ScanPageInfoPsszAccessors,
++        ScanPagePsszAccessors, MAX_PAGE,
++    },
++};
++use psio::{validate_pssz, PsszView};
++
++pub fn is_table(method: &str) -> bool {
++    matches!(
++        method,
++        "table_get" | "table_scan" | "table_range" | "table_apply"
++    )
++}
++
++pub fn request(method: &str, body: Vec<u8>) -> Option<Vec<u8>> {
++    match method {
++        "table_get" => validate_pssz::<args::table_get>(&body).ok()?,
++        "table_apply" => validate_pssz::<args::table_apply>(&body).ok()?,
++        "table_scan" => {
++            let page = PsszView::<(String, ScanPage)>::new(&body)
++                .ok()?
++                .field::<1>();
++            if page.first().get().is_some() == page.last().get().is_some() {
++                return None;
++            }
++        }
++        "table_range" => {
++            let args = PsszView::<(String, Page)>::new(&body).ok()?;
++            let page = args.field::<1>();
++            let key = |cursor: PsszView<Option<String>>| {
++                cursor
++                    .get()
++                    .map(|value| value.view())
++                    .transpose()
++                    .ok()?
++                    .filter(|text| !text.is_empty())
++                    .map(key_of)
++                    .transpose()
++                    .ok()
++            };
++            let binary = ScanPage {
++                first: page.first().get().map(|n| n.get()),
++                last: page.last().get().map(|n| n.get()),
++                after: key(page.after())?,
++                before: key(page.before())?,
++            };
++            binary.size().ok()?;
++            return psio::try_to_pssz(&(args.field::<0>().view().ok()?, binary)).ok();
++        }
++        _ => return None,
++    }
++    Some(body)
++}
++
++pub fn reply(method: &str, body: Vec<u8>) -> Option<Vec<u8>> {
++    match method {
++        "table_get" => validate_pssz::<Option<Vec<u8>>>(&body).ok()?,
++        "table_apply" => validate_pssz::<bool>(&body).ok()?,
++        "table_scan" | "table_range" => {
++            let rows = PsszView::<ScanConnection>::new(&body).ok()?;
++            if rows.edges().len() > MAX_PAGE as usize {
++                return None;
++            }
++            if method == "table_range" {
++                let info = rows.page_info();
++                return psio::try_to_pssz(&Connection {
++                    edges: rows
++                        .edges()
++                        .iter()
++                        .map(|row| Edge {
++                            node: row.node().bytes(),
++                            cursor: cursor_of(row.cursor().bytes()),
++                        })
++                        .collect(),
++                    page_info: PageInfo {
++                        has_next_page: info.has_next_page().get(),
++                        has_previous_page: info.has_previous_page().get(),
++                        start_cursor: cursor_of(info.start_cursor().bytes()),
++                        end_cursor: cursor_of(info.end_cursor().bytes()),
++                    },
++                    block: rows.block().get(),
++                })
++                .ok();
++            }
++        }
++        _ => return None,
++    }
++    Some(body)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    #[test]
++    fn binary_table_operations_cannot_forward_invalid_frames() {
++        for method in ["table_get", "table_scan", "table_apply", "table_range"] {
++            assert!(is_table(method));
++            assert!(request(method, vec![0xff]).is_none(), "{method}");
++            assert!(reply(method, vec![0xff]).is_none(), "{method}");
++        }
++        assert!(!is_table("table_drop"));
++        assert!(request("table_drop", vec![]).is_none());
++        assert!(reply("table_drop", vec![]).is_none());
++    }
++
++    fn binary_rows() -> ScanConnection {
++        use psibase_client_plugin::page::{ScanEdge, ScanPageInfo};
++        ScanConnection {
++            edges: vec![
++                ScanEdge {
++                    node: vec![],
++                    cursor: vec![],
++                },
++                ScanEdge {
++                    node: vec![0xff; 300_000],
++                    cursor: vec![0, 0x80, 0xff],
++                },
++            ],
++            page_info: ScanPageInfo {
++                has_next_page: true,
++                end_cursor: vec![0, 0x80, 0xff],
++                ..Default::default()
++            },
++            block: 9,
++        }
++    }
++
++    #[test]
++    fn binary_table_requests_and_replies_retain_the_input_allocation() {
++        let scan = args::table_scan {
++            table: "t".into(),
++            page: ScanPage {
++                after: Some(vec![]),
++                before: Some(vec![0, 0x80, 0xff]),
++                ..ScanPage::first(50)
++            },
++        };
++        for (method, args, answer) in [
++            (
++                "table_scan",
++                psio::to_pssz(&scan),
++                psio::to_pssz(&binary_rows()),
++            ),
++            (
++                "table_get",
++                psio::to_pssz(&args::table_get {
++                    table: "t".into(),
++                    key: vec![0, 0xff],
++                }),
++                psio::to_pssz(&Some(vec![255u8; 200_000])),
++            ),
++            (
++                "table_apply",
++                psio::to_pssz(&args::table_apply {
++                    writes: vec![psibase_client_plugin::store::Write {
++                        table: "t".into(),
++                        key: vec![0],
++                        value: Some(vec![0xbc; 200_000]),
++                        ..Default::default()
++                    }],
++                }),
++                psio::to_pssz(&true),
++            ),
++        ] {
++            assert!(is_table(method));
++            for (bytes, route) in [
++                (args, request as fn(&str, Vec<u8>) -> Option<Vec<u8>>),
++                (answer, reply),
++            ] {
++                let (p, snapshot) = (bytes.as_ptr(), bytes.clone());
++                let routed = route(method, bytes).unwrap();
++                assert_eq!(routed.as_ptr(), p);
++                assert_eq!(routed, snapshot);
++            }
++        }
++    }
++
++    #[test]
++    fn limits_and_page_direction_survive_the_binary_path() {
++        for page in [
++            ScanPage::default(),
++            ScanPage {
++                first: Some(1),
++                ..ScanPage::last(2)
++            },
++        ] {
++            let call = args::table_scan {
++                table: "T".into(),
++                page,
++            };
++            assert!(request("table_scan", psio::to_pssz(&call)).is_none());
++        }
++        let mut too_many = ScanConnection::default();
++        too_many
++            .edges
++            .resize_with(MAX_PAGE as usize + 1, Default::default);
++        assert!(reply("table_scan", psio::to_pssz(&too_many)).is_none());
++        assert!(reply("table_range", psio::to_pssz(&too_many)).is_none());
++    }
++
++    #[test]
++    fn installed_plugin_cursors_are_translated_without_reinterpreting_row_bytes() {
++        let old = args::table_range {
++            table: "t".into(),
++            page: Page {
++                after: Some(String::new()),
++                before: Some("0080ff".into()),
++                ..Page::first(5)
++            },
++        };
++        let called = request("table_range", psio::to_pssz(&old)).unwrap();
++        let binary = psio::from_pssz::<args::table_scan>(&called).unwrap();
++        assert_eq!(binary.table, old.table);
++        assert_eq!(binary.page, ScanPage::try_from(&old.page).unwrap());
++        let rows = binary_rows();
++        let response = reply("table_range", psio::to_pssz(&rows)).unwrap();
++        let old = psio::from_pssz::<Connection<Vec<u8>>>(&response).unwrap();
++        assert_eq!(old.block, rows.block);
++        assert!(old.page_info.has_next_page);
++        assert_eq!(old.page_info.end_cursor, "0080ff");
++        assert_eq!(old.edges.len(), rows.edges.len());
++        for (old, new) in old.edges.iter().zip(&rows.edges) {
++            assert_eq!(old.node, new.node);
++            assert_eq!(old.cursor, cursor_of(&new.cursor));
++        }
++    }
++}
+diff --git a/rust/psibase_broker/src/wasm.rs b/rust/psibase_broker/src/wasm.rs
+index 96329a6174b4c121f7375686c624883b7e821c54..a220daecdc7b632d4ddc920148e727ea5067a39c 100644
+--- a/rust/psibase_broker/src/wasm.rs
++++ b/rust/psibase_broker/src/wasm.rs
+@@ -15,7 +15,7 @@
+ //! exports:
+ //!   memory
+ //!   alloc(len) -> ptr                  where the host writes what it passes in
+-//!   sent(ptr, len)                     during `deliver` only: one packed envelope the module sent
++//!   sent(ptr, len)                     during `deliver` only: one packed envelope, consumes alloc
+ //!   start(user, chain)                 (each a ptr, len of text) once, first
+ //!   add_plugin(app, member, schema, now) -> out     the app's client plugin was instantiated as
+ //!                                      `member`; `schema` is what its `schema` export gave.
+@@ -94,10 +94,12 @@
+ //!                                      "error" (json: a string) or "next"; json is the
+ //!                                      result by the host interface's schema
+ //!   tick(now, paused_ms) -> out        time passed: requests whose time is up fail
+-//! out: a u64, (ptr << 32) | len, of JSON text valid until the next call:
++//!   table_reply(id, failed, ptr, len, now) -> out   PSSZ result or PSSZ error string, consumes alloc
++//!   shared_changed(app, ptr, len, now) -> out       PSSZ arguments, consumes both buffers
++//! out: a u64, (ptr << 32) | len, of PSSZ Outcome valid until the next call:
+ //!   { "error": string|null,            the call itself could not be made (bad arguments, ...)
+ //!     "request": number,
+-//!     "hostCalls": [{ "id", "from", "app", "origin", "root", "own", "method", "json", "notification",
++//!     "hostCalls": [{ "id", "from", "app", "origin", "root", "own", "method", "json", "table", "notification",
+ //!                     "confirm", "under": string|null, "fuel": number }],
+ //!     "outside":   [{ "to", "from", "inReplyTo": number|null, "method", "json", "live": {..}|null,
+ //!                     "beside": {..}|null }],
+@@ -130,21 +132,27 @@
+ //! `outside` is what goes to a page: a reply
+ //! (`method` "ok" with the result as JSON, or "error" with the text) or an
+ //! event (`inReplyTo` null; `method` its name; `json` its arguments).
++//! `page_call(app,method,body,shown,now)` and `listen_packed(app)` keep
++//! typed page replies, errors and events at `packed`, with `json` empty.
++//! `event_json(app,method,body)` explicitly projects one legacy event.
+ //! Envelopes between modules are packed (pssz) and pass through untouched;
+-//! everything the host itself reads or writes is JSON, so it needs no
+-//! packing code of its own.
++//! table calls carry PSSZ arguments at `table` (ptr, len) with empty `json`.
++//! query/read/read_at/subscribe/submit use `packed`, with typed `service_reply` only.
++//! The host copies the arguments before the next call into this module.
+ //!
+ //! A plugin another plugin addresses must have been added before: loading
+ //! is the host's and is not synchronous in a browser. One that was not is
+ //! answered "no client plugin"; the host may add it and the caller retry.
+
+-use crate::broker::{Broker, HostCall, ModuleIo, Outside, Submit, SUBMIT};
+-use crate::live::{LiveCalls, LiveOut};
+-use crate::reflect::{quoted, Reflect};
++use crate::broker::{Broker, HostCall, ModuleIo, Outside, SUBMIT};
++use crate::live::{LiveCalls, LiveViewOut};
++use crate::reflect::{peer_callback, quoted, Reflect, MAX_PAGE_BYTES};
++use crate::{service_wire, table_wire};
+ use psibase_client_plugin::envelope::{view_address, Envelope, ERROR, NEXT};
+ use psibase_client_plugin::host;
++use psibase_client_plugin::live::LivePsszAccessors;
+ use psibase_client_plugin::names::AccountNumber;
+-use psio::JsonText;
++use psio::PsszPack;
+ use std::cell::RefCell;
+ use std::collections::{HashMap, HashSet};
+
+@@ -163,7 +171,7 @@ thread_local! {
+     static STATE: RefCell<Option<State>> = RefCell::new(None);
+     static OUT: RefCell<Vec<u8>> = RefCell::new(Vec::new());
+     /// The bytes of the live answers of the outcome given last (`LiveItemOut`),
+-    /// and of the byte values of its replies (`BesideOut`).
++    /// the byte values of its replies (`BesideOut`), and pending table arguments.
+     static ANSWERS: RefCell<Vec<Vec<u8>>> = RefCell::new(Vec::new());
+     /// The byte values given for the call made next (`beside`).
+     static BESIDE: RefCell<Vec<Vec<u8>>> = RefCell::new(Vec::new());
+@@ -179,8 +187,8 @@ impl ModuleIo for Member {
+             anyhow::bail!("the module trapped");
+         }
+         Ok(sent
+-            .iter()
+-            .filter_map(|bytes| psio::from_pssz::<Envelope>(bytes).ok())
++            .into_iter()
++            .filter_map(|bytes| Envelope::from_packed(bytes).ok())
+             .collect())
+     }
+     fn contract(&self) -> u32 {
+@@ -195,8 +203,8 @@ struct State {
+     plugins: HashMap<String, Reflect>,
+     /// The host's own interface, for its calls' arguments and results.
+     host: Reflect,
+-    /// Calls from pages that are open: (app, method) by request number.
+-    calls: HashMap<u64, (String, String)>,
++    /// A page needs its typed result. A host refresh (None) needs only completion.
++    calls: HashMap<u64, Option<(String, String)>>,
+     /// Host calls that are open: the method by id (for the reply's type).
+     host_calls: HashMap<u64, String>,
+     /// The open `present` host calls: whose view, and for which request,
+@@ -208,9 +216,13 @@ struct State {
+     /// The open calls whose reply carries its byte values beside its JSON
+     /// (`call_beside`).
+     beside: HashSet<u64>,
++    packed: HashSet<u64>,
++    /// Kept apart from peer callbacks, whose authority and bounds differ.
++    page_calls: HashSet<u64>,
++    packed_events: HashSet<String>,
+ }
+
+-#[derive(Default, JsonText)]
++#[derive(Default, PsszPack)]
+ #[psio(rename_all = "camelCase")]
+ struct HostCallOut {
+     id: u64,
+@@ -224,6 +236,7 @@ struct HostCallOut {
+     own: bool,
+     method: String,
+     json: String,
++    table: Option<BytesAt>,
+     notification: bool,
+     confirm: bool,
+     under: Option<String>,
+@@ -232,16 +245,17 @@ struct HostCallOut {
+     fuel: u32,
+     /// `submit` only: the words a `submit_under` was sent under (`Broker::permission_of`); none for any other.
+     permission: Option<String>,
++    packed: Option<BytesAt>,
+ }
+
+-#[derive(Default, JsonText)]
++#[derive(Default, PsszPack)]
+ #[psio(rename_all = "camelCase")]
+ struct JoinedOut {
+     service: String,
+     how: String,
+ }
+
+-#[derive(Default, JsonText)]
++#[derive(Default, PsszPack)]
+ #[psio(rename_all = "camelCase")]
+ struct OutsideOut {
+     to: String,
+@@ -253,18 +267,19 @@ struct OutsideOut {
+     live: Option<LiveItemOut>,
+     /// The byte values of a reply to `call_beside`.
+     beside: Option<BesideOut>,
++    packed: Option<BytesAt>,
+ }
+
+ /// A reply's byte values: what their markers in its JSON begin with, and
+ /// where each one's bytes are in this module's memory, until the next call.
+-#[derive(Default, JsonText)]
++#[derive(Default, PsszPack)]
+ #[psio(rename_all = "camelCase")]
+ struct BesideOut {
+     marker: String,
+     bytes: Vec<BytesAt>,
+ }
+
+-#[derive(Default, JsonText)]
++#[derive(Default, PsszPack)]
+ #[psio(rename_all = "camelCase")]
+ struct BytesAt {
+     ptr: u32,
+@@ -273,7 +288,7 @@ struct BytesAt {
+
+ /// One answer of a live query: `ptr`, `len` are its bytes in this module's
+ /// memory, until the next call.
+-#[derive(Default, JsonText)]
++#[derive(Default, PsszPack)]
+ #[psio(rename_all = "camelCase")]
+ struct LiveItemOut {
+     block: u32,
+@@ -283,7 +298,7 @@ struct LiveItemOut {
+     len: u32,
+ }
+
+-#[derive(Default, JsonText)]
++#[derive(Default, PsszPack)]
+ #[psio(rename_all = "camelCase")]
+ struct Outcome {
+     error: Option<String>,
+@@ -310,9 +325,9 @@ unsafe fn text(ptr: *const u8, len: usize) -> String {
+ }
+
+ fn give(outcome: &Outcome) -> u64 {
+-    let json = psio::to_json(outcome).into_bytes();
++    let packed = psio::to_pssz(outcome);
+     OUT.with(|out| {
+-        *out.borrow_mut() = json;
++        *out.borrow_mut() = packed;
+         let out = out.borrow();
+         ((out.as_ptr() as u64) << 32) | out.len() as u64
+     })
+@@ -320,10 +335,14 @@ fn give(outcome: &Outcome) -> u64 {
+
+ impl State {
+     fn host_call(&mut self, call: HostCall) -> HostCallOut {
+-        let json = if call.method == SUBMIT {
+-            psio::from_pssz::<Submit>(&call.body)
+-                .map(|s| psio::to_json(&s))
+-                .map_err(|e| e.to_string())
++        let mut table = None;
++        let mut packed = None;
++        let json = if table_wire::is_table(&call.method) {
++            table = table_wire::request(&call.method, call.body).map(keep_body);
++            Ok(String::new())
++        } else if service_wire::is_service(&call.method) {
++            packed = service_wire::request(&call.method, call.body).map(keep_body);
++            Ok(String::new())
+         } else if call.method == crate::broker::LOAD_FUEL
+             || call.method == crate::broker::VERIFIERS
+             || (call.method == crate::broker::LOAD_PLUGIN
+@@ -352,7 +371,9 @@ impl State {
+                 .request_json(&call.method, &call.body)
+                 .map_err(|e| format!("{e:#}"))
+         };
+-        if !call.notification {
++        if call.method == crate::broker::CANCELLED {
++            self.host_calls.remove(&call.id);
++        } else if !call.notification {
+             self.host_calls.insert(call.id, call.method.clone());
+         }
+         let permission = (call.method == SUBMIT)
+@@ -368,6 +389,7 @@ impl State {
+             method: call.method,
+             // What cannot be read is the host's to refuse.
+             json: json.unwrap_or_else(|e| format!("{{\"unreadable\":{}}}", quoted(&e))),
++            table,
+             notification: call.notification,
+             confirm: call.confirm,
+             under: call.under,
+@@ -381,30 +403,28 @@ impl State {
+                 .collect(),
+             fuel: call.fuel,
+             permission,
++            packed,
+         }
+     }
+
+     fn outside(&mut self, message: Outside) -> OutsideOut {
+-        if let Some(out) = self.live.out(&mut self.broker, &message) {
++        if let Some(out) = self.live.out_view(&mut self.broker, &message) {
+             let (method, json, live) = match out {
+-                LiveOut::Item(live) => {
+-                    let (ptr, len) = ANSWERS.with(|kept| {
+-                        let mut kept = kept.borrow_mut();
+-                        kept.push(live.answer);
+-                        let bytes = kept.last().unwrap();
+-                        (bytes.as_ptr() as u32, bytes.len() as u32)
+-                    });
++                LiveViewOut::Item(live) => {
++                    let bytes = live.answer().bytes();
+                     let item = LiveItemOut {
+-                        block: live.block,
+-                        pending: live.pending,
+-                        followed: live.followed,
+-                        ptr,
+-                        len,
++                        block: live.block().get(),
++                        pending: live.pending().get(),
++                        followed: live.followed().get(),
++                        ptr: bytes.as_ptr() as u32,
++                        len: bytes.len() as u32,
+                     };
++                    // Moving the Vec keeps the answer's address valid until the next call.
++                    ANSWERS.with(|kept| kept.borrow_mut().push(message.body));
+                     (NEXT.to_string(), "null".to_string(), Some(item))
+                 }
+-                LiveOut::End(None) => ("ok".to_string(), "null".to_string(), None),
+-                LiveOut::End(Some(why)) => (ERROR.to_string(), quoted(&why), None),
++                LiveViewOut::End(None) => ("ok".to_string(), "null".to_string(), None),
++                LiveViewOut::End(Some(why)) => (ERROR.to_string(), quoted(&why), None),
+             };
+             return OutsideOut {
+                 to: message.to,
+@@ -414,6 +434,7 @@ impl State {
+                 json,
+                 live,
+                 beside: None,
++                packed: None,
+             };
+         }
+         let app = psibase_client_plugin::envelope::app_of(&message.to).to_string();
+@@ -432,6 +453,79 @@ impl State {
+                 } else {
+                     self.beside.remove(&id)
+                 };
++                if matches!(asked, Some(None)) {
++                    return OutsideOut {
++                        to: message.to,
++                        from: message.from,
++                        in_reply_to: Some(id),
++                        method: message.method,
++                        ..OutsideOut::default()
++                    };
++                }
++                let asked = asked.flatten();
++                if self.page_calls.contains(&id) {
++                    let mut method = message.method;
++                    let mut body = message.body;
++                    let valid = match method.as_str() {
++                        ERROR => {
++                            body.len() <= MAX_PAGE_BYTES && psio::from_pssz::<String>(&body).is_ok()
++                        }
++                        "ok" | NEXT => asked.as_ref().is_some_and(|(app, method)| {
++                            self.plugins
++                                .get(app)
++                                .is_some_and(|p| p.check_page_result(method, &body).is_ok())
++                        }),
++                        _ => false,
++                    };
++                    if !valid {
++                        if method == NEXT {
++                            self.broker.cancel_as(&message.to, id);
++                            self.calls.remove(&id);
++                            self.broker.forget_shown(id);
++                        }
++                        method = ERROR.to_string();
++                        body = psio::to_pssz(&"invalid packed page reply".to_string());
++                    }
++                    if method != NEXT {
++                        self.page_calls.remove(&id);
++                    }
++                    return OutsideOut {
++                        to: message.to,
++                        from: message.from,
++                        in_reply_to: Some(id),
++                        method,
++                        packed: Some(keep_body(body)),
++                        ..OutsideOut::default()
++                    };
++                }
++                if self.packed.remove(&id) && message.method != ERROR {
++                    let mut result = OutsideOut {
++                        to: message.to,
++                        from: message.from,
++                        in_reply_to: Some(id),
++                        method: message.method,
++                        ..OutsideOut::default()
++                    };
++                    if result.method != "ok"
++                        || message.body.len() > 2_097_152
++                        || !asked.is_some_and(|(app, method)| {
++                            self.plugins.get(&app).is_some_and(|p| {
++                                p.check_peer_result(&method, &message.body).is_ok()
++                            })
++                        })
++                    {
++                        result.method = ERROR.to_string();
++                        result.json = quoted("invalid peer callback result");
++                        self.calls.remove(&id);
++                    } else {
++                        result.packed = Some(BytesAt {
++                            ptr: message.body.as_ptr() as u32,
++                            len: message.body.len() as u32,
++                        });
++                        ANSWERS.with(|kept| kept.borrow_mut().push(message.body));
++                    }
++                    return result;
++                }
+                 if message.method == ERROR {
+                     let why = psio::from_pssz::<String>(&message.body)
+                         .unwrap_or_else(|_| "failed".to_string());
+@@ -499,6 +593,7 @@ impl State {
+             json,
+             live: None,
+             beside,
++            packed: None,
+         }
+     }
+
+@@ -513,6 +608,27 @@ impl State {
+                 break;
+             }
+             for message in said {
++                if message.in_reply_to.is_none() {
++                    let app = psibase_client_plugin::envelope::app_of(&message.to);
++                    if self.packed_events.contains(app) {
++                        if self.plugins.get(app).is_some_and(|p| {
++                            p.check_page_event(&message.method, &message.body).is_ok()
++                        }) {
++                            outcome.outside.push(OutsideOut {
++                                to: message.to,
++                                from: message.from,
++                                method: message.method,
++                                packed: Some(keep_body(message.body)),
++                                ..OutsideOut::default()
++                            });
++                        } else {
++                            self.broker
++                                .log
++                                .push(format!("{app}: dropped invalid page event"));
++                        }
++                        continue;
++                    }
++                }
+                 let out = self.outside(message);
+                 outcome.outside.push(out);
+             }
+@@ -546,8 +662,9 @@ pub extern "C" fn alloc(len: usize) -> *mut u8 {
+
+ /// During the import `deliver`: one envelope the module sent.
+ #[no_mangle]
+-pub unsafe extern "C" fn sent(ptr: *const u8, len: usize) {
+-    let bytes = std::slice::from_raw_parts(ptr, len).to_vec();
++pub unsafe extern "C" fn sent(ptr: *mut u8, len: usize) {
++    // Each outgoing envelope is a fresh alloc in broker.ts, transferred once.
++    let bytes = Vec::from_raw_parts(ptr, len, len.max(1));
+     SENT.with(|s| s.borrow_mut().push(bytes));
+ }
+
+@@ -579,6 +696,9 @@ pub unsafe extern "C" fn start(
+             presenting: HashMap::new(),
+             live: LiveCalls::default(),
+             beside: HashSet::new(),
++            packed: HashSet::new(),
++            page_calls: HashSet::new(),
++            packed_events: HashSet::new(),
+         })
+     });
+ }
+@@ -818,6 +938,7 @@ pub unsafe extern "C" fn cancel(app: *const u8, app_len: usize, request: u64, no
+             state.broker.cancel_as(&view_address(&app), request);
+             state.calls.remove(&request);
+             state.beside.remove(&request);
++            state.page_calls.remove(&request);
+             state.broker.forget_shown(request);
+         }
+         state.settle(now, Outcome::default())
+@@ -921,6 +1042,12 @@ fn request(
+         });
+     }
+     with(|state| {
++        if peer_callback(&method) {
++            return give(&Outcome {
++                error: Some("background callback belongs to Supervisor".into()),
++                ..Outcome::default()
++            });
++        }
+         let with_bytes = beside.is_some();
+         let body = match state.plugins.get(&app) {
+             None => Err(format!("{app} has no client plugin here")),
+@@ -944,7 +1071,7 @@ fn request(
+                 if shown {
+                     state.broker.show_others_for(request);
+                 }
+-                state.calls.insert(request, (app, method));
++                state.calls.insert(request, Some((app, method)));
+                 if with_bytes {
+                     state.beside.insert(request);
+                 }
+@@ -960,6 +1087,284 @@ fn request(
+     })
+ }
+
++/// A packed request is still a call by the app's own view. The page cannot
++/// set an origin, a target address, an authority, or a host envelope.
++#[no_mangle]
++pub unsafe extern "C" fn page_call(
++    app: *mut u8,
++    app_len: usize,
++    method: *mut u8,
++    method_len: usize,
++    ptr: *mut u8,
++    len: usize,
++    shown: u32,
++    now: u64,
++) -> u64 {
++    let app = String::from_utf8(Vec::from_raw_parts(app, app_len, app_len.max(1)));
++    let method = String::from_utf8(Vec::from_raw_parts(method, method_len, method_len.max(1)));
++    let body = Vec::from_raw_parts(ptr, len, len.max(1));
++    with(|state| {
++        let fail = |msg: String| {
++            give(&Outcome {
++                error: Some(msg),
++                ..Outcome::default()
++            })
++        };
++        let (Ok(app), Ok(method)) = (app, method) else {
++            return fail("invalid page address".into());
++        };
++        if !crate::broker::valid_app(&app) {
++            return fail("invalid page app".into());
++        }
++        let Some(plugin) = state.plugins.get(&app) else {
++            return fail(format!("{app} has no client plugin here"));
++        };
++        if let Err(e) = plugin.check_page_request(&method, &body) {
++            return fail(format!("{e:#}"));
++        }
++        state.broker.set_now(now);
++        let request = state
++            .broker
++            .request_as(&view_address(&app), &app, &method, body);
++        if shown != 0 {
++            state.broker.show_others_for(request);
++        }
++        state.calls.insert(request, Some((app, method)));
++        state.page_calls.insert(request);
++        state.settle(
++            now,
++            Outcome {
++                request,
++                ..Outcome::default()
++            },
++        )
++    })
++}
++
++fn keep_body(body: Vec<u8>) -> BytesAt {
++    let span = BytesAt {
++        ptr: body.as_ptr() as u32,
++        len: body.len() as u32,
++    };
++    ANSWERS.with(|kept| kept.borrow_mut().push(body));
++    span
++}
++
++/// Opt-in so older hosts using listen() keep their existing representation.
++#[no_mangle]
++pub unsafe extern "C" fn listen_packed(app: *mut u8, app_len: usize) {
++    let Ok(app) = String::from_utf8(Vec::from_raw_parts(app, app_len, app_len.max(1))) else {
++        return;
++    };
++    STATE.with(|state| {
++        if let Some(state) = state.borrow_mut().as_mut() {
++            state.broker.listen(&app);
++            state.packed_events.insert(app);
++        }
++    })
++}
++
++/// Only for a legacy page subscribed to this event. Returns a borrowed
++/// UTF-8 range in OUT, never a host request and never re-enters a plugin.
++#[no_mangle]
++pub unsafe extern "C" fn event_json(
++    app: *mut u8,
++    app_len: usize,
++    method: *mut u8,
++    method_len: usize,
++    ptr: *mut u8,
++    len: usize,
++) -> u64 {
++    let app = String::from_utf8(Vec::from_raw_parts(app, app_len, app_len.max(1)));
++    let method = String::from_utf8(Vec::from_raw_parts(method, method_len, method_len.max(1)));
++    let body = Vec::from_raw_parts(ptr, len, len.max(1));
++    let json = STATE
++        .with(|state| {
++            let state = state.borrow();
++            let plugin = state.as_ref()?.plugins.get(app.as_ref().ok()?)?;
++            (len <= MAX_PAGE_BYTES)
++                .then(|| plugin.event_args_json(method.as_deref().unwrap_or(""), &body))
++        })
++        .unwrap_or_else(|| "null".to_owned());
++    OUT.with(|out| {
++        *out.borrow_mut() = json.into_bytes();
++        let out = out.borrow();
++        ((out.as_ptr() as u64) << 32) | out.len() as u64
++    })
++}
++
++/// Only the trusted host can dispatch an authenticated peer callback.
++/// All three byte ranges are transferred from alloc.
++#[no_mangle]
++pub unsafe extern "C" fn peer_call(
++    app: *mut u8,
++    app_len: usize,
++    method: *mut u8,
++    method_len: usize,
++    ptr: *mut u8,
++    len: usize,
++    now: u64,
++) -> u64 {
++    let app = text(app, app_len);
++    let method = text(method, method_len);
++    let body = Vec::from_raw_parts(ptr, len, len.max(1));
++    with(|state| {
++        let fail = |msg: &str| {
++            give(&Outcome {
++                error: Some(msg.into()),
++                ..Outcome::default()
++            })
++        };
++        if !crate::broker::valid_app(&app) || !peer_callback(&method) || len > 2_097_152 {
++            return fail("invalid peer call");
++        }
++        let Some(plugin) = state.plugins.get(&app) else {
++            return fail("missing peer plugin");
++        };
++        if let Err(e) = plugin.check_request(&method, &body) {
++            return fail(&e.to_string());
++        }
++        state.broker.set_now(now);
++        let request = state
++            .broker
++            .request_as(&format!("{app}/peer/view"), &app, &method, body);
++        state.calls.insert(request, Some((app, method)));
++        state.packed.insert(request);
++        state.settle(
++            now,
++            Outcome {
++                request,
++                ..Outcome::default()
++            },
++        )
++    })
++}
++
++/// A synthetic refresh uses ordinary view authority and the receiving plugin's schema.
++/// Both buffers are transferred from alloc by Broker.sharedChanged.
++#[no_mangle]
++pub unsafe extern "C" fn shared_changed(
++    app: *mut u8,
++    app_len: usize,
++    ptr: *mut u8,
++    len: usize,
++    now: u64,
++) -> u64 {
++    let app = Vec::from_raw_parts(app, app_len, app_len.max(1));
++    let body = Vec::from_raw_parts(ptr, len, len.max(1));
++    let Ok(app) = String::from_utf8(app) else {
++        return give(&Outcome {
++            error: Some("invalid app".into()),
++            ..Outcome::default()
++        });
++    };
++    with(|state| {
++        let method = "shared_changed";
++        let Some(plugin) = state.plugins.get(&app) else {
++            return give(&Outcome {
++                error: Some(format!("{app} has no client plugin here")),
++                ..Outcome::default()
++            });
++        };
++        if let Err(e) = plugin.check_request(method, &body) {
++            return give(&Outcome {
++                error: Some(e.to_string()),
++                ..Outcome::default()
++            });
++        }
++        state.broker.set_now(now);
++        let request = state
++            .broker
++            .request_as(&view_address(&app), &app, method, body);
++        state.calls.insert(request, None);
++        state.settle(
++            now,
++            Outcome {
++                request,
++                ..Outcome::default()
++            },
++        )
++    })
++}
++
++/// A service reply can answer only its matching outstanding method. A
++/// malformed answer consumes the request once and fails it closed.
++#[no_mangle]
++pub unsafe extern "C" fn service_reply(
++    id: u64,
++    failed: u32,
++    ptr: *mut u8,
++    len: usize,
++    now: u64,
++) -> u64 {
++    binary_reply(
++        id,
++        failed,
++        Vec::from_raw_parts(ptr, len, len.max(1)),
++        now,
++        false,
++    )
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn table_reply(
++    id: u64,
++    failed: u32,
++    ptr: *mut u8,
++    len: usize,
++    now: u64,
++) -> u64 {
++    binary_reply(
++        id,
++        failed,
++        Vec::from_raw_parts(ptr, len, len.max(1)),
++        now,
++        true,
++    )
++}
++
++fn binary_reply(id: u64, failed: u32, body: Vec<u8>, now: u64, table: bool) -> u64 {
++    with(|state| {
++        let (kind, belongs, validate): (
++            &str,
++            fn(&str) -> bool,
++            fn(&str, Vec<u8>) -> Option<Vec<u8>>,
++        ) = if table {
++            ("table", table_wire::is_table, table_wire::reply)
++        } else {
++            ("service", service_wire::is_service, service_wire::reply)
++        };
++        if let Some(method) = state.host_calls.get(&id).filter(|m| belongs(m)).cloned() {
++            // Each successful update keeps its subscription open. Errors,
++            // malformed results and cancellation all consume it exactly once.
++            let streaming = method == "subscribe" && failed == 0;
++            if !streaming {
++                state.host_calls.remove(&id);
++            }
++            if failed != 0 {
++                if psio::validate_pssz::<String>(&body).is_ok() {
++                    state.broker.host_reply(id, ERROR, body);
++                } else {
++                    state.broker.host_fail(id, &format!("invalid {kind} error"));
++                }
++            } else if let Some(reply) = validate(&method, body) {
++                let answer = if streaming {
++                    psibase_client_plugin::envelope::NEXT
++                } else {
++                    psibase_client_plugin::envelope::OK
++                };
++                state.broker.host_reply(id, answer, reply);
++            } else {
++                state.host_calls.remove(&id);
++                state
++                    .broker
++                    .host_fail(id, &format!("invalid {kind} result"));
++            }
++        }
++        state.settle(now, Outcome::default())
++    })
++}
++
+ #[no_mangle]
+ pub unsafe extern "C" fn host_reply(
+     id: u64,
+@@ -974,6 +1379,9 @@ pub unsafe extern "C" fn host_reply(
+         let Some(asked) = state.host_calls.get(&id).cloned() else {
+             return state.settle(now, Outcome::default());
+         };
++        if table_wire::is_table(&asked) || service_wire::is_service(&asked) {
++            return state.settle(now, Outcome::default());
++        }
+         if method != psibase_client_plugin::envelope::NEXT {
+             state.host_calls.remove(&id);
+         }
+@@ -999,12 +1407,6 @@ pub unsafe extern "C" fn host_reply(
+             state.broker.host_fail(id, &why);
+             return state.settle(now, Outcome::default());
+         }
+-        // `submit` is the broker's word for the plugin's `submit` or `tx_submit`: both give `Applied`.
+-        let asked = if asked == SUBMIT {
+-            "tx_submit".to_string()
+-        } else {
+-            asked
+-        };
+         match state.host.result_body(&asked, &json) {
+             Ok(body) => {
+                 state.broker.host_reply(id, &method, body);
+diff --git a/rust/psibase_client_plugin/src/call.rs b/rust/psibase_client_plugin/src/call.rs
+index 30423a53e3b978f0681501dd9c313ef1c29bc638..2b07e02059df94f809d7cf8e318c39ebb041a6a2 100644
+--- a/rust/psibase_client_plugin/src/call.rs
++++ b/rust/psibase_client_plugin/src/call.rs
+@@ -6,10 +6,12 @@
+ //! unpacked result), [`Streaming`] (a request answered more than once) and
+ //! [`Notify`] (an event; nothing comes back).
+
++use crate::envelope::Payload;
+ use crate::rt::{self, Taken};
+ use crate::{Error, Result};
+ use psio::interface::{Caller, Method};
+-use psio::pssz::PsszResult;
++use psio::pssz::{PsszPack, PsszResult, PsszValidate};
++use psio::{Pssz, PsszView};
+ use std::borrow::Cow;
+ use std::cell::{Cell, RefCell};
+ use std::future::Future;
+@@ -17,6 +19,44 @@ use std::pin::Pin;
+ use std::rc::Rc;
+ use std::task::{Context, Poll, Waker};
+
++/// An immutable checked reply. Its views borrow the incoming allocation
++/// and stay valid until the buffer is dropped, including across awaits.
++#[derive(Debug)]
++pub struct ReadBuffer<T> {
++    payload: Payload,
++    ty: std::marker::PhantomData<T>,
++}
++
++impl<T: PsszPack<Pssz> + PsszValidate<Pssz>> ReadBuffer<T> {
++    pub(crate) fn checked(payload: Payload) -> PsszResult<Self> {
++        PsszView::<T>::new(&payload)?;
++        Ok(Self {
++            payload,
++            ty: std::marker::PhantomData,
++        })
++    }
++
++    /// Validate and keep these bytes for in-place reads.
++    pub fn from_bytes(bytes: Vec<u8>) -> PsszResult<Self> {
++        Self::checked(Payload::whole(bytes))
++    }
++}
++
++impl<T> ReadBuffer<T> {
++    /// Read fields directly from the already checked reply.
++    pub fn view(&self) -> PsszView<'_, T> {
++        PsszView::trusted(self.bytes())
++    }
++
++    pub fn bytes(&self) -> &[u8] {
++        &self.payload
++    }
++
++    pub fn into_bytes(self) -> Vec<u8> {
++        self.payload.into_vec()
++    }
++}
++
+ /// Calls to one address, each a request that is awaited.
+ #[derive(Debug, Clone)]
+ pub struct Remote {
+@@ -46,16 +86,24 @@ impl Remote {
+     pub fn call_raw(&self, method: &str, body: Vec<u8>) -> Call<Vec<u8>> {
+         Call {
+             request: rt::send_request(&self.to, method, body, self.timeout_ms),
+-            decode: raw,
++            decode: |body| Ok(body.into_vec()),
+             done: false,
+         }
+     }
++    /// Call a typed method and borrow its result fields from one checked buffer.
++    pub fn call_view<M: Method>(&self, args: M) -> Call<ReadBuffer<M::Result>>
++    where
++        M::Result: PsszPack<Pssz> + PsszValidate<Pssz>,
++    {
++        self.call_as(args, ReadBuffer::checked)
++    }
++
+     /// A method's call whose packed result is read by `decode`: for a
+     /// function of this crate that gives a method's result as another type.
+     pub(crate) fn call_as<M: Method, R>(
+         &self,
+         args: M,
+-        decode: fn(&[u8]) -> PsszResult<R>,
++        decode: fn(Payload) -> PsszResult<R>,
+     ) -> Call<R> {
+         Call {
+             request: rt::send_request(&self.to, M::NAME, psio::to_pssz(&args), self.timeout_ms),
+@@ -65,17 +113,13 @@ impl Remote {
+     }
+ }
+
+-fn raw(bytes: &[u8]) -> PsszResult<Vec<u8>> {
+-    Ok(bytes.to_vec())
+-}
+-
+ impl Caller for Remote {
+     type Output<R> = Call<R>;
+     fn call<M: Method>(&self, args: M) -> Call<M::Result> {
+         let request = rt::send_request(&self.to, M::NAME, psio::to_pssz(&args), self.timeout_ms);
+         Call {
+             request,
+-            decode: M::result_from_pssz,
++            decode: |body| M::result_from_pssz(&body),
+             done: false,
+         }
+     }
+@@ -88,7 +132,7 @@ impl Caller for Remote {
+ #[must_use = "a call does nothing useful unless awaited"]
+ pub struct Call<R> {
+     request: u64,
+-    decode: fn(&[u8]) -> PsszResult<R>,
++    decode: fn(Payload) -> PsszResult<R>,
+     done: bool,
+ }
+
+@@ -113,7 +157,7 @@ impl<R> Future for Call<R> {
+                 self.done = true;
+                 rt::forget(self.request);
+                 let (_, result) = rt::outcome(reply);
+-                Poll::Ready(result.and_then(|body| (self.decode)(&body).map_err(Error::from)))
++                Poll::Ready(result.and_then(|body| (self.decode)(body).map_err(Error::from)))
+             }
+         }
+     }
+@@ -142,17 +186,22 @@ impl Streaming {
+             timeout_ms: rt::DEFAULT_TIMEOUT_MS,
+         }
+     }
++
++    /// Subscribe to a typed method. Each item retains its own checked frame.
++    pub fn call_view<M: Method>(&self, args: M) -> Stream<ReadBuffer<M::Result>>
++    where
++        M::Result: PsszPack<Pssz> + PsszValidate<Pssz>,
++    {
++        let request = rt::send_request(&self.to, M::NAME, psio::to_pssz(&args), self.timeout_ms);
++        Stream::of(request, ReadBuffer::checked)
++    }
+ }
+
+ impl Caller for Streaming {
+     type Output<R> = Stream<R>;
+     fn call<M: Method>(&self, args: M) -> Stream<M::Result> {
+         let request = rt::send_request(&self.to, M::NAME, psio::to_pssz(&args), self.timeout_ms);
+-        Stream {
+-            request,
+-            decode: M::result_from_pssz,
+-            ended: false,
+-        }
++        Stream::of(request, |body| M::result_from_pssz(&body))
+     }
+ }
+
+@@ -160,14 +209,14 @@ impl Caller for Streaming {
+ /// The time limit is on the first item only.
+ pub struct Stream<R> {
+     request: u64,
+-    decode: fn(&[u8]) -> PsszResult<R>,
++    decode: fn(Payload) -> PsszResult<R>,
+     ended: bool,
+ }
+
+ impl<R> Stream<R> {
+     /// The items of the request `request`, already sent.
+     #[inline]
+-    pub(crate) fn of(request: u64, decode: fn(&[u8]) -> PsszResult<R>) -> Stream<R> {
++    pub(crate) fn of(request: u64, decode: fn(Payload) -> PsszResult<R>) -> Stream<R> {
+         Stream {
+             request,
+             decode,
+@@ -213,7 +262,7 @@ impl<R> Future for Next<'_, R> {
+                 }
+                 rt::clear_deadline(stream.request);
+                 Poll::Ready(Some(
+-                    result.and_then(|body| (stream.decode)(&body).map_err(Error::from)),
++                    result.and_then(|body| (stream.decode)(body).map_err(Error::from)),
+                 ))
+             }
+         }
+diff --git a/rust/psibase_client_plugin/src/envelope.rs b/rust/psibase_client_plugin/src/envelope.rs
+index 367b576c2557e8100fcf1c345b03d480ed0c9af2..21fb414b2fbf1aa16b617f7a30c205e5f74dd8ce 100644
+--- a/rust/psibase_client_plugin/src/envelope.rs
++++ b/rust/psibase_client_plugin/src/envelope.rs
+@@ -1,6 +1,7 @@
+ //! The one message that crosses a module's boundary, in either direction.
+
+-use psio::{PsszPack, PsszUnpack};
++use psio::pssz::PsszResult;
++use psio::{PsszPack, PsszUnpack, PsszView};
+
+ /// Every message between a client plugin, a view and the broker.
+ ///
+@@ -16,7 +17,7 @@ use psio::{PsszPack, PsszUnpack};
+ ///
+ /// The last two members are additions to the seven of the design: optional,
+ /// at the end, so an older reader skips them.
+-#[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack)]
++#[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, psio::PsszView)]
+ pub struct Envelope {
+     /// Which start of which module this message is for (in) or from (out).
+     pub instance: u64,
+@@ -34,6 +35,81 @@ pub struct Envelope {
+     pub origin: Option<String>,
+ }
+
++/// A received allocation with a payload inside the validated frame.
++#[derive(Debug)]
++pub(crate) struct Payload {
++    storage: Vec<u8>,
++    start: usize,
++}
++
++impl Payload {
++    pub(crate) fn whole(storage: Vec<u8>) -> Self {
++        Self { storage, start: 0 }
++    }
++
++    pub(crate) fn retain(mut self, span: std::ops::Range<usize>) -> Self {
++        self.storage.truncate(self.start + span.end);
++        self.start += span.start;
++        self
++    }
++
++    pub(crate) fn into_vec(mut self) -> Vec<u8> {
++        if self.start != 0 {
++            self.storage.copy_within(self.start.., 0);
++            self.storage.truncate(self.storage.len() - self.start);
++        }
++        self.storage
++    }
++}
++
++impl std::ops::Deref for Payload {
++    type Target = [u8];
++
++    fn deref(&self) -> &[u8] {
++        &self.storage[self.start..]
++    }
++}
++
++pub(crate) fn span_of(bytes: &[u8], field: &[u8]) -> std::ops::Range<usize> {
++    if field.is_empty() {
++        return 0..0;
++    }
++    let start = field.as_ptr() as usize - bytes.as_ptr() as usize;
++    start..start + field.len()
++}
++
++impl Envelope {
++    /// Validate a packed message and reuse its allocation for the owned body.
++    pub fn from_packed(bytes: Vec<u8>) -> PsszResult<Self> {
++        let view = PsszView::<Self>::new(&bytes)?;
++        let (mut envelope, span) = Self::header(view)?;
++        envelope.body = Payload::whole(bytes).retain(span).into_vec();
++        Ok(envelope)
++    }
++
++    pub(crate) fn header(view: PsszView<'_, Self>) -> PsszResult<(Self, std::ops::Range<usize>)> {
++        let span = span_of(view.bytes(), view.body().bytes());
++        Ok((
++            Self {
++                instance: view.instance().get(),
++                request: view.request().get(),
++                in_reply_to: view.in_reply_to().get().map(|id| id.get()),
++                from: view.from().view()?.to_owned(),
++                to: view.to().view()?.to_owned(),
++                method: view.method().view()?.to_owned(),
++                body: Vec::new(),
++                on_behalf_of: view.on_behalf_of().get().map(|id| id.get()),
++                origin: view
++                    .origin()
++                    .get()
++                    .map(|s| s.view().map(str::to_owned))
++                    .transpose()?,
++            },
++            span,
++        ))
++    }
++}
++
+ /// The broker's own services.
+ pub const HOST: &str = "host";
+ /// The vault: where the user's keys are. Named here so that it can be
+diff --git a/rust/psibase_client_plugin/src/host.rs b/rust/psibase_client_plugin/src/host.rs
+index 17453138f5c368d779e9f1ae247abf49ff19804b..08bcff54716545fd427a4dd5f4e21a77f4676b91 100644
+--- a/rust/psibase_client_plugin/src/host.rs
++++ b/rust/psibase_client_plugin/src/host.rs
+@@ -2,10 +2,10 @@
+ //! the device, as typed async calls. This is the whole of a client plugin's
+ //! reach outside its own memory.
+
+-use crate::call::{Call, Remote, Stream, Streaming};
++use crate::call::{Call, ReadBuffer, Remote, Stream, Streaming};
+ use crate::envelope::HOST;
+ use crate::names::AccountNumber;
+-use crate::page::{Connection, Page};
++use crate::page::{Connection, Page, ScanConnection, ScanPage};
+ use crate::store::Write;
+ use crate::Result;
+ use psio::{JsonText, PsszPack, PsszUnpack, ToPsszSchema};
+@@ -133,7 +133,18 @@ pub struct Update {
+ /// [`Transaction::add_for`] ([`fronted_method`]); the broker stamps it
+ /// with that service only if this plugin's app is its front, and refuses
+ /// it otherwise.
+-#[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
++#[derive(
++    Debug,
++    Clone,
++    Default,
++    PartialEq,
++    Eq,
++    PsszPack,
++    PsszUnpack,
++    psio::PsszView,
++    ToPsszSchema,
++    JsonText,
++)]
+ pub struct Action {
+     pub method: String,
+     pub data: Vec<u8>,
+@@ -203,7 +214,18 @@ impl Applied {
+ /// The verify service is constrained by the host, not by the plugin: an
+ /// app's plugin may name only its own account or an account installed by
+ /// the same package as the app, and never one of the chain's key verifiers.
+-#[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
++#[derive(
++    Debug,
++    Clone,
++    Default,
++    PartialEq,
++    Eq,
++    PsszPack,
++    PsszUnpack,
++    psio::PsszView,
++    ToPsszSchema,
++    JsonText,
++)]
+ pub struct Evidence {
+     /// The account of a verify service.
+     pub verify_service: String,
+@@ -240,11 +262,19 @@ pub const KEY_VERIFIERS: &[&str] = &["verify-k1", "verify-r1", "verify-br1", "ve
+ /// Why evidence is out of bounds, in words; `None`: within them. The
+ /// broker checks this, and the host once more before it signs.
+ pub fn evidence_out_of_bounds(evidence: &[Evidence]) -> Option<String> {
+-    if evidence.len() > MAX_EVIDENCE {
++    evidence_refs_out_of_bounds(evidence.iter())
++}
++
++/// Check evidence held in separate lists without copying claim or proof bytes.
++pub fn evidence_refs_out_of_bounds<'a>(
++    evidence: impl Iterator<Item = &'a Evidence> + Clone,
++) -> Option<String> {
++    if evidence.clone().take(MAX_EVIDENCE + 1).count() > MAX_EVIDENCE {
+         return Some(format!(
+             "a transaction carries at most {MAX_EVIDENCE} pieces of evidence"
+         ));
+     }
++    let mut total = 0;
+     for piece in evidence {
+         if piece.claim.is_empty() || piece.claim.len() > MAX_CLAIM {
+             return Some(format!("a claim is 1 to {MAX_CLAIM} bytes"));
+@@ -252,13 +282,9 @@ pub fn evidence_out_of_bounds(evidence: &[Evidence]) -> Option<String> {
+         if piece.proof.len() > MAX_PROOF {
+             return Some(format!("a proof is at most {MAX_PROOF} bytes"));
+         }
++        total += piece.proof.len();
+     }
+-    if evidence
+-        .iter()
+-        .map(|piece| piece.proof.len())
+-        .sum::<usize>()
+-        > MAX_PROOFS_TOTAL
+-    {
++    if total > MAX_PROOFS_TOTAL {
+         return Some(format!(
+             "the proofs of one transaction are at most {MAX_PROOFS_TOTAL} bytes together"
+         ));
+@@ -354,6 +380,7 @@ crate::interface! {
+         fn dismiss_to(request: String, asker: String, back: String);
+         fn table_get(table: String, key: Vec<u8>) -> Option<Vec<u8>>;
+         fn table_range(table: String, page: Page) -> Connection<Vec<u8>>;
++        fn table_scan(table: String, page: ScanPage) -> ScanConnection;
+         fn table_apply(writes: Vec<Write>) -> bool;
+         // ---- the user's own files (see [`pick_files`]); a host without
+         // them answers "no such method" ----
+@@ -1193,7 +1220,7 @@ pub fn account_of(spelling: &str) -> Call<Option<AccountNumber>> {
+         api::args::account_of {
+             spelling: spelling.to_string(),
+         },
+-        account_of_result,
++        |body| account_of_result(&body),
+     )
+ }
+
+@@ -1278,9 +1305,29 @@ pub fn read_at(query: impl Into<String>, at_least: u32) -> Call<crate::stamp::St
+
+ /// A query in another form (a compiled query, say): the answer's bytes.
+ pub fn query_as(content_type: impl Into<String>, body: Vec<u8>) -> Call<Vec<u8>> {
+-    proxy().query(Query {
++    let request = Query {
+         content_type: content_type.into(),
+         body,
++    };
++    Remote::new(HOST).call_as(api::args::query { request }, |bytes| {
++        psio::PsszView::<Vec<u8>>::new(&bytes)?;
++        Ok(bytes.into_vec())
++    })
++}
++
++/// A prepared query whose answer is a packed `T`. Validate the answer
++/// before reading fields through the buffer's borrowed view.
++pub fn query_view<T>(content_type: impl Into<String>, body: Vec<u8>) -> Call<ReadBuffer<T>>
++where
++    T: psio::pssz::PsszPack<psio::Pssz> + psio::pssz::PsszValidate<psio::Pssz>,
++{
++    let request = Query {
++        content_type: content_type.into(),
++        body,
++    };
++    Remote::new(HOST).call_as(api::args::query { request }, |bytes| {
++        psio::PsszView::<Vec<u8>>::new(&bytes)?;
++        ReadBuffer::checked(bytes)
+     })
+ }
+
+diff --git a/rust/psibase_client_plugin/src/lib.rs b/rust/psibase_client_plugin/src/lib.rs
+index bf6f6b6b50e3f4689848924d58b0194b7bda3891..da6ef221f21ecc072e87cd1fb4132eef7c0294f5 100644
+--- a/rust/psibase_client_plugin/src/lib.rs
++++ b/rust/psibase_client_plugin/src/lib.rs
+@@ -56,7 +56,7 @@ pub mod store;
+ pub mod table;
+ pub mod term;
+
+-pub use call::{Call, Notify, Remote, Signal, Stream, Streaming, Watcher};
++pub use call::{Call, Notify, ReadBuffer, Remote, Signal, Stream, Streaming, Watcher};
+ pub use envelope::Envelope;
+ pub use names::AccountNumber;
+
+@@ -97,9 +97,9 @@ pub const CONTRACT: u32 = 1;
+ /// A client carries a stream only from a module of this contract and only
+ /// to one; a module of [`CONTRACT`] is run as before.
+ pub const CONTRACT_STREAMS: u32 = 2;
+-pub use page::{Connection, Edge, Page, PageInfo};
++pub use page::{Connection, Edge, Page, PageInfo, ScanPage};
+ pub use rt::{log, now_ms, spawn, Incoming, LocalFuture};
+-pub use table::{Batch, Row, Table};
++pub use table::{Batch, PageBuffer, Row, RowBuffer, Table};
+
+ #[doc(hidden)]
+ pub use paste;
+diff --git a/rust/psibase_client_plugin/src/live.rs b/rust/psibase_client_plugin/src/live.rs
+index 5e8b39f586bde2026ecc3444cb1854b2d14b262b..89b929b7b1d31ebf06bf056078270bed91e45b97 100644
+--- a/rust/psibase_client_plugin/src/live.rs
++++ b/rust/psibase_client_plugin/src/live.rs
+@@ -30,7 +30,7 @@
+
+ use crate::envelope::{CANCEL, HOST};
+ use crate::rt::{self, Incoming};
+-use crate::{Result, Signal, Stream};
++use crate::{ReadBuffer, Result, Signal, Stream};
+ use psio::pssz::Pssz;
+ use psio::{JsonText, PsszPack, PsszUnpack, ToPsszSchema};
+ use std::future::Future;
+@@ -45,7 +45,18 @@ pub const METHOD: &str = "live";
+ pub const MAX_ITEM_BYTES: usize = 8 * 1024 * 1024;
+
+ /// One answer of a live query.
+-#[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
++#[derive(
++    Debug,
++    Clone,
++    Default,
++    PartialEq,
++    Eq,
++    PsszPack,
++    PsszUnpack,
++    psio::PsszView,
++    ToPsszSchema,
++    JsonText,
++)]
+ pub struct Live {
+     /// The block the answer is as of.
+     pub block: u32,
+@@ -83,28 +94,45 @@ where
+         let changed = signal.wait();
+         let item = psio::to_pssz(&evaluate().await?);
+         if last.as_ref() != Some(&item) {
+-            rt::next(item.clone())?;
+-            last = Some(item);
++            last = Some(rt::next_retained(item)?);
+         }
+         changed.await;
+     }
+ }
+
+-/// Opens a live query on the plugin of `app`: its answers, as they come.
+-/// Dropped before its end, the query is withdrawn.
+ #[inline]
+-pub fn open(app: &str, query: Vec<u8>) -> Stream<Live> {
+-    Stream::of(
+-        rt::send_request(
+-            app,
+-            METHOD,
+-            psio::to_pssz(&(query,)),
+-            rt::DEFAULT_TIMEOUT_MS,
+-        ),
+-        psio::from_pssz::<Live>,
++fn request(app: &str, query: Vec<u8>) -> u64 {
++    rt::send_request(
++        app,
++        METHOD,
++        psio::to_pssz(&(query,)),
++        rt::DEFAULT_TIMEOUT_MS,
+     )
+ }
+
++/// Open a live query with owned items. Use [`open_view`] to borrow fields.
++#[inline]
++pub fn open(app: &str, query: Vec<u8>) -> Stream<Live> {
++    Stream::of(request(app, query), |body| psio::from_pssz(&body))
++}
++
++/// Open a live query with a checked frame per item. A previous answer may
++/// stay borrowed while awaiting the next. Dropping the stream withdraws it.
++#[inline]
++pub fn open_view(app: &str, query: Vec<u8>) -> Stream<ReadBuffer<Live>> {
++    Stream::of(request(app, query), ReadBuffer::checked)
++}
++
++impl ReadBuffer<Live> {
++    /// Validate the selected result type and borrow its fields in place.
++    pub fn answer<T>(&self) -> Result<psio::PsszView<'_, T>>
++    where
++        T: psio::pssz::PsszPack<Pssz> + psio::pssz::PsszValidate<Pssz>,
++    {
++        Ok(psio::PsszView::new(self.view().answer().bytes())?)
++    }
++}
++
+ /// A live query that is kept open: see [`watch`]. Dropped, the query is
+ /// withdrawn and `each` is not called again.
+ #[must_use = "the query is withdrawn when this is dropped"]
+@@ -123,10 +151,25 @@ impl Drop for Watch {
+ /// failure, the client's, or the plugin ended it), and nothing after.
+ ///
+ /// A view keeps the [`Watch`] for as long as it shows the answer.
+-pub fn watch(app: &str, query: Vec<u8>, mut each: impl FnMut(Result<Live>) + 'static) -> Watch {
++pub fn watch(app: &str, query: Vec<u8>, each: impl FnMut(Result<Live>) + 'static) -> Watch {
++    watch_stream(open(app, query), each)
++}
++
++/// Like [`watch`], with checked answer buffers retained by the callback.
++pub fn watch_view(
++    app: &str,
++    query: Vec<u8>,
++    each: impl FnMut(Result<ReadBuffer<Live>>) + 'static,
++) -> Watch {
++    watch_stream(open_view(app, query), each)
++}
++
++fn watch_stream<T: 'static>(
++    mut stream: Stream<T>,
++    mut each: impl FnMut(Result<T>) + 'static,
++) -> Watch {
+     let closed = Signal::new();
+     let mut gone = closed.wait();
+-    let mut stream = open(app, query);
+     rt::spawn(async move {
+         loop {
+             let item = std::future::poll_fn(|cx| {
+diff --git a/rust/psibase_client_plugin/src/message.rs b/rust/psibase_client_plugin/src/message.rs
+index 580e949c20f0b45a2be275c6c4339362c50cdb7d..fc86c025d68dec60731e03d9c84372350d409455 100644
+--- a/rust/psibase_client_plugin/src/message.rs
++++ b/rust/psibase_client_plugin/src/message.rs
+@@ -47,7 +47,18 @@ pub const MAX_NAME: usize = 32;
+ pub const MAX_TYPES: usize = 256;
+
+ /// What every carrier carries.
+-#[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
++#[derive(
++    Debug,
++    Clone,
++    Default,
++    PartialEq,
++    Eq,
++    PsszPack,
++    PsszUnpack,
++    psio::PsszView,
++    ToPsszSchema,
++    JsonText,
++)]
+ pub struct MessageEnvelope {
+     /// The app whose schema names `type`: its account's name.
+     #[psio(max = 32)]
+@@ -209,17 +220,52 @@ pub fn entry(name: &str) -> String {
+     format!("message.{name}")
+ }
+
+-/// The header of an envelope: everything but what the body says. The
+-/// envelope is refused whole when it is not one.
+-pub fn open_envelope(bytes: &[u8]) -> Result<MessageEnvelope, MessageError> {
+-    let envelope =
+-        psio::from_pssz::<MessageEnvelope>(bytes).map_err(|_| MessageError::BadEnvelope)?;
++/// A carrier can route a message without copying the packed body. The
++/// envelope is validated here, and the receiving app checks the body.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub struct MessageView<'a> {
++    pub app: &'a str,
++    pub r#type: &'a str,
++    pub version: u32,
++    pub sealed: bool,
++    pub body: &'a [u8],
++    pub id: Option<u64>,
++}
++
++/// Borrow a checked envelope and its still-packed body.
++pub fn view_envelope(bytes: &[u8]) -> Result<MessageView<'_>, MessageError> {
++    let view =
++        psio::PsszView::<MessageEnvelope>::new(bytes).map_err(|_| MessageError::BadEnvelope)?;
++    let envelope = MessageView {
++        app: view.app().view().map_err(|_| MessageError::BadEnvelope)?,
++        r#type: view
++            .r#type()
++            .view()
++            .map_err(|_| MessageError::BadEnvelope)?,
++        version: view.version().get(),
++        sealed: view.sealed().get(),
++        body: view.body().bytes(),
++        id: view.id().get().map(|id| id.get()),
++    };
+     if envelope.app.is_empty() || envelope.r#type.is_empty() || envelope.version == 0 {
+         return Err(MessageError::BadEnvelope);
+     }
+     Ok(envelope)
+ }
+
++/// Materialize a checked envelope. Use [`view_envelope`] for routing.
++pub fn open_envelope(bytes: &[u8]) -> Result<MessageEnvelope, MessageError> {
++    let envelope = view_envelope(bytes)?;
++    Ok(MessageEnvelope {
++        app: envelope.app.to_owned(),
++        r#type: envelope.r#type.to_owned(),
++        version: envelope.version,
++        sealed: envelope.sealed,
++        body: envelope.body.to_vec(),
++        id: envelope.id,
++    })
++}
++
+ /// The bytes an envelope adds to a body of its type.
+ pub fn overhead(app: &str, name: &str) -> usize {
+     psio::to_pssz(&MessageEnvelope {
+@@ -339,12 +385,24 @@ pub trait Messages: Sized {
+
+     /// Checks an envelope's header against the declarations: this app's, a
+     /// type of the schema, sealed exactly where declared, within its
+-    /// maximum. THE ONE PLACE the clear/sealed rule is decided here.
++    /// maximum.
+     fn check(envelope: &MessageEnvelope) -> Result<&'static Declared, MessageError> {
++        Self::check_view(MessageView {
++            app: &envelope.app,
++            r#type: &envelope.r#type,
++            version: envelope.version,
++            sealed: envelope.sealed,
++            body: &envelope.body,
++            id: envelope.id,
++        })
++    }
++
++    /// The same checks on a borrowed envelope, before decoding its body.
++    fn check_view(envelope: MessageView<'_>) -> Result<&'static Declared, MessageError> {
+         if envelope.app != Self::APP {
+             return Err(MessageError::WrongApp);
+         }
+-        let name = envelope.r#type.as_str();
++        let name = envelope.r#type;
+         let declared =
+             Self::find(name).ok_or_else(|| MessageError::UnknownType(name.to_string()))?;
+         if declared.sealed && !envelope.sealed {
+@@ -421,26 +479,26 @@ fn body_json(
+ /// A sealed body reads as its container: what is inside is read with
+ /// [`describe_inside`], by whoever can open it.
+ pub fn describe(schema: &MessageSchema, bytes: &[u8]) -> Result<Described, MessageError> {
+-    let envelope = open_envelope(bytes)?;
++    let envelope = view_envelope(bytes)?;
+     if envelope.app != schema.app {
+         return Err(MessageError::WrongApp);
+     }
+-    let name = envelope.r#type.clone();
++    let name = envelope.r#type;
+     let of = schema
+         .messages
+         .iter()
+         .find(|of| of.inside.is_empty() && of.name == name)
+-        .ok_or_else(|| MessageError::UnknownType(name.clone()))?;
++        .ok_or_else(|| MessageError::UnknownType(name.to_owned()))?;
+     if of.sealed && !envelope.sealed {
+-        return Err(MessageError::SealedSentClear(name));
++        return Err(MessageError::SealedSentClear(name.to_owned()));
+     }
+     if !of.sealed && envelope.sealed {
+-        return Err(MessageError::ClearClaimsSealed(name));
++        return Err(MessageError::ClearClaimsSealed(name.to_owned()));
+     }
+-    let json = body_json(schema, of, &envelope.body)?;
++    let json = body_json(schema, of, envelope.body)?;
+     Ok(Described {
+-        app: envelope.app,
+-        r#type: envelope.r#type,
++        app: envelope.app.to_owned(),
++        r#type: name.to_owned(),
+         version: envelope.version,
+         sealed: envelope.sealed,
+         id: envelope.id,
+@@ -558,6 +616,12 @@ macro_rules! messages {
+                 }
+             }
+
++            fn open_with_id(bytes: &[u8]) -> ::core::result::Result<(Self, ::core::option::Option<u64>), $crate::message::MessageError> {
++                let envelope = $crate::message::view_envelope(bytes)?;
++                let declared = Self::check_view(envelope)?;
++                ::core::result::Result::Ok((Self::decode(declared.name, envelope.body)?, envelope.id))
++            }
++
+             fn decode(name: &str, body: &[u8]) -> ::core::result::Result<Self, $crate::message::MessageError> {
+                 match name {
+                     $( $wire => $crate::message::from_body::<$ty>($wire, body).map(Self::$variant), )+
+diff --git a/rust/psibase_client_plugin/src/message_calls.rs b/rust/psibase_client_plugin/src/message_calls.rs
+index 8f16dbd0df5e0bbe8c9f32cdcf68a5291f07713c..e15213b80f29e3eee503cf395713258afd728509 100644
+--- a/rust/psibase_client_plugin/src/message_calls.rs
++++ b/rust/psibase_client_plugin/src/message_calls.rs
+@@ -111,10 +111,10 @@ pub fn reply_of<M: Messages>(request: &str) -> Option<&'static str> {
+
+ /// Whether an envelope may go to a mailbox: a call's half may not.
+ pub fn mailable(bytes: &[u8]) -> Result<(), MessageError> {
+-    let envelope = crate::message::open_envelope(bytes)?;
++    let envelope = crate::message::view_envelope(bytes)?;
+     match envelope.id {
+         None => Ok(()),
+-        Some(_) => Err(MessageError::NotACall(envelope.r#type)),
++        Some(_) => Err(MessageError::NotACall(envelope.r#type.to_owned())),
+     }
+ }
+
+diff --git a/rust/psibase_client_plugin/src/page.rs b/rust/psibase_client_plugin/src/page.rs
+index 946cf6db641ecb2ecb1db7fc80fdf6b53b8e3f4d..f472baa1af3f9c49483509549ba77f26a58633da 100644
+--- a/rust/psibase_client_plugin/src/page.rs
++++ b/rust/psibase_client_plugin/src/page.rs
+@@ -12,7 +12,18 @@ pub const MAX_PAGE: u32 = 100;
+ /// Which page: `first` rows after the cursor `after`, or `last` rows before
+ /// the cursor `before`. A size is always given. Cursors are opaque: only
+ /// what an earlier answer handed out.
+-#[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
++#[derive(
++    Debug,
++    Clone,
++    Default,
++    PartialEq,
++    Eq,
++    PsszPack,
++    PsszUnpack,
++    psio::PsszView,
++    ToPsszSchema,
++    JsonText,
++)]
+ pub struct Page {
+     /// How many rows to return from the front of the list, or from after
+     /// the cursor `after`; at most 100. Not given together with `last`.
+@@ -58,20 +69,154 @@ impl Page {
+     /// The size and direction asked for: `(n, true)` from the front,
+     /// `(n, false)` from the back. Refuses a page with no size or with both.
+     pub fn size(&self) -> Result<(usize, bool)> {
+-        match (self.first, self.last) {
+-            (Some(n), None) => Ok((n.min(MAX_PAGE) as usize, true)),
+-            (None, Some(n)) => Ok((n.min(MAX_PAGE) as usize, false)),
+-            (None, None) => Err(Error::new("a page needs a size: `first` or `last`")),
+-            _ => Err(Error::new(
+-                "a page is `first` (+ `after`) or `last` (+ `before`), not both",
+-            )),
++        page_size(self.first, self.last)
++    }
++}
++
++fn page_size(first: Option<u32>, last: Option<u32>) -> Result<(usize, bool)> {
++    match (first, last) {
++        (Some(n), None) => Ok((n.min(MAX_PAGE) as usize, true)),
++        (None, Some(n)) => Ok((n.min(MAX_PAGE) as usize, false)),
++        (None, None) => Err(Error::new("a page needs a size: `first` or `last`")),
++        _ => Err(Error::new(
++            "a page is `first` (+ `after`) or `last` (+ `before`), not both",
++        )),
++    }
++}
++
++/// A bounded table scan. Both bounds are exclusive. A present empty
++/// byte string is a real key, distinct from a missing bound.
++#[derive(
++    Debug,
++    Clone,
++    Default,
++    PartialEq,
++    Eq,
++    PsszPack,
++    PsszUnpack,
++    psio::PsszView,
++    ToPsszSchema,
++    JsonText,
++)]
++pub struct ScanPage {
++    pub first: Option<u32>,
++    pub after: Option<Vec<u8>>,
++    pub last: Option<u32>,
++    pub before: Option<Vec<u8>>,
++}
++
++impl ScanPage {
++    pub fn first(n: u32) -> Self {
++        Self {
++            first: Some(n),
++            ..Self::default()
++        }
++    }
++
++    pub fn last(n: u32) -> Self {
++        Self {
++            last: Some(n),
++            ..Self::default()
+         }
+     }
++
++    pub fn size(&self) -> Result<(usize, bool)> {
++        page_size(self.first, self.last)
++    }
++}
++
++impl TryFrom<&Page> for ScanPage {
++    type Error = Error;
++    fn try_from(page: &Page) -> Result<Self> {
++        page.size()?;
++        let cursor = |text: &Option<String>| {
++            text.as_deref()
++                .filter(|c| !c.is_empty())
++                .map(key_of)
++                .transpose()
++        };
++        Ok(Self {
++            first: page.first,
++            after: cursor(&page.after)?,
++            last: page.last,
++            before: cursor(&page.before)?,
++        })
++    }
++}
++
++/// A table row and its binary key.
++#[derive(
++    Debug,
++    Clone,
++    Default,
++    PartialEq,
++    Eq,
++    PsszPack,
++    PsszUnpack,
++    psio::PsszView,
++    ToPsszSchema,
++    JsonText,
++)]
++pub struct ScanEdge {
++    pub node: Vec<u8>,
++    pub cursor: Vec<u8>,
++}
++
++/// Pagination flags and the binary keys at each end of the result.
++#[derive(
++    Debug,
++    Clone,
++    Default,
++    PartialEq,
++    Eq,
++    PsszPack,
++    PsszUnpack,
++    psio::PsszView,
++    ToPsszSchema,
++    JsonText,
++)]
++#[psio(rename_all = "camelCase")]
++pub struct ScanPageInfo {
++    pub has_next_page: bool,
++    pub has_previous_page: bool,
++    pub start_cursor: Vec<u8>,
++    pub end_cursor: Vec<u8>,
++}
++
++/// The packed response of a binary table scan.
++#[derive(
++    Debug,
++    Clone,
++    Default,
++    PartialEq,
++    Eq,
++    PsszPack,
++    PsszUnpack,
++    psio::PsszView,
++    ToPsszSchema,
++    JsonText,
++)]
++#[psio(rename_all = "camelCase")]
++pub struct ScanConnection {
++    pub edges: Vec<ScanEdge>,
++    pub page_info: ScanPageInfo,
++    pub block: u32,
+ }
+
+ /// Where a page stands in its list: whether there are rows after it and
+ /// before it, and the cursors of its first and last rows.
+-#[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
++#[derive(
++    Debug,
++    Clone,
++    Default,
++    PartialEq,
++    Eq,
++    PsszPack,
++    PsszUnpack,
++    psio::PsszView,
++    ToPsszSchema,
++    JsonText,
++)]
+ #[psio(rename_all = "camelCase")]
+ pub struct PageInfo {
+     /// Whether the list has rows after the last row of this page.
+@@ -87,7 +232,18 @@ pub struct PageInfo {
+ }
+
+ /// One row of a page, with the cursor that names its place in the list.
+-#[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
++#[derive(
++    Debug,
++    Clone,
++    Default,
++    PartialEq,
++    Eq,
++    PsszPack,
++    PsszUnpack,
++    psio::PsszView,
++    ToPsszSchema,
++    JsonText,
++)]
+ pub struct Edge<T> {
+     /// The row itself.
+     pub node: T,
+@@ -98,7 +254,9 @@ pub struct Edge<T> {
+
+ /// A page of a list. `block` is the block it was read at where it comes
+ /// from the chain, and 0 where it does not.
+-#[derive(Debug, Clone, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
++#[derive(
++    Debug, Clone, PartialEq, Eq, PsszPack, PsszUnpack, psio::PsszView, ToPsszSchema, JsonText,
++)]
+ #[psio(rename_all = "camelCase")]
+ pub struct Connection<T> {
+     /// The rows of the page, in the list's order, each with its cursor.
+@@ -191,27 +349,50 @@ pub fn page_of<V, T>(
+     page: &Page,
+     mut node: impl FnMut(&[u8], &V) -> T,
+ ) -> Result<Connection<T>> {
++    let window = window(map, &ScanPage::try_from(page)?)?;
++    let edges: Vec<_> = window
++        .rows
++        .into_iter()
++        .map(|(k, v)| Edge {
++            node: node(k, v),
++            cursor: cursor_of(k),
++        })
++        .collect();
++    Ok(Connection {
++        page_info: PageInfo {
++            has_next_page: window.has_next_page,
++            has_previous_page: window.has_previous_page,
++            start_cursor: edges.first().map(|e| e.cursor.clone()).unwrap_or_default(),
++            end_cursor: edges.last().map(|e| e.cursor.clone()).unwrap_or_default(),
++        },
++        edges,
++        block: 0,
++    })
++}
++
++pub(crate) struct Window<'a, V> {
++    pub rows: Vec<(&'a Vec<u8>, &'a V)>,
++    pub has_next_page: bool,
++    pub has_previous_page: bool,
++}
++
++pub(crate) fn window<'a, V>(
++    map: &'a BTreeMap<Vec<u8>, V>,
++    page: &ScanPage,
++) -> Result<Window<'a, V>> {
+     let (size, forward) = page.size()?;
+-    let after = page
+-        .after
+-        .as_deref()
+-        .filter(|c| !c.is_empty())
+-        .map(key_of)
+-        .transpose()?;
+-    let before = page
+-        .before
+-        .as_deref()
+-        .filter(|c| !c.is_empty())
+-        .map(key_of)
+-        .transpose()?;
+-    let low = after.clone().map_or(Bound::Unbounded, Bound::Excluded);
+-    let high = before.clone().map_or(Bound::Unbounded, Bound::Excluded);
+-    if let (Bound::Excluded(a), Bound::Excluded(b)) = (&low, &high) {
+-        if a >= b {
+-            return Ok(Connection::default());
+-        }
++    let after = page.after.as_deref();
++    let before = page.before.as_deref();
++    if matches!((after, before), (Some(a), Some(b)) if a >= b) {
++        return Ok(Window {
++            rows: Vec::new(),
++            has_next_page: false,
++            has_previous_page: false,
++        });
+     }
+-    let range = map.range::<Vec<u8>, _>((low, high));
++    let low = after.map_or(Bound::Unbounded, Bound::Excluded);
++    let high = before.map_or(Bound::Unbounded, Bound::Excluded);
++    let range = map.range::<[u8], _>((low, high));
+     let mut rows: Vec<(&Vec<u8>, &V)>;
+     let more;
+     if forward {
+@@ -224,25 +405,21 @@ pub fn page_of<V, T>(
+         rows.truncate(size);
+         rows.reverse();
+     }
+-    // Rows outside the window the cursors cut.
+-    let below = after.map_or(false, |a| map.range::<Vec<u8>, _>(..=a).next().is_some());
+-    let above = before.map_or(false, |b| map.range::<Vec<u8>, _>(b..).next().is_some());
+-    let edges: Vec<Edge<T>> = rows
+-        .iter()
+-        .map(|(k, v)| Edge {
+-            node: node(k, v),
+-            cursor: cursor_of(k),
+-        })
+-        .collect();
+-    Ok(Connection {
+-        page_info: PageInfo {
+-            has_next_page: if forward { more } else { above },
+-            has_previous_page: if forward { below } else { more },
+-            start_cursor: edges.first().map(|e| e.cursor.clone()).unwrap_or_default(),
+-            end_cursor: edges.last().map(|e| e.cursor.clone()).unwrap_or_default(),
++    Ok(Window {
++        rows,
++        has_next_page: if forward {
++            more
++        } else {
++            before.is_some_and(|b| map.last_key_value().is_some_and(|(k, _)| k.as_slice() >= b))
++        },
++        has_previous_page: if forward {
++            after.is_some_and(|a| {
++                map.first_key_value()
++                    .is_some_and(|(k, _)| k.as_slice() <= a)
++            })
++        } else {
++            more
+         },
+-        edges,
+-        block: 0,
+     })
+ }
+
+diff --git a/rust/psibase_client_plugin/src/rt.rs b/rust/psibase_client_plugin/src/rt.rs
+index e6a44b36cb05cdc5b202eade9134ab949e5074d6..ebed0f54c2cd6489290efd312b921b2834e03808 100644
+--- a/rust/psibase_client_plugin/src/rt.rs
++++ b/rust/psibase_client_plugin/src/rt.rs
+@@ -7,7 +7,7 @@
+ //! thread-local outbox and clock ([`testing`]), so a plugin's logic is tested
+ //! without a host.
+
+-use crate::envelope::{Envelope, ERROR, LOGIN, NEXT, OK};
++use crate::envelope::{span_of, Envelope, EnvelopePsszAccessors, Payload, ERROR, LOGIN, NEXT, OK};
+ use crate::{Error, Result};
+ use std::cell::RefCell;
+ use std::collections::{HashMap, VecDeque};
+@@ -51,8 +51,8 @@ struct Task {
+
+ /// A reply as it waits to be taken by the task that asked.
+ pub(crate) struct Reply {
+-    pub method: String,
+-    pub body: Vec<u8>,
++    last: bool,
++    result: Result<Payload>,
+ }
+
+ struct Wait {
+@@ -467,37 +467,46 @@ fn expire() {
+ /// for the next change of the contract, as [`crate::NO_TERMINAL`] says.
+ pub const LOGIN_IS_THE_HOSTS: &str = "not-the-caller: login is for the host alone";
+
++fn deliver_reply(request: u64, method: &str, body: Payload) {
++    let waker = RT.with(|rt| {
++        let mut rt = rt.borrow_mut();
++        match rt.waits.get_mut(&request) {
++            // The user is deciding: this wait is not timed any more.
++            // Not a reply: whoever waits is not woken.
++            Some(wait) if method == crate::envelope::HELD => {
++                wait.deadline = 0;
++                None
++            }
++            Some(wait) => {
++                let result = match method {
++                    OK | NEXT => Ok(body),
++                    _ => Err(Error::from(
++                        psio::from_pssz::<String>(&body).unwrap_or_else(|_| "failed".to_string()),
++                    )),
++                };
++                wait.replies.push_back(Reply {
++                    last: method != NEXT,
++                    result,
++                });
++                wait.waker.take()
++            }
++            None => {
++                rt.stale_dropped += 1;
++                None
++            }
++        }
++    });
++    if let Some(waker) = waker {
++        waker.wake();
++    }
++    run();
++}
++
+ /// One envelope in. Runs tasks until all wait.
+ pub fn deliver(envelope: Envelope, dispatcher: Dispatcher) {
+     expire();
+     if let Some(request) = envelope.in_reply_to {
+-        let waker = RT.with(|rt| {
+-            let mut rt = rt.borrow_mut();
+-            match rt.waits.get_mut(&request) {
+-                // The user is deciding: this wait is not timed any more.
+-                // Not a reply: whoever waits is not woken.
+-                Some(wait) if envelope.method == crate::envelope::HELD => {
+-                    wait.deadline = 0;
+-                    None
+-                }
+-                Some(wait) => {
+-                    wait.replies.push_back(Reply {
+-                        method: envelope.method,
+-                        body: envelope.body,
+-                    });
+-                    wait.waker.take()
+-                }
+-                None => {
+-                    rt.stale_dropped += 1;
+-                    None
+-                }
+-            }
+-        });
+-        if let Some(waker) = waker {
+-            waker.wake();
+-        }
+-        run();
+-        return;
++        return deliver_reply(request, &envelope.method, Payload::whole(envelope.body));
+     }
+     if envelope.method == LOGIN {
+         if envelope.from != crate::envelope::HOST {
+@@ -575,17 +584,8 @@ pub fn deliver(envelope: Envelope, dispatcher: Dispatcher) {
+ }
+
+ /// A reply's meaning.
+-pub(crate) fn outcome(reply: Reply) -> (bool, Result<Vec<u8>>) {
+-    match reply.method.as_str() {
+-        OK => (true, Ok(reply.body)),
+-        NEXT => (false, Ok(reply.body)),
+-        _ => (
+-            true,
+-            Err(Error::from(
+-                psio::from_pssz::<String>(&reply.body).unwrap_or_else(|_| "failed".to_string()),
+-            )),
+-        ),
+-    }
++pub(crate) fn outcome(reply: Reply) -> (bool, Result<Payload>) {
++    (reply.last, reply.result)
+ }
+
+ // ---------------------------------------------------------------------
+@@ -602,12 +602,27 @@ pub fn alloc(len: usize) -> *mut u8 {
+ /// `ptr` came from [`alloc`] with at least `len`, and `len` bytes were written.
+ pub unsafe fn deliver_raw(ptr: *mut u8, len: usize, dispatcher: Dispatcher) {
+     let bytes = Vec::from_raw_parts(ptr, len, len.max(1));
+-    match psio::from_pssz::<Envelope>(&bytes) {
+-        Ok(envelope) => deliver(envelope, dispatcher),
+-        Err(error) => log(&format!("not an envelope: {error}")),
++    if let Err(error) = deliver_packed(bytes, dispatcher) {
++        log(&format!("not an envelope: {error}"));
+     }
+ }
+
++fn deliver_packed(bytes: Vec<u8>, dispatcher: Dispatcher) -> psio::pssz::PsszResult<()> {
++    let view = psio::PsszView::<Envelope>::new(&bytes)?;
++    if let Some(request) = view.in_reply_to().get() {
++        let request = request.get();
++        let method = view.method().view()?.to_owned();
++        let span = span_of(&bytes, view.body().bytes());
++        expire();
++        deliver_reply(request, &method, Payload::whole(bytes).retain(span));
++    } else {
++        let (mut envelope, span) = Envelope::header(view)?;
++        envelope.body = Payload::whole(bytes).retain(span).into_vec();
++        deliver(envelope, dispatcher);
++    }
++    Ok(())
++}
++
+ /// # Safety
+ /// `out` is 0, or came from [`alloc`] with at least the length this returns.
+ pub unsafe fn schema_raw(out: *mut u8, schema: &[u8]) -> usize {
+@@ -628,6 +643,10 @@ pub unsafe fn schema_raw(out: *mut u8, schema: &[u8]) -> usize {
+ /// answer of.
+ #[inline]
+ pub fn next(body: Vec<u8>) -> Result<()> {
++    next_retained(body).map(drop)
++}
++
++pub(crate) fn next_retained(body: Vec<u8>) -> Result<Vec<u8>> {
+     if body.len() > crate::live::MAX_ITEM_BYTES {
+         return Err(Error::new(format!(
+             "an item of {} bytes is more than a stream carries ({} bytes)",
+@@ -639,15 +658,16 @@ pub fn next(body: Vec<u8>) -> Result<()> {
+     if serving.request == 0 {
+         return Err(Error::new("no request is being served: nobody to answer"));
+     }
+-    send(&Envelope {
++    let frame = Envelope {
+         instance: instance(),
+         in_reply_to: Some(serving.request),
+         to: serving.sender,
+         method: NEXT.to_string(),
+         body,
+         ..Envelope::default()
+-    });
+-    Ok(())
++    };
++    send(&frame);
++    Ok(frame.body)
+ }
+
+ /// The request `request`, which this module was serving, is withdrawn: the
+diff --git a/rust/psibase_client_plugin/src/store.rs b/rust/psibase_client_plugin/src/store.rs
+index a19e4dcce5f54cb4894c5450b9bfd37a09072a45..b52de2866395d125085e6800f855e93419bf9028 100644
+--- a/rust/psibase_client_plugin/src/store.rs
++++ b/rust/psibase_client_plugin/src/store.rs
+@@ -5,7 +5,9 @@
+ //! transient tables in one of these in linear memory, and a host keeps the
+ //! persistent ones in one of these that it loads from and saves to a file.
+
+-use crate::page::{page_of, Connection, Page};
++use crate::page::{
++    page_of, window, Connection, Page, ScanConnection, ScanEdge, ScanPage, ScanPageInfo,
++};
+ use crate::Result;
+ use psio::{JsonText, PsszPack, PsszUnpack, ToPsszSchema};
+ use std::collections::BTreeMap;
+@@ -28,7 +30,12 @@ pub struct Store {
+
+ impl Store {
+     pub fn get(&self, table: &str, key: &[u8]) -> Option<Vec<u8>> {
+-        self.tables.get(table)?.get(key).cloned()
++        self.get_ref(table, key).map(<[u8]>::to_vec)
++    }
++
++    /// Borrow a stored row while preparing a host reply.
++    pub fn get_ref(&self, table: &str, key: &[u8]) -> Option<&[u8]> {
++        self.tables.get(table)?.get(key).map(Vec::as_slice)
+     }
+
+     /// A page of a table in key order; a row's cursor is the hex of its key.
+@@ -39,11 +46,54 @@ impl Store {
+         })
+     }
+
++    /// Reads the selected rows with binary cursors.
++    pub fn scan(&self, table: &str, page: &ScanPage) -> Result<ScanConnection> {
++        static EMPTY: BTreeMap<Vec<u8>, Vec<u8>> = BTreeMap::new();
++        let window = window(self.tables.get(table).unwrap_or(&EMPTY), page)?;
++        let edges: Vec<_> = window
++            .rows
++            .into_iter()
++            .map(|(k, v)| ScanEdge {
++                node: v.clone(),
++                cursor: k.clone(),
++            })
++            .collect();
++        Ok(ScanConnection {
++            page_info: ScanPageInfo {
++                has_next_page: window.has_next_page,
++                has_previous_page: window.has_previous_page,
++                start_cursor: edges.first().map(|e| e.cursor.clone()).unwrap_or_default(),
++                end_cursor: edges.last().map(|e| e.cursor.clone()).unwrap_or_default(),
++            },
++            edges,
++            block: 0,
++        })
++    }
++
++    /// Pack a binary page directly from borrowed keys and values.
++    pub fn scan_packed(&self, table: &str, page: &ScanPage) -> Result<Vec<u8>> {
++        static EMPTY: BTreeMap<Vec<u8>, Vec<u8>> = BTreeMap::new();
++        let window = window(self.tables.get(table).unwrap_or(&EMPTY), page)?;
++        // Keep this borrowed wire shape in step with ScanConnection.
++        let edges: Vec<_> = window
++            .rows
++            .into_iter()
++            .map(|(k, v)| (v.as_slice(), k.as_slice()))
++            .collect();
++        let info = (
++            window.has_next_page,
++            window.has_previous_page,
++            edges.first().map(|e| e.1).unwrap_or_default(),
++            edges.last().map(|e| e.1).unwrap_or_default(),
++        );
++        Ok(psio::to_pssz(&(edges, info, 0u32)))
++    }
++
+     /// Applies all of `writes`, or none: `false` if a checked row is not as
+     /// expected.
+     pub fn apply(&mut self, writes: &[Write]) -> bool {
+         for write in writes {
+-            if write.check && self.get(&write.table, &write.key) != write.expect {
++            if write.check && self.get_ref(&write.table, &write.key) != write.expect.as_deref() {
+                 return false;
+             }
+         }
+diff --git a/rust/psibase_client_plugin/src/table.rs b/rust/psibase_client_plugin/src/table.rs
+index e25726826cc320b1925953755dca05f8d5b85532..752eade0f6276207792ca935ef7739ae0f2fd6bc 100644
+--- a/rust/psibase_client_plugin/src/table.rs
++++ b/rust/psibase_client_plugin/src/table.rs
+@@ -11,16 +11,71 @@
+ //! write conditional on what was read) or a [`Batch`] (writes applied
+ //! together, or not at all).
+
++use crate::call::{ReadBuffer, Remote};
++use crate::envelope::{span_of, Payload, HOST};
+ use crate::host;
+-use crate::page::{Connection, Page};
++use crate::page::{
++    Connection, ConnectionPsszAccessors, Edge, EdgePsszAccessors, Page, PageInfo,
++    PageInfoPsszAccessors, ScanConnection, ScanConnectionPsszAccessors, ScanEdgePsszAccessors,
++    ScanPage, ScanPageInfo,
++};
+ use crate::store::{Store, Write};
+ use crate::{Error, Result};
+ use psio::key::KeyPack;
+-use psio::pssz::{PsszPack, PsszUnpack};
+-use psio::Pssz;
++use psio::pssz::{PsszPack, PsszUnpack, PsszValidate};
++use psio::{Pssz, PsszView};
+ use std::cell::RefCell;
+ use std::marker::PhantomData;
+
++/// A checked table row. Read its fields through [`RowBuffer::view`].
++pub type RowBuffer<R> = ReadBuffer<R>;
++
++/// A checked table page. Every row and cursor borrows the same reply.
++pub struct PageBuffer<R> {
++    reply: ReadBuffer<ScanConnection>,
++    ty: PhantomData<R>,
++}
++
++impl<R> PageBuffer<R> {
++    pub fn len(&self) -> usize {
++        self.reply.view().edges().len()
++    }
++
++    pub fn is_empty(&self) -> bool {
++        self.len() == 0
++    }
++
++    pub fn bytes(&self) -> &[u8] {
++        self.reply.bytes()
++    }
++
++    pub fn get(&self, index: usize) -> Option<PsszView<'_, R>> {
++        let edges = self.reply.view().edges();
++        (index < edges.len()).then(|| PsszView::trusted(edges.get(index).node().bytes()))
++    }
++
++    pub fn iter(&self) -> impl ExactSizeIterator<Item = PsszView<'_, R>> + '_ {
++        self.reply
++            .view()
++            .edges()
++            .iter()
++            .map(|edge| PsszView::trusted(edge.node().bytes()))
++    }
++
++    pub fn cursor(&self, index: usize) -> Option<&[u8]> {
++        let edges = self.reply.view().edges();
++        (index < edges.len()).then(|| edges.get(index).cursor().bytes())
++    }
++
++    pub fn page_info(&self) -> PsszView<'_, ScanPageInfo> {
++        self.reply.view().page_info()
++    }
++
++    pub fn block(&self) -> u32 {
++        self.reply.view().block().get()
++    }
++}
++
+ /// A row type and the table it lives in.
+ pub trait Row: PsszPack<Pssz> + PsszUnpack<Pssz> + Sized {
+     /// The table's name: unique within the module.
+@@ -78,14 +133,46 @@ impl<R: Row> Table<R> {
+         Table(PhantomData)
+     }
+
+-    pub async fn get(&self, key: &R::Key) -> Result<Option<R>> {
++    async fn read_payload(&self, key: &R::Key) -> Result<Option<Payload>> {
+         let key = psio::to_key(key);
+-        let row = if R::PERSISTENT {
+-            host::proxy().table_get(R::NAME.to_string(), key).await?
+-        } else {
+-            TRANSIENT.with(|s| s.borrow().get(R::NAME, &key))
+-        };
+-        row.map(|bytes| unpack::<R>(&bytes)).transpose()
++        if !R::PERSISTENT {
++            return Ok(TRANSIENT
++                .with(|s| s.borrow().get(R::NAME, &key))
++                .map(Payload::whole));
++        }
++        Remote::new(HOST)
++            .call_as(
++                host::api::args::table_get {
++                    table: R::NAME.to_string(),
++                    key,
++                },
++                |body| {
++                    let row = PsszView::<Option<Vec<u8>>>::new(&body)?;
++                    let span = row.get().map(|r| span_of(&body, r.bytes()));
++                    Ok(span.map(|span| body.retain(span)))
++                },
++            )
++            .await
++    }
++
++    /// Read a row in place. Retain the buffer while borrowing its fields.
++    pub async fn read(&self, key: &R::Key) -> Result<Option<RowBuffer<R>>>
++    where
++        R: PsszValidate<Pssz>,
++    {
++        self.read_payload(key)
++            .await?
++            .map(ReadBuffer::checked)
++            .transpose()
++            .map_err(Error::from)
++    }
++
++    /// Materialize an owned row for editing. Use [`Self::read`] for reads.
++    pub async fn get(&self, key: &R::Key) -> Result<Option<R>> {
++        self.read_payload(key)
++            .await?
++            .map(|row| unpack::<R>(&row))
++            .transpose()
+     }
+
+     /// Writes the row under its key, replacing what was there.
+@@ -119,14 +206,86 @@ impl<R: Row> Table<R> {
+         apply(R::PERSISTENT, vec![write], true).await
+     }
+
+-    /// A page of the table in the order of its primary key.
+-    pub async fn range(&self, page: Page) -> Result<Connection<R>> {
+-        let rows = if R::PERSISTENT {
+-            host::proxy().table_range(R::NAME.to_string(), page).await?
++    async fn scan_payload(&self, page: ScanPage) -> Result<ReadBuffer<ScanConnection>> {
++        let (size, _) = page.size()?;
++        let reply = if R::PERSISTENT {
++            Remote::new(HOST)
++                .call_view(host::api::args::table_scan {
++                    table: R::NAME.to_string(),
++                    page,
++                })
++                .await?
+         } else {
+-            TRANSIENT.with(|s| s.borrow().range(R::NAME, &page))?
++            let bytes = TRANSIENT.with(|s| s.borrow().scan_packed(R::NAME, &page))?;
++            ReadBuffer::from_bytes(bytes)?
+         };
+-        rows.try_map(|bytes| unpack::<R>(&bytes))
++        if reply.view().edges().len() > size {
++            return Err(Error::new("table scan exceeded the requested page size"));
++        }
++        Ok(reply)
++    }
++
++    /// Borrow the checked rows of a page using the public pagination API.
++    pub async fn scan(&self, page: Page) -> Result<PageBuffer<R>>
++    where
++        R: PsszValidate<Pssz>,
++    {
++        self.scan_bytes(ScanPage::try_from(&page)?).await
++    }
++
++    /// Read a page in place with binary, exclusive key bounds.
++    pub async fn scan_bytes(&self, page: ScanPage) -> Result<PageBuffer<R>>
++    where
++        R: PsszValidate<Pssz>,
++    {
++        let reply = self.scan_payload(page).await?;
++        for edge in reply.view().edges().iter() {
++            PsszView::<R>::new(edge.node().bytes())?;
++        }
++        Ok(PageBuffer {
++            reply,
++            ty: PhantomData,
++        })
++    }
++
++    /// Materialize an owned page. Use [`Self::scan`] for reads.
++    pub async fn range(&self, page: Page) -> Result<Connection<R>> {
++        if !R::PERSISTENT {
++            let rows = TRANSIENT.with(|s| s.borrow().range(R::NAME, &page))?;
++            return rows.try_map(|bytes| unpack::<R>(&bytes));
++        }
++        let (size, _) = page.size()?;
++        let reply = Remote::new(HOST)
++            .call_view(host::api::args::table_range {
++                table: R::NAME.to_string(),
++                page,
++            })
++            .await?;
++        let page = reply.view();
++        if page.edges().len() > size {
++            return Err(Error::new("table range exceeded the requested page size"));
++        }
++        let info = page.page_info();
++        let edges = page
++            .edges()
++            .iter()
++            .map(|edge| {
++                Ok(Edge {
++                    node: unpack::<R>(edge.node().bytes())?,
++                    cursor: edge.cursor().view()?.to_owned(),
++                })
++            })
++            .collect::<Result<Vec<_>>>()?;
++        Ok(Connection {
++            edges,
++            page_info: PageInfo {
++                has_next_page: info.has_next_page().get(),
++                has_previous_page: info.has_previous_page().get(),
++                start_cursor: info.start_cursor().view()?.to_owned(),
++                end_cursor: info.end_cursor().view()?.to_owned(),
++            },
++            block: page.block().get(),
++        })
+     }
+
+     /// How many rows a transient table holds. (A persistent table is not

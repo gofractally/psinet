@@ -45,6 +45,7 @@
 // list says of it. And THE WELCOME of a new account ("the welcome", below)
 // is an itinerary of the dock's: an app's own welcome page (one after the
 // other, where there are several), and then that landing page.
+import { deviceLine, type DeviceReport } from "./device-status";
 import { type Appearance, type Settings, DOCK_APP, account, keepPreferences, openSettings, preferences } from "@psibase/common-lib/account";
 
 import { askUntilAnswered, unreachedWords, nextWait } from "./reach";
@@ -58,7 +59,7 @@ import { type Entered, type Relay, proposedWords,  roleWordFor, sendHold, roleLe
 import { type Action, type Role, type Standing, connectRoles, connectRolesSend, makeAccountWays, makeWaysAsker, menuOffers, roles, tellRole } from "./roles-hooks";
 import { accountWayRows } from "./account-ways";
 import { ACCOUNT_ROW, KIND_ROOTS, type Asked, type Carrier, type KeyRow, type PageId, CARRIES, startCarrier } from "./carry";
-import { PROFILE_APP, WALLET_APP, dockMayAsk, mayAskApps, throughHome } from "./asks";
+import { CONTACTS_APP, PROFILE_APP, WALLET_APP, dockMayAsk, mayAskApps, throughHome } from "./asks";
 // (Which app bills is the chain's word: no such service is named here.)
 import { askBilling, billing, keyWords } from "./billing";
 // (What the dock shows of another app's state, and what it does there: asked of the one hooks module, whichever the build has.)
@@ -67,7 +68,14 @@ import type { ChangedKey } from "./hooks";
 // (`always`: a watch of what is known without asking. Named so here, where `known` is the start's own word.)
 import { asked, known as always, mapped } from "./watch";
 import { introLink } from "./intro-link";
-import { isAccount, peerRouter } from "./peer";
+import { isAccount, peerRouter, type PeerRouter } from "./peer";
+import { erasePrivacy, openPrivacy } from "./peer-preferences";
+import { peerPermission, type PeerPermission } from "./peer-permission";
+import { accessUpdates, retainedPages } from "./peer-retention";
+import { livePeers } from "./peer-live";
+import { showIncomingCall } from "./incoming-call";
+import { privacyView } from "./privacy-view";
+import "./privacy.css";
 import { schemaCheck } from "./peer-schema";
 // (The one list of what each app is called: read as text, as it is written.)
 import names from "../../../../../rust/psibase_client_plugin/apps.txt?raw";
@@ -154,6 +162,7 @@ const save = () => {
 
 /** Who is signed in to the dock: every frame is this account's. The node's word (this host's session). */
 let who: string | null = null;
+let deviceStatus: DeviceReport | undefined;
 /** Whether the network has answered who is signed in (arrive.ts `knownWho`): until then `who` says nothing. */
 let answered = false;
 /**
@@ -369,6 +378,7 @@ const pageOfFrame = (frame: HTMLIFrameElement) => [...pages].find(([, shown]) =>
 const front = makeFront<PageId>();
 const shownNow = (page: Shown) => isShown(page, { active, visible: document.visibilityState === "visible" });
 const tellShown = () => {
+    live.shown();
     for (const [id, shown] of front.changes([...pages].map(([id, page]) => [id, shownNow(page)] as const))) {
         const page = pages.get(id);
         page?.frame.contentWindow?.postMessage({ dock: 1, type: "shown", shown }, originOf(page.app, here));
@@ -379,6 +389,8 @@ const forget = (frame: HTMLIFrameElement | undefined) => {
     const id = frame && pageOfFrame(frame);
     if (id === undefined) return;
     carry?.gone(id);
+    privacy.gone(id);
+    live.gone(id);
     peer.gone(id);
     loadNotes.gone(id);
     pages.delete(id);
@@ -684,7 +696,7 @@ connectRolesSend((action, payload) => (carry && who ? carry.roles(action, who, p
 const peerReady = () => !!who && !!carry && apart === undefined && device === who;
 /** This network's own origin (the dock's host less its first label): the provider an account that names none is asked at. */
 const ownProvider = () => `${here.protocol}//${here.host.slice(here.host.indexOf(".") + 1)}`;
-const peer = peerRouter({
+const peer: PeerRouter = peerRouter({
     who: () => (peerReady() ? who : null),
     tell: (id, message) => {
         const shown = pages.get(id);
@@ -692,12 +704,15 @@ const peer = peerRouter({
     },
     serves: (app) => apart === undefined && isListed(app),
     // (Only an app in the account's own dock: one it removed, or never added, reaches nobody while closed.)
-    reachClosed: () => (peerReady() ? apps.map((a) => a.app).filter((app) => mayReachClosed(settingsNow(), app)) : []),
-    // WHO IS A CONTACT OF THE ACCOUNT, THE DOCK DOES NOT KNOW: such a list is private and on a device, kept by an app,
-    // and the dock names no app as its keeper. So nobody is one: "are you there?" is answered to nobody, and what
-    // another account sends unasked is a request (peer.ts `REQUESTS_PER_SENDER`, `REQUESTS_ALL`). The router asks
-    // what it is handed here: a real answer is handed once the account's own settings name which of its apps says it.
-    isContact: () => always(false),
+    reachClosed: () => (peerReady() ? apps.map((a) => a.app).filter((app) => privacy.legacyWake(app) && mayReachClosed(settingsNow(), app)) : []),
+    // THE ACCOUNT'S CONTACTS are on its device, kept by the Contacts app's plugin: asked as that app's view, through
+    // the one supervisor, as the bar's figures are (the dock's hooks). An account without the app has no contacts here.
+    blocked: (other) => !privacy.ready() || !!privacy.ready()?.people.get(other)?.blocked,
+    receive: (app, account, contact) => privacy.rule(app, account, contact).receive,
+    present: (app, account, contact) => privacy.rule(app, account, contact).presence === "online",
+    notify: (app, account, contact) => privacy.rule(app, account, contact).notify,
+    contactChanged: account => { privacy.contactChanged(account); refreshContacts(); },
+    isContact: (other) => (carry && isListed(CONTACTS_APP) ? hooks.isContact(other) : always(false)),
     // WHERE AN ACCOUNT IS ASKED FOR: the node its public profile names (Profiles `provider`), as the profiles plugin
     // answers it live to the dock (the dock's hooks). None named, or this node: here.
     providerOf: (other) => (isAccount(other) && mayAskApps(who) ? mapped(hooks.provider(other), (named) => (named && named !== ownProvider() ? named : null)) : always(null)),
@@ -740,7 +755,7 @@ const peer = peerRouter({
     // THE APP'S PAGE IS LOADED BEHIND WHAT IS IN FRONT: nothing the person is looking at moves. It is one of the
     // account's apps, at its first page (or where it was), and it is brought forward only by the person.
     wake: (app) => {
-        if (!peerReady() || !inDock(app) || frames.has(app)) return;
+        if (!peerReady() || !inDock(app) || !privacy.legacyWake(app) || frames.has(app)) return;
         const route = desk.routes[app];
         frameFor(app, route && !isWelcomeRoute(route) ? route : "/");
         draw();
@@ -773,6 +788,7 @@ const unloadAll = () => {
     slots.clear();
     left.clear();
     opens.clear();
+    retained.clear();
 };
 
 // ---------------------------------------------------------------------
@@ -1231,6 +1247,117 @@ const mark = (name: string, label: string, cls = "mark") => {
 const acct = (name: string) => el("span", { class: "acct" }, `@${name}`);
 
 // ---------------------------------------------------------------------
+const privacyUi = privacyView(el, acct, {
+    control: () => privacy,
+    user: () => who ?? "",
+    appName: (app) => backgroundApp(app).name,
+    mark: (app) => mark(app, appOf(app)?.name ?? app),
+    open: (app, group) => {
+        if (!privacy.approved().includes(app) && !live.listening(app)) return;
+        show(app, undefined, true, undefined, "pressed");
+        if (group && privacy.stateOf(app).retained) tell(app, { type: "mention-open", group });
+    },
+    check: (app, account) => {
+        if (who && privacy.approved().includes(app) && !privacy.ready()?.people.get(account)?.blocked) carry?.peerStatus(who, app, account);
+    },
+    settings: () => openSettingsPage("apps"),
+});
+
+const liveShown = (app:string) => active === app && document.visibilityState === "visible" && !underBackground && !asking && !panel;
+const live: ReturnType<typeof livePeers> = livePeers({
+    user: () => who,
+    state: app => {
+        if (!who || rolePath.length || apart !== undefined || privacy.failed()) return "denied";
+        if (!peerReady() || !appsRead || !privacy.ready()) return "waiting";
+        return inDock(app) ? "ready" : "denied";
+    },
+    visible: liveShown,
+    background: app => privacy.approved().includes(app),
+    permission: (app, name) => privacy.permission(app, name),
+    send: (user, command) => carry?.peerLive(user, command) ?? false,
+    ring: (app, name, choose) => {
+        privacyUi.silence();
+        const label = backgroundApp(app).name;
+        return showIncomingCall(mark(app, label), label, acct(name), choose);
+    },
+    open: app => show(app, undefined, true, undefined, "pressed"),
+});
+// A retained app uses its regular sandboxed frame and peer channels. Only
+// start after the current account's app list arrives from the store.
+const retained = retainedPages({
+    front: () => active,
+    open: app => frames.has(app),
+    launch: app => frameFor(app, "/"),
+    drop(app) {
+        dropOnTop(other => other === app);
+        opens.drop(app);
+    },
+});
+const accessUpdate = accessUpdates();
+function refreshPages(approved: string[]) {
+    retained.sync(appsRead && listRead()
+        ? approved.filter(app => app !== DOCK_APP && app !== KEYS_APP && mayShow(app) && privacy.stateOf(app).retained)
+        : []);
+    for (const [app, frame] of frames) {
+        const update = accessUpdate(frame, privacy.stateOf(app));
+        if (update) tell(app, update);
+    }
+}
+let liveChain = "";
+const privacy: PeerPermission = peerPermission({
+    user: () => who,
+    apps: () => peerReady() && !rolePath.length ? apps.map(a => a.app) : [],
+    present: ({ app, id }) => {
+        const page = pages.get(id);
+        return !!page && !page.asked && page.app === app && frames.get(app) === page.frame;
+    },
+    front: ({ app, id }) => {
+        const page = pages.get(id);
+        return !!page && !page.asked && page.app === app && shownNow(page) && !underBackground && !asking && !panel && !page.frame.inert;
+    },
+    hidden: ({ app, id }) => {
+        const page = pages.get(id);
+        return !!page && !page.asked && page.app === app && frames.get(app) === page.frame && !shownNow(page);
+    },
+    mention: privacyUi.mention,
+    contact: name => peer.contact(name),
+    ask: privacyUi.ask,
+    settings: () => openSettingsPage("apps"),
+    refresh: (user, approved) => {
+        carry?.backgroundPeers(user, approved);
+        refreshPages(approved);
+        live.refresh();
+    },
+    flush: (user, app) => carry?.peerFlush(user, app),
+    changed: () => {
+        privacyUi.silence();
+        peer.sync();
+        drawTop();
+        drawPanels();
+    },
+    reset() {
+        privacyUi.reset();
+        refreshPages([]);
+    },
+    connect: openPrivacy,
+});
+let contactUpdate = false;
+const refreshContacts = () => {
+    if (contactUpdate) return;
+    contactUpdate = true;
+    queueMicrotask(() => {
+        contactUpdate = false;
+        privacyUi.silence();
+        peer.sync();
+        privacy.advertise();
+        drawTop();
+    });
+};
+hooks.contactsChanged?.(refreshContacts);
+window.addEventListener("pagehide", () => privacy.dropNotices());
+window.addEventListener("online", () => privacy.advertise());
+window.addEventListener("pageshow", () => privacy.refresh());
+
 // SETTINGS: a full frame of the dock's own on the stage (settings.ts; the rules: settings-core.ts). Never in the
 // account's drop-down, which has one "Settings" row that opens it. THE ROWS ARE THE DOCK'S OWN, as they always were:
 // what a press in them changes is written where it always was (`putSettings`), for the account in use.
@@ -1260,6 +1387,7 @@ const settingsRows = (section: SectionId | "role"): (Node | string)[] => {
             // (THE LAST CARD: erasing what this browser kept, for every account. It asks first; the supervisor's frame does it: erase-core.ts.)
             ...eraseRows(el, eraseModel.shown()),
         ];
+    if (section === "privacy") return privacyUi.privacyRows();
     if (section === "apps") {
         // (The hosts each app may contact are the supervisor's list: read for the apps the dock has now.)
         hostLinesKept.due();
@@ -1271,6 +1399,7 @@ const settingsRows = (section: SectionId | "role"): (Node | string)[] => {
         const named = (app: string) => ({ name: backgroundApp(app).name, mark: mark(app, appOf(app)?.name ?? app) });
         const rows = [
             ...storeTrustRows(),
+            ...privacyUi.appRows(apps.map(a => a.app)),
             ...reachRows(),
             ...mediaRows(),
             ...askRows(),
@@ -1318,13 +1447,13 @@ const settingsUi = settingsView(el, {
 const settingsPage = ownPage(() => $("settings"));
 
 /** "Settings" in the account's drop-down: the frame, at the dock's own address for it. An address only shows it (`draw`). */
-const openSettingsPage = () => {
+const openSettingsPage = (section?: SectionId) => {
     if (!who || apart !== undefined) return;
     closePanel();
     endWelcome();
     roleCopied = false;
     forgot = false;
-    if (!settingsAt(location.pathname, location.hash)) history.pushState(null, "", settingsAddress());
+    if (section || !settingsAt(location.pathname, location.hash)) history.pushState(null, "", settingsAddress(section));
     showDesktop(false);
     $("settings").querySelector<HTMLElement>("#st-title, #st-top")?.focus({ preventScroll: true });
 };
@@ -1374,6 +1503,7 @@ const draw = () => {
     // (What was asked or said of erasing what this browser kept stays only while its section is in view: erase-core.ts `seen`.)
     eraseModel.seen(eraseInView());
     // (The open apps are listed by which was in front last: open-apps.ts.)
+    retained.seen();
     opens.seen(active);
     drawTop();
     drawPanels();
@@ -1791,6 +1921,7 @@ const listSaid = () => {
     takeList();
     // (Which of the account's apps may reach it while closed: the dock is present for those.)
     peer.sync();
+    privacy.advertise();
     // WHILE THE LIST IS ONLY THIS DEVICE'S COPY IT IS DRAWN, AND NOTHING ELSE FOLLOWS FROM IT: no frame is taken away
     // for it, nothing kept is dropped, and nothing that waits for the list is shown.
     // (The desktop's lists are the home screen and the store's own: there Add becomes Open.)
@@ -2764,6 +2895,7 @@ const onHostState = (app: string, status: string, session: number | undefined) =
     const changed = link.said(app, status, session);
     if (!changed) return;
     if (changed === "back") {
+        if (app === DOCK_APP || app === CONTACTS_APP) privacy.advertise();
         // (The page's own host: the Roles section is read again, as it is when the account's panel is opened.)
         if (app === DOCK_APP) readRoles();
         // (And the network's starting grid is asked for again, where it could not be asked: through that same host.)
@@ -3025,6 +3157,7 @@ const netPanel = (): (Node | string)[] => {
 const closeApp = (app: string, byKey: boolean) => {
     const closes = () => [...$("panel-net").querySelectorAll<HTMLElement>(`[${NET_CLOSE}]`)];
     const at = closes().findIndex((one) => one.getAttribute(NET_CLOSE) === app);
+    if (frames.has(app)) retained.closed(app);
     if (!opens.close(app) || !byKey) return;
     const now = closes();
     (now[Math.min(Math.max(at, 0), now.length - 1)] ?? $("panel-net").querySelector<HTMLElement>("button, a"))?.focus({ preventScroll: true });
@@ -3159,6 +3292,7 @@ const tellPreferences = () => {
 
 /** The account changed (or nobody is signed in): its settings, and its preferences in front for every page. */
 const takeSettings = () => {
+    privacy.pause(rolePath.length > 0);
     // (A question about a host was for the account that is gone: it goes with it, held or not.)
     if (questionStep(hostWanted, { account: true }) === "go") dropHost();
     // ("Add an app": what was typed, asked or said there was for the account before. add-field.ts `clear`.)
@@ -3891,6 +4025,7 @@ const mePanel = (): (Node | string)[] => {
     return [
         ...(off ? [el("p", { class: "said", id: "panel-off", role: "status" }, off)] : []),
         el("div", { class: "item", id: "me-who" }, mark(who, who, "avatar big"), el("div", {}, el("b", {}, acct(who)), el("small", {}, "Signed in, for every app here"))),
+        ...(deviceStatus?.user === who ? [deviceLine(deviceStatus)] : []),
         el("div", { class: "rule" }),
         ...figures,
         ...(figures.length ? [el("div", { class: "rule" })] : []),
@@ -3914,6 +4049,8 @@ const mePanel = (): (Node | string)[] => {
         el("button", { class: "item", type: "button", "data-do": "manage" }, "Account & keys"),
         // (Its published keys are a section of Settings. A key of somebody else's that changed is said here: it waits for an answer.)
         ...changedKeysList(),
+        el("button", { class: "item", type: "button", "data-do": "me-privacy" },
+            el("div", {}, "Privacy", el("small", {}, privacyUi.myStatus()))),
         el("button", { class: "item", type: "button", "data-do": "me-settings" }, "Settings"),
         el("button", { class: "item", type: "button", "data-do": "sign-out" }, "Sign out"),
     ];
@@ -3997,7 +4134,7 @@ const storeTrustRows = (): Node[] => {
 /** "MAY REACH ME WHEN CLOSED", for each app that could: those the account decided and those whose page asked to be present (no app is on by default). */
 const reachRows = (): Node[] => {
     const now = settingsNow();
-    const named = [...new Set([...REACH_DEFAULT, ...Object.keys(now?.reach ?? {}), ...peer.seen()])].filter(inDock).sort();
+    const named = [...new Set([...REACH_DEFAULT, ...Object.keys(now?.reach ?? {}), ...peer.seen()])].filter(inDock).filter(privacy.legacyWake).sort();
     if (!named.length) return [];
     return [
         el("div", { class: "rule" }),
@@ -4015,14 +4152,14 @@ const reachRows = (): Node[] => {
  */
 const mediaRows = (): Node[] => {
     const now = settingsNow();
-    const named = [...new Set([...MEDIA_DEFAULT, ...Object.keys(now?.media ?? {}), ...peer.seen()])].filter(inDock).sort();
+    const named = [...new Set([...MEDIA_DEFAULT, ...Object.keys(now?.media ?? {}), ...peer.seen(), ...live.mediaApps()])].filter(inDock).sort();
     if (!named.length) return [];
     return [
         el("div", { class: "rule" }),
         el("div", { class: "head" }, el("span", {}, "May use the camera and microphone")),
         ...named.map((app) => {
             const on = mayUseMedia(now, app);
-            return el("button", { class: "item switch-row", type: "button", role: "switch", "aria-checked": String(on), "data-do": "media", "data-app": app }, mark(app, appOf(app)?.name ?? app), el("div", {}, appOf(app)?.name ?? app, el("small", {}, on ? "For calls. Your browser still asks you first" : "Not allowed. Holds from the next time it is opened")), el("span", { class: `switch${on ? " on" : ""}`, "aria-hidden": "true" }));
+            return el("button", { class: "item switch-row", type: "button", role: "switch", "aria-checked": String(on), "data-do": "media", "data-app": app }, mark(app, appOf(app)?.name ?? app), el("div", {}, appOf(app)?.name ?? app, el("small", {}, on ? "Reopen the app for calls. Your browser still controls access" : "Not allowed. Holds from the next time it is opened")), el("span", { class: `switch${on ? " on" : ""}`, "aria-hidden": "true" }));
         }),
     ];
 };
@@ -4340,6 +4477,8 @@ document.addEventListener("click", (event) => {
             return copyToRole();
         case "role-back":
             return backRole();
+        case "me-privacy":
+            return openSettingsPage("privacy");
         case "me-settings":
             return openSettingsPage();
         case "look-dark":
@@ -4533,6 +4672,24 @@ window.addEventListener("message", (event: MessageEvent) => {
     const app = page.app;
     // What the app's page asks of the supervisor, carried on a channel opened as that app's view (carry.ts).
     // (Only for an account: a visitor's page has nothing carried, though a supervisor's frame is left from an account before.)
+    if (who && !page.asked) {
+        const session = who;
+        const reply = (message: object) => {
+            if (who === session && pages.get(page.id)?.frame === page.frame && page.frame.contentWindow === event.source)
+                page.frame.contentWindow?.postMessage(message, originOf(app, here));
+        };
+        if (privacy.message(page, event.data, reply)) return;
+        if (live.message(page, event.data, reply)) return;
+        const request = event.data as { dock?: unknown; type?: unknown; id?: unknown; account?: unknown; cid?: unknown } | null;
+        if (request?.dock === 1 && request.type === "peer-fetch") {
+            const id = request.id;
+            if (typeof id !== "number" || !Number.isSafeInteger(id)) return;
+            const finish = (data?: Uint8Array) => reply({ dock: 1, type: "peer-fetch-reply", id, data });
+            void privacy.fetch(page, request.account, request.cid, async (user, service, account, cid) =>
+                carry?.peerFetch(user, service, account, cid)).then(finish, () => finish());
+            return;
+        }
+    }
     if (who && carry?.from(page.id, app, event.data)) return;
     // What the app's page asks of the introducer (peer.ts): THE APP IS THIS FRAME'S, whatever the message says. Not
     // for an approval page, which is on top of another app for one decision.
@@ -5531,7 +5688,20 @@ document.addEventListener("visibilitychange", signedRowsSeen);
  * (`hostLinesKept.unread`); its two live lists above say themselves.
  */
 const eraseModel = erasing(
-    hooks,
+    {
+        eraseTaken: onSaid => hooks.eraseTaken(onSaid),
+        eraseKept: async () => {
+            const result = await hooks.eraseKept();
+            if (!result.ok) return result;
+            try {
+                await erasePrivacy();
+                privacy.refresh();
+                return result;
+            } catch {
+                return { ok: false, why: "not-erased" };
+            }
+        },
+    },
     () => drawPanels(),
     () => hostLinesKept.unread(),
 );
@@ -5944,7 +6114,12 @@ const start = (account_: string | null) => {
     sought = "";
     $<HTMLInputElement>("store-find").value = "";
     // (Another account, or nobody: the last one's connection to the introducer is closed and nothing of it is kept.)
-    if (who !== account_) peer.reset();
+    if (who !== account_) {
+        peer.reset();
+        live.reset();
+        liveChain = "";
+        privacy.clear();
+    }
     // (Another account, or nobody: no role of the last one is in use. The account's own stack, kept across a reload of
     // this page, is taken up again; the supervisor's frame confirms it or it is left: `sayRole`, below.)
     // (Only for an account the network has answered, and only what was kept under it: roles-core.ts `stackOnStart`.)
@@ -5965,6 +6140,7 @@ const start = (account_: string | null) => {
     roleUnreadSaid = false;
     window.clearTimeout(roleRetry);
     sessionAuth.forget();
+    if (deviceStatus?.user !== account_) deviceStatus = undefined;
     who = account_;
     // (THE NETWORK HAS ANSWERED WHO IS SIGNED IN: only now is anything asked for that account.)
     answered = true;
@@ -6013,6 +6189,28 @@ const start = (account_: string | null) => {
     draw();
     drawDesktop();
     const connect = () => startCarrier(originOf("supervisor", here), {
+        peerChain: chain => {
+            if (liveChain && liveChain !== chain) live.reset();
+            liveChain = chain;
+            privacy.change(chain);
+        },
+        peerAccess: (app, name) => privacy.permission(app, name),
+        peerLive: event => live.event(event),
+        peerLiveAccess: (app, name) => privacy.permission(app, name, () => live.listening(app)),
+        peerNotice: (app, name, kind) => {
+            const opened = () => live.listening(app);
+            if (!privacy.approved().includes(app) && !opened()) return;
+            void privacy.permission(app, name, opened).then(rights => {
+                if (!privacy.approved().includes(app) && !opened()) return;
+                if (kind === "message" || kind === "read" ? rights.notify && !liveShown(app) : rights.receive)
+                    privacyUi.announce(app, name, kind);
+            });
+        },
+        deviceSync(status) {
+            if (who && status.user !== who) return;
+            deviceStatus = status;
+            panelHolds.me.draw();
+        },
         tell: (id, message, transfer) => {
             const shown = pages.get(id);
             shown?.frame.contentWindow?.postMessage(message, originOf(shown.app, here), transfer ?? []);
@@ -6148,6 +6346,7 @@ const start = (account_: string | null) => {
         }
         settled = true;
         appsRead = true;
+        privacy.advertise();
         // WHAT WAS KEPT FROM BEFORE is held to the list too: an app that is not one of the network's is not kept open.
         // (ONLY AN APP THE DOCK KNOWS IT MAY NOT FRAME, `goesNow`. One it does not know of yet, as every app outside
         // the list is here on a visit after the first, where the accounts service was asked a moment ago, keeps its
@@ -6205,6 +6404,7 @@ const start = (account_: string | null) => {
  */
 let settling = false;
 const onDevice = (user: string) => {
+    const wasReady = peerReady();
     device = user;
     const how = parted(who, device);
     if (how === "unknown") return;
@@ -6215,9 +6415,11 @@ const onDevice = (user: string) => {
         // (The supervisor's frame is this account's: the account's settings file can be read now, and the dock is
         // present at the node's introducer for the apps that may reach the account.)
         if (syncedAt === 0) syncSettings();
-        peer.sync();
-        if (apart === undefined) return;
+        const partedBefore = apart !== undefined;
         apart = undefined;
+        peer.sync();
+        if (!wasReady) privacy.advertise();
+        if (!partedBefore) return;
         drawDesktop();
         watchFigures();
         return active ? show(active, undefined, false) : draw();
@@ -6228,6 +6430,8 @@ const onDevice = (user: string) => {
     const asked = who;
     // (This device's supervisor is not the dock's account's: the dock holds no connection as it.)
     peer.reset();
+    privacy.advertise();
+    privacyUi.reset();
     unloadAll();
     draw();
     settling = true;
@@ -6392,7 +6596,7 @@ const onDevice = (user: string) => {
     fuelNow: () => (carry ? billed.read().then((app) => (app ? asked(hooks.fuel(app)) : null)) : Promise.resolve(null)),
     /** The introducer: what is held for apps that are not open, which apps may reach the account while closed, and what the account's connection has cost so far. */
     get peer() {
-        return { held: peer.held(), reach: apps.map((a) => a.app).filter((app) => mayReachClosed(settingsNow(), app)), seen: peer.seen(), cost: peer.cost() ?? null };
+        return { held: peer.held(), reach: apps.map((a) => a.app).filter((app) => privacy.legacyWake(app) && mayReachClosed(settingsNow(), app)), seen: peer.seen(), cost: peer.cost() ?? null };
     },
     /** The settings file read again now (as coming back to the page does). */
     syncSettings: () => syncSettings(),

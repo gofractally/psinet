@@ -25,7 +25,7 @@ import { elsewhereOf } from "./signed-wire";
 import type { StoreCard } from "./store";
 
 /** Everything watched, by its name in `HomeHooks`. */
-export type Watched = "fuel" | "money" | "changedKeys" | "rolesOf" | "apps" | "featured" | "app" | "settingsFile" | "provider" | "backgroundList" | "signedList";
+export type Watched = "isContact" | "fuel" | "money" | "changedKeys" | "rolesOf" | "apps" | "featured" | "app" | "settingsFile" | "provider" | "backgroundList" | "signedList";
 /** What is read once. */
 export type ReadOnce = "categories" | "claimants" | "myHosts";
 /** What the person does. */
@@ -209,6 +209,7 @@ export const hooksDummy = () => {
 
     const hooks: HomeHooks = {
         connect: () => undefined,
+        isContact: () => watch("isContact", () => false),
         began(account) {
             if (account !== null) data.account = account;
             for (const value of [...open.keys()]) said(value);

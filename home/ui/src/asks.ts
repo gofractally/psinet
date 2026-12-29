@@ -21,6 +21,7 @@ export type Who = string | null | undefined;
 /** The app whose plugin says a balance. */
 export const WALLET_APP = "tokens";
 export const ACCOUNTS_APP = "accounts";
+export const CONTACTS_APP = "contacts";
 export const PROFILE_APP = "profiles";
 export const KEY_ROOTS_APP = "key-roots";
 export const HOSTS_APP = "hosts";
