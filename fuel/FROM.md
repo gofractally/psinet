@@ -1,7 +1,9 @@
 # Where `fuel/` comes from
 
-`fuel/service/src` is a copy of psibase's billing service, with the
-account's name turned from `vserver` to `fuel`.
+`fuel/service/src` is a copy of psibase's billing service, and
+`fuel/client-plugin` a copy of that service's client plugin, each with the
+account's name turned from `vserver` to `fuel`. The service is told first;
+"The client plugin", below, tells the plugin the same way.
 
 - **Copied from:** `packages/system/VirtualServer/service/src` of psibase
   at commit `c255d855f15b2c345da4afbfe7f49a38ade9e2f8` (psinet's pin when
@@ -15,8 +17,9 @@ account's name turned from `vserver` to `fuel`.
   nothing was brought over, and the copy is the source of the pin as much
   as of the commit above.
 - **Not copied:** `src/tests` (the service's tests), `service/cpp`, and the
-  rest of the package: its pages (`ui`), its client plugin, its terminal
-  view, its listing, its test service.
+  rest of the package but the client plugin: its pages (`ui`), its terminal
+  view (`cli-view`), its older plugin (`plugin`), its listing, its site
+  settings, its test service.
 
 To compare the copy with its source, from the top of psinet, with
 `psibase/` at either commit:
@@ -71,7 +74,7 @@ are the macro's, and follow the name in `lib.rs`.
 | `app.toml` | the description psibase's app build reads: the account `fuel`, one service |
 | `Cargo.toml` | the workspace: one member, and the release profile of `psibase/packages/system/Cargo.toml` |
 | `service/Cargo.toml` | the crate `fuel`. The dependencies of the source's `Cargo.toml` with what its workspace gave them written out; without `psibase-system-workspace-hack` and without the dev-dependencies. And what makes it a package (`[package.metadata.psibase]`): the name `Fuel`, the flag, `server`, the one postinstall entry of the source with `fuel` in it, and the source package's dependencies without `Host` (it is there for the source's `plugins` line) and with `VirtualServer` added, so that this package is installed after the source's and its postinstall is the later one; and the site, kept in Files as the source's is (`site-store`), which is one file, the client plugin (`data`) |
-| `client-plugin/` | the app's client plugin: psinet's own, not a copy. See "The client plugin" |
+| `client-plugin/Cargo.toml`, `Cargo.lock`, `src/setup.rs`, `tests/top_up.rs` | psinet's own files of the client plugin, which is otherwise a copy. See "The client plugin" |
 | `Cargo.lock` | see below |
 | `rust-toolchain.toml` | the compiler: the channel and targets of `psibase/packages/rust-toolchain.toml` |
 | `.cargo/config.toml` | a copy of `psibase/packages/.cargo/config.toml` (the target) |
@@ -90,51 +93,164 @@ of psinet:
 
 ## The client plugin
 
-`client-plugin/` is psinet's own: a crate of one source file, modelled on
-psibase's own client plugins and copied from none. It is the module a
-client loads from `https://fuel.<network>/client/client-plugin.wasm`.
+`client-plugin/` is the module a client loads from
+`https://fuel.<network>/client/client-plugin.wasm`. It is a copy of
+psibase's billing plugin, with the account's name turned, and three calls
+of psinet's own beside it.
 
-- **What it does:** `init_billing(fee_receiver, token)` and
-  `enable_billing()`, each one action of the service in a transaction of
-  its own, sent by the account that is signed in, for the app's own view
-  only (the guard is the one of psibase's billing plugin, `own_view`); and
-  `billing()`, a read of the service's `getBillingConfig`, under the same
-  guard: anybody but the signed-in own view is refused before the service
-  is asked. The service takes the two acts from the account `fuel` alone;
-  that rule is written in the service and nowhere in the plugin.
-- **What it leaves out** of psibase's billing plugin
-  (`packages/system/VirtualServer/client-plugin`, 4,659 lines at the pin):
-  everything else. No fuel shown, no statement, no prices, no disk, no
-  live query, no table on the device, and no `top_up`: `src/lib.rs` says
-  why a `top_up` cannot be had from here at the pin.
-- **How it is laid out:** as that plugin is. A workspace of its own with a
-  lock of its own, for `wasm32-unknown-unknown`, with the release profile
-  of that plugin's `Cargo.toml`. Its dependencies are three of that
-  plugin's six (`psio`, `psibase_client_plugin`, `serde_json`).
-- **Its lock:** made from that plugin's own lock
-  (`psibase/packages/system/VirtualServer/client-plugin/Cargo.lock` at the
-  pin), put beside this crate, with cargo off the network (`cargo --offline
-  metadata`), which left in it what this crate needs: 14 crates from the
-  registry, each with the name, version and checksum that lock gives it,
-  and 4 by path (this crate and three of psibase's). To check, from the top
-  of psinet:
+- **Copied from:** `packages/system/VirtualServer/client-plugin` of psibase
+  at commit `8c1d08e9fdf2a0924dd9e20c8519f0a117854064` (psinet's pin when
+  the copy was made, 28 Dec 2026).
+- **Not copied:** that folder's `README.md`, and `tests/page_queries.rs`:
+  it reads the queries and the kept answers of the source's page
+  (`../ui/src/queries`, `../ui/src/fixtures`), and the page is not here.
 
-      sh tools/check-lock.sh fuel/client-plugin/Cargo.lock \
-          psibase/packages/system/VirtualServer/client-plugin/Cargo.lock
+To compare the copy with its source, from the top of psinet:
 
-- **Its three tests** hold the packed arguments of the two acts to the
-  bytes a psinet chain took for them (from a record of
-  `tools/demo-fuel.sh`), the reading of the service's answer to the names
-  its schema gives, and the guard of `billing()`: with the host played
-  (psibase's own `rt::testing`) the signed-in own view is answered after
-  one query of the service; nobody signed in, another app's view and
-  another app's plugin are refused with no query made.
-- **Where it is built and how it reaches a chain:** `tools/package.sh fuel`
-  builds it in the copy `tools/accounts.sh fuel` made and packs it into
-  `Fuel.psi` as the account's site (`service/Cargo.toml`: `site-store`,
-  `data`). It is NOT a part named in `app.toml`: psibase's app build
-  compiles no client plugin at the pin and refuses an app that names one,
-  so the folder a deploy takes holds no plugin.
+    diff -r psibase/packages/system/VirtualServer/client-plugin fuel/client-plugin
+
+It prints the changes listed below, the two files that differ as a whole
+(`Cargo.toml`, `Cargo.lock`), `Only in` the source for the two files not
+copied, and `Only in` the copy for `src/setup.rs` and `tests/top_up.rs`.
+
+### Every file of the copy
+
+| file | what it is |
+|---|---|
+| `src/lib.rs` | the source's, with the lines below |
+| `src/disk.rs` | the source's, byte for byte |
+| `src/live.rs` | the source's, byte for byte |
+| `schema.bin`, `schema.graphql` | the source's, byte for byte: the schema of the live queries, which names no account. `tests/schema.rs` holds both to what this crate answers by |
+| `tests/live.rs`, `tests/live_host/mod.rs`, `tests/schema.rs` | the source's, with the lines below |
+| `src/setup.rs` | psinet's own: `init_billing`, `enable_billing`, `billing`, and their three tests |
+| `tests/top_up.rs` | psinet's own: what `top_up` asks of whom, and under which name the module publishes its calls |
+| `Cargo.toml` | psinet's own text; the dependencies are the source's six and its one for the tests, with the paths as they are from this folder. The crate is `fuel-client-plugin` (the source's: `vserver-client-plugin`) |
+| `Cargo.lock` | see "Its lock" |
+
+### Every change in the copied files
+
+Line numbers are the source's (psibase's file).
+
+| file | lines | change | why |
+|---|---|---|---|
+| `src/lib.rs` | 57 | `SERVICE`: `"vserver"` is `"fuel"` | the account's name |
+| `src/lib.rs` | 390 | the interface: `Api = "vserver"` is `Api = "fuel"` | the name the module publishes its calls under |
+| `src/lib.rs` | 506 | the events: `"vserver.events"` is `"fuel.events"` | the same, for its events |
+| `src/lib.rs` | 1, 5 | comments: `vserver` is `fuel` | the account's name |
+| `src/lib.rs` | 943 | the wallet's schema file, which the query of the fuel escrow is prepared against when the crate is built: `../../../user/Tokens/client-plugin/api/schema.bin` is `../../psibase/packages/user/Tokens/client-plugin/api/schema.bin` | where that file is from this folder |
+| `src/lib.rs` | after 55 | NEW, 2 lines: `pub mod setup;` and its comment | psinet's own calls |
+| `src/lib.rs` | after 499 | NEW, 14 lines: `init_billing`, `enable_billing`, `billing` in the interface | psinet's own calls |
+| `src/lib.rs` | after 1572 (a diff says 1571: the lines end as the call before them does) | NEW, 13 lines: the three, each handed to `src/setup.rs` | psinet's own calls |
+| `tests/live.rs` | 404, 405 | the callers `"vserver"` and `"vserver/view"` are `"fuel"` and `"fuel/view"` | the account's name |
+| `tests/live.rs` | 460, 491, 502 | `vserver_client_plugin` is `fuel_client_plugin` | the crate's name |
+| `tests/live_host/mod.rs` | 16, 17 | `VIEW` and `APP`: `"vserver/view"`, `"vserver"` are `"fuel/view"`, `"fuel"` | the account's name |
+| `tests/live_host/mod.rs` | 14, 212, 237 | `vserver_client_plugin` is `fuel_client_plugin` | the crate's name |
+| `tests/schema.rs` | 15, 74 | `vserver_client_plugin` is `fuel_client_plugin` | the crate's name |
+
+Nothing else differs: no call was added to the source's, none taken out,
+no wording changed.
+
+**Left as the source has it, though it names the source:**
+
+- `Vserver`, the type the calls are answered by (`src/lib.rs` 1100, 1102,
+  1580; `src/live.rs` 51, 248): a type's name inside the crate, not the
+  account's.
+- Comments that speak of the source's own surroundings, true of psibase's
+  file and not of this one: `src/lib.rs` 59-63 and 1685-1687 say that a
+  test of psibase's browser host reads those lines (it reads psibase's);
+  1726-1728 name the test of psibase's library the event's bytes are from.
+- The words a person is told: "the Resources app's own view", "the resource
+  service", the card's title "Resources".
+
+### What the copy brings
+
+Every call of the source's plugin: `live`, `read_again`, `fuel`, `card`,
+`statement`, `prices`, `fill`, `auto_fill`, `set_auto_fill`, `disk_cost`,
+`overview`, `bars`, `params`, `holding`, `quote`, `history`, `own_bars`,
+`keep_history`, `reserve`, `give_back`, `top_up`; its three events
+(`disk_changed`, `billed`, `network`); and its two tables on the device
+(`Charge`, `AutoFill`). Above all:
+
+- `top_up(tx)`, which the client asks before it has a transaction signed:
+  where billing is on, auto-fill is on on this device and the fuel is below
+  the chosen part of its level, the wallet's plugin is asked to add the
+  transfer of what is missing (`tokens.refuel`, with the memo
+  `REFILL_MEMO`), and then this service's own `refresh_res` is added.
+- `set_auto_fill` and `auto_fill`: the setting kept on the device, with no
+  transaction.
+
+### psinet's own three calls
+
+`init_billing(fee_receiver, token)`, `enable_billing()` and `billing()`
+(`src/setup.rs`) were this plugin before the copy was made, and are kept:
+each of the first two is one action of the service in a transaction of its
+own, sent by the account that is signed in; `billing()` reads the service's
+`getBillingConfig`. All three are for the app's own view, signed in, under
+the crate's one guard (`own_view`, the source's). The service takes the two
+acts from the account `fuel` alone; that rule is written in the service
+and nowhere in the plugin.
+
+### What does not work on a chain at this pin
+
+The refill is the wallet's transfer, and the wallet's plugin answers
+`refuel` and `first_fuel` to one app only, which it names itself
+(`packages/user/Tokens/client-plugin/src/plugin.rs` of the pin, 5677-5750:
+"fuel is refilled by the network's resource app only"). That app is
+`vserver`. So on a chain of this pin, asked by `fuel`: `first_fuel` is
+refused and the level starts at nothing unless one is chosen on the device;
+`refuel` is refused, so `top_up` adds nothing and `fill` and a `reserve`
+that needs more fuel fail in the wallet's words. And the terminal client
+asks `top_up` of the app `PSICL_FUEL_APP` names, which is `vserver` where
+the variable is not set (`rust/psicl/src/driver.rs` of the pin, 2423-2427).
+Neither is psinet's to change. No chain was run with this plugin's refill.
+
+### Its lock
+
+`Cargo.lock` was made from the source plugin's own lock
+(`psibase/packages/system/VirtualServer/client-plugin/Cargo.lock` at the
+pin), put beside this crate, with cargo off the network (`cargo --offline
+metadata`). It is that lock with one entry changed: the crate's own, which
+is `fuel-client-plugin` 0.1.0 where the source's is `vserver-client-plugin`
+0.29.0, with the same dependencies. 15 crates from the registry, each with
+the name, version and checksum the source's lock gives it, and 7 by path
+(this crate and six of psibase's). To check, from the top of psinet:
+
+    sh tools/check-lock.sh fuel/client-plugin/Cargo.lock \
+        psibase/packages/system/VirtualServer/client-plugin/Cargo.lock
+
+### Its tests
+
+For this machine's own target, in a copy of the crate that has the copy of
+the pin beside it under the name `psibase` (as `tools/package.sh` builds
+it). 45 tests:
+
+- in `src/lib.rs` and `src/disk.rs`, the source's 27: the rule of a refill
+  (`refill`: below the threshold, never without auto-fill), the device's
+  setting and its row's bytes, a setting refused in words, the reading of
+  the service's events and answers;
+- in `src/setup.rs`, psinet's 3: the packed arguments of the two acts as a
+  psinet chain took them, the reading of the service's answer, and the
+  guard of `billing()`;
+- `tests/live.rs`, the source's 9: the live queries, with the host played;
+- `tests/schema.rs`, the source's 3: the schema files are what the crate
+  answers by;
+- `tests/top_up.rs`, psinet's 3, with the source's test host: a refill is
+  asked of `tokens` for the client's transaction, the token and what is
+  missing, with the memo written out in the test as psibase's browser host
+  holds it, and `refresh_res` is added to the same transaction only after
+  the wallet said what it added; nothing is added where no refill is due,
+  where the wallet added nothing, or for any asker but the client; and the
+  module's own schema names its interfaces `fuel` and `fuel.events`. The
+  wallet is played: these tests do not show that a wallet takes the refill
+  from this app.
+
+### Where it is built and how it reaches a chain
+
+`tools/package.sh fuel` builds it in the copy `tools/accounts.sh fuel` made
+and packs it into `Fuel.psi` as the account's site (`service/Cargo.toml`:
+`site-store`, `data`). It is NOT a part named in `app.toml`: psibase's app
+build compiles no client plugin at the pin and refuses an app that names
+one, so the folder a deploy takes holds no plugin.
 
 ## Where it is built
 
@@ -149,6 +265,7 @@ The copy does not follow. Compare the source at the new pin with the
 source at the commit above (`git -C psibase diff <that commit> <new pin> --
 packages/system/VirtualServer/service/src`), bring the changes over, make
 the lock again from the new pin's lock, and write the new commit here.
-The client plugin copies nothing, but it is built against the pin's
-`psibase_client_plugin` and `psio`: hold its lock to the new pin's
-(`tools/check-lock.sh`, as above) and run its tests.
+The client plugin is a copy too: compare its source at the new pin with
+its source at the commit named under "The client plugin" (the same command,
+with `packages/system/VirtualServer/client-plugin`), bring the changes
+over, make its lock again from the new pin's, and run its tests.

@@ -403,9 +403,10 @@ after a refusal `run-lines.sh` finds no file to run.
 psibase's billing service is the account `vserver` (its package VirtualServer). psinet's is
 the account `fuel`: the same service, copied into `fuel/` with the account's name turned (the
 service macro, the three address helpers, the names of the events' tables). `fuel/FROM.md`
-names the commit it was copied from and lists every change, a line each. It has a small
-client plugin of psinet's own (below), no page, no terminal view and none of the source's
-tests, and it does not follow the pin by itself.
+names the commit it was copied from and lists every change, a line each. Its client plugin is
+a copy of the source's as well, with three calls of psinet's own beside it (below). It has no
+page, no terminal view and none of the service's tests, and it does not follow the pin by
+itself.
 
 It is billed through Transact's two calls, as any billing service is: Transact reads who
 bills from one row (`transact.getBillingService`), calls that account's `startTransaction`
@@ -549,16 +550,31 @@ before.
 ### `fuel`'s client plugin, and the terminal
 
 `fuel/client-plugin/` is the module a client loads from
-`https://fuel.<network>/client/client-plugin.wasm`: psinet's own, one source file, laid out as
-psibase's own billing plugin is (a workspace and a lock of its own, for
-`wasm32-unknown-unknown`). Three methods: `init_billing(fee_receiver, token)` and
-`enable_billing()`, each one action of `fuel` in a transaction of its own, sent by whoever is
-signed in, for the app's own view only (in a terminal, `psicl call fuel <method>` asks as that
-view); and `billing()`, a read of where billing stands, for the same view, signed in. The
-service takes the two acts from the account `fuel` alone, so they come to something only for
-whoever is signed in as `fuel`. (`billing()` was put under that guard after the runs told
-below: the module of those runs answered `billing()` to anybody, and the sizes given there
-are that module's.)
+`https://fuel.<network>/client/client-plugin.wasm`. It is a copy of psibase's own billing
+plugin (`packages/system/VirtualServer/client-plugin` at the pin), with the account's name
+turned from `vserver` to `fuel` and nothing else of the source changed: `fuel/FROM.md` lists
+every file and every line that differs. So it has that plugin's calls: the user's fuel, the
+statement kept on the device, the prices, the disk, the live queries, the auto-fill setting
+kept on the device with no transaction (`set_auto_fill`, `auto_fill`), and `top_up(tx)`,
+which a client asks before it has a transaction signed and which, where a refill is due, has
+the wallet's plugin add the transfer and then adds the service's own `refresh_res`.
+
+Beside the copy are psinet's own three calls, which were the whole plugin before:
+`init_billing(fee_receiver, token)` and `enable_billing()`, each one action of `fuel` in a
+transaction of its own, sent by whoever is signed in, for the app's own view only (in a
+terminal, `psicl call fuel <method>` asks as that view); and `billing()`, a read of where
+billing stands, for the same view, signed in. The service takes the two acts from the account
+`fuel` alone, so they come to something only for whoever is signed in as `fuel`.
+
+**What ran of it: its tests, with the host played.** 45 of them, for this machine's own
+target: the source's 39 (the rule of a refill, the device's setting, the live queries, the
+schema files), psinet's 3 of its own calls, and psinet's 3 of `top_up`: a refill is asked of
+`tokens` for the client's transaction with what is missing and the memo psibase's browser
+host signs a refill by, `refresh_res` is added to the same transaction after the wallet said
+what it added, nothing is added where none is due or for any asker but the client, and the
+module names its interfaces `fuel` and `fuel.events`. The wallet is played in them. **No
+chain was run with the copy**: see "It has a `top_up`", below, for why a refill does not come
+to anything on a chain of this pin.
 
 It reaches a chain in the package: `tools/package.sh fuel` builds it with the pin's
 `cargo-psibase module` (psibase's command for a module that is not a service), puts it where
@@ -566,6 +582,10 @@ the service crate's `data` line takes the account's site from, and refuses the p
 it then holds `site/fuel/client/client-plugin.wasm.br`. It is not a part named in
 `fuel/app.toml` (psibase's app build refuses an app that names a client plugin at this pin),
 so the folder a deploy takes holds none.
+
+**The two paragraphs that follow tell runs of 28 Dec 2026 made with the plugin as it was
+before the copy**, psinet's three calls alone, and the sizes given there are that module's.
+(In those runs `billing()` answered anybody; it was put under the guard afterwards.)
 
 **No folder of the machine that built it is named in it.** A client plugin is sent to every
 client that asks for it. Built by plain cargo, this one held the builder's home folder by
@@ -592,15 +612,18 @@ the same way, was answered as its test expects
 (`{"data":{"getBillingConfig":{"enabled":true,"token":1,"feeReceiver":"psi"}}}`). None of the
 plugin's methods was run: that takes a client.
 
-**It has no `top_up`, and a terminal on psinet names no fuel app.** Before a transaction is
-signed `psicl` asks the client plugin of one app, `top_up(tx)`, what to put in front of it to
-keep the payer's fuel up; the app is the one `PSICL_FUEL_APP` names, `vserver` when the
-variable is not set, nobody when it is empty (read in `rust/psicl/src/driver.rs` and
-`rust/psibase_broker/src/broker.rs` of the pin). Filling a user's fuel is a transfer, a
-transfer is added by the wallet's plugin, and at this pin that plugin refills for the app
-`vserver` and no other. So `fuel`'s plugin cannot keep anybody's fuel up and does not say that
-it does, and asking `vserver` on a chain it does not bill would be asking the wrong service:
-**set `PSICL_FUEL_APP=` (empty) for every `psicl` on psinet.** No `psicl` was run here.
+**It has a `top_up` since the copy, and a terminal on psinet still names no fuel app.** Before
+a transaction is signed `psicl` asks the client plugin of one app, `top_up(tx)`, what to put
+in front of it to keep the payer's fuel up; the app is the one `PSICL_FUEL_APP` names,
+`vserver` when the variable is not set, nobody when it is empty (read in
+`rust/psicl/src/driver.rs` and `rust/psibase_broker/src/broker.rs` of the pin). Filling a
+user's fuel is a transfer, a transfer is added by the wallet's plugin, and at this pin that
+plugin answers `refuel` and `first_fuel` to the app `vserver` and no other (read in
+`packages/user/Tokens/client-plugin/src/plugin.rs` of the pin). So on a chain of this pin
+`fuel`'s `top_up` would ask the wallet and be refused, and the transaction would go on as it
+was; and asking `vserver` on a chain it does not bill would be asking the wrong service:
+**set `PSICL_FUEL_APP=` (empty) for every `psicl` on psinet** until the wallet takes a refill
+from the service the chain names. No `psicl` was run here.
 
 ## An image, for tests
 

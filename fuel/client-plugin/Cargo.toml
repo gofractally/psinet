@@ -1,9 +1,10 @@
 # fuel's client plugin: the module a client loads from
-# https://fuel.<network>/client/client-plugin.wasm. psinet's own; FROM.md,
-# one folder up, says what it is modelled on.
+# https://fuel.<network>/client/client-plugin.wasm. A copy of psibase's
+# billing plugin with the account's name turned; FROM.md, one folder up,
+# says which lines are whose.
 [package]
 name = "fuel-client-plugin"
-description = "fuel's client plugin: the two acts that set billing up, and where it stands"
+description = "The resource service's client plugin (fuel's /client/client-plugin.wasm): the user's fuel, and keeping it up before a transaction is signed"
 version = "0.1.0"
 edition = "2021"
 publish = false
@@ -12,15 +13,26 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 doctest = false
 
-# The crates psibase's own billing plugin is built with
-# (psibase/packages/system/VirtualServer/client-plugin), less what this one
-# does not use. The outside crates are held by Cargo.lock beside this file:
-# every one is in that plugin's own lock at psinet's pin, with the same
-# checksum (tools/check-lock.sh).
+# The lines of the source's Cargo.toml
+# (psibase/packages/system/VirtualServer/client-plugin), with the paths as
+# they are from this folder. The outside crates are held by Cargo.lock
+# beside this file: every one is in that plugin's own lock at psinet's pin,
+# with the same checksum (tools/check-lock.sh).
 [dependencies]
 psio = { path = "../../psibase/external/psio/rust/psio" }
 psibase_client_plugin = { path = "../../psibase/rust/psibase_client_plugin" }
+# The wallet's client plugin adds the transfer: a plugin adds only its own
+# service's actions.
+tokens-client-api = { path = "../../psibase/packages/user/Tokens/client-plugin/api" }
+# The wallet's live query of the fuel escrow, prepared when this is built.
+psio-pql-macros = { path = "../../psibase/external/psio/rust/psio-pql-macros" }
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+[dev-dependencies]
+# As the source's. tests/top_up.rs reads the module's own schema with it,
+# as a client does.
+psibase_broker = { path = "../../psibase/rust/psibase_broker" }
 
 # As that plugin's.
 [profile.release]
