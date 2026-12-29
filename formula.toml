@@ -170,6 +170,41 @@ pin = "2c899e7dc641cf9bb9881ac95c99390a4214baf9"
 new = "accounts"
 lists = "yes"
 
+[[account]]
+account = "forum"
+source = "apps/forum"
+pin = "20359c9faa7e5f04a418c579338b8258027dfe93"
+new = "accounts"
+lists = "yes"
+
+[[account]]
+account = "git"
+source = "apps/git"
+pin = "ee8c54138efc44fae1821067205368d741f60bf2"
+new = "accounts"
+lists = "yes"
+
+[[account]]
+account = "github"
+source = "apps/github"
+pin = "29a8496da2a370af5ff5d6738965fcf6bf40d98f"
+new = "accounts"
+lists = "yes"
+
+[[account]]
+account = "teamlab"
+source = "apps/teams"
+pin = "a3b8e41bda1ca105c9bb232d9389c2dcb84710cd"
+new = "accounts"
+lists = "yes"
+
+[[account]]
+account = "pside"
+source = "apps/pside"
+pin = "1e3e6fce79eb1b64c1ee342475f2fca277cf9aa2"
+new = "accounts"
+lists = "yes"
+
 # Additional build candidates from the trial at bd5d7814f0. These are
 # opt-in inputs to accounts.sh, never part of the default image or deploy
 # plan. A successful build alone does not establish runtime compatibility.
@@ -239,12 +274,6 @@ pin = "3e97a18127a8bca8b5fe6e4cfe78f3e43e63a033"
 new = "accounts"
 
 [[catalog.account]]
-account = "forum"
-source = "apps/forum"
-pin = "20359c9faa7e5f04a418c579338b8258027dfe93"
-new = "accounts"
-
-[[catalog.account]]
 account = "mail"
 source = "apps/mail"
 pin = "14706f8c453d3da845600555eaad9582fdd95fc6"
@@ -265,28 +294,4 @@ new = "accounts"
 account = "dns"
 source = "apps/dns"
 pin = "e5b7bc31e6f3280d2d0e5d98979a2ce734377550"
-new = "accounts"
-
-[[catalog.account]]
-account = "git"
-source = "apps/git"
-pin = "ee8c54138efc44fae1821067205368d741f60bf2"
-new = "accounts"
-
-[[catalog.account]]
-account = "github"
-source = "apps/github"
-pin = "29a8496da2a370af5ff5d6738965fcf6bf40d98f"
-new = "accounts"
-
-[[catalog.account]]
-account = "pside"
-source = "apps/pside"
-pin = "1e3e6fce79eb1b64c1ee342475f2fca277cf9aa2"
-new = "accounts"
-
-[[catalog.account]]
-account = "teamlab"
-source = "apps/teams"
-pin = "a3b8e41bda1ca105c9bb232d9389c2dcb84710cd"
 new = "accounts"
