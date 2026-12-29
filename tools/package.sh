@@ -42,6 +42,17 @@
 # a package of an app that has a client plugin, made without it, would
 # install an app whose plugin no client can load.
 #
+# THE TERMINAL VIEW. Where the folder holds one beside the client plugin
+# (<source>/cli-view/, again a crate with a workspace and a lock of its
+# own, as the terminal view of psibase's billing service is), it is built
+# the same way after the plugin and held to the same rules: the lock held,
+# every outside crate of it one a lock of psibase's own names at the pin
+# (the two locks of the services, and the lock of each terminal view there
+# that has one). It is put beside the plugin, at
+# client-plugin/dist/cli/cli.wasm of the copy, where psibase's own build
+# puts its billing service's view, and THE PACKAGE IS REFUSED unless it
+# then holds site/<account>/cli/cli.wasm.br.
+#
 # NO NAME OF THIS MACHINE'S FOLDERS IN THE MODULE. A compiler writes the
 # full path of a source file into what it builds (for the message of a
 # failure), and a client plugin is sent to every client that asks for it:
@@ -51,7 +62,8 @@
 # /cargo/registry/..., one of the plugin's own src/..., and the module's
 # bytes do not hang on the folder the copy lies in. AND A MODULE THAT
 # STILL HOLDS THE NAME OF THE HOME FOLDER, OF PSINET'S FOLDER, OF CARGO'S
-# HOME OR OF THE COPY IS REFUSED: nothing is packed.
+# HOME OR OF THE COPY IS REFUSED: nothing is packed. The terminal view is
+# held to the same.
 #
 # WHAT IT LEAVES. out/packages/<Name>.psi, and beside it <Name>.from: what
 # it was made of, the file's sha256, and the package's own description of
@@ -65,7 +77,7 @@
 # adds to one.
 #
 # PSINET_RUN, as in tools/accounts.sh, is put in front of each command that
-# starts cargo (cargo-psibase, for the client plugin and for the package):
+# starts cargo (cargo-psibase, for the two modules and for the package):
 # a machine whose builds go through a queue names it there.
 set -u
 export GIT_OPTIONAL_LOCKS=0
@@ -175,31 +187,32 @@ grep -q "^package-name = \"$name\"$" "$project/$folder/Cargo.toml" ||
     refuse "$source/$folder/Cargo.toml does not name the package $name" \
         "(package-name = \"$name\" under [package.metadata.psibase])"
 
-# The client plugin, where the folder holds one. The top of this file says
-# what is done and why.
-plugin=$project/client-plugin
-site_file=
-plugin_sum=
-if [ -f "$plugin/Cargo.toml" ]; then
-    src=$top/out/src/$pin
-    [ -f "$plugin/Cargo.lock" ] ||
-        refuse "$source/client-plugin holds no Cargo.lock: its outside crates are held by one"
+# The client plugin and the terminal view, where the folder holds them. The
+# top of this file says what is done and why.
+src=$top/out/src/$pin
+built_module=
+module_of() { # <folder> <what it is>: builds it; $built_module is the file
+    part=$1
+    what=$2
+    crate_dir=$project/$part
+    [ -f "$crate_dir/Cargo.lock" ] ||
+        refuse "$source/$part holds no Cargo.lock: its outside crates are held by one"
     set -- "$src/packages/system/Cargo.lock" "$src/packages/user/Cargo.lock"
-    for one in "$src"/packages/*/*/client-plugin/Cargo.lock; do
+    for one in "$src"/packages/*/*/"$part"/Cargo.lock; do
         [ ! -f "$one" ] || set -- "$@" "$one"
     done
-    sh "$here/check-lock.sh" "$plugin/Cargo.lock" "$@" ||
-        refuse "the Cargo.lock of $source/client-plugin names a crate from outside that no" \
+    sh "$here/check-lock.sh" "$crate_dir/Cargo.lock" "$@" ||
+        refuse "the Cargo.lock of $source/$part names a crate from outside that no" \
             "lock of psibase's own names at the pin"
-    module=$(sed -n 's/^name = "\([^"]*\)"$/\1/p' "$plugin/Cargo.toml" | head -n 1 | tr - _)
-    [ -n "$module" ] || refuse "$source/client-plugin/Cargo.toml names no crate"
-    say "$account: building the client plugin ($source/client-plugin) with the pin's" \
+    module=$(sed -n 's/^name = "\([^"]*\)"$/\1/p' "$crate_dir/Cargo.toml" | head -n 1 | tr - _)
+    [ -n "$module" ] || refuse "$source/$part/Cargo.toml names no crate"
+    say "$account: building $what ($source/$part) with the pin's" \
         "cargo-psibase, as a module${run:+ (through '$run')}"
-    (cd "$plugin" && $run "$cargo_psibase" --target-dir "$target/plugins" module \
+    (cd "$crate_dir" && $run "$cargo_psibase" --target-dir "$target/plugins" module \
         --target wasm32-unknown-unknown -- --locked) ||
-        refuse "the client plugin of $source was not built. What cargo-psibase said is above"
-    built_plugin=$target/plugins/wasm32-unknown-unknown/release/$module.wasm
-    [ -f "$built_plugin" ] || refuse "cargo-psibase ended well and $built_plugin is not there"
+        refuse "$what of $source was not built. What cargo-psibase said is above"
+    built_module=$target/plugins/wasm32-unknown-unknown/release/$module.wasm
+    [ -f "$built_module" ] || refuse "cargo-psibase ended well and $built_module is not there"
     # No name of a folder of this machine in the module: each is looked for
     # as bytes, with the / that follows it in a path.
     for pair in "the home folder=${HOME:-}" "psinet's folder=$top" \
@@ -208,16 +221,36 @@ if [ -f "$plugin/Cargo.toml" ]; then
         case $real in
             "" | / | /cargo) continue ;; # (/cargo is what cargo-psibase writes itself)
         esac
-        places=$(LC_ALL=C grep -a -o -F -e "$real/" "$built_plugin" | wc -l | tr -d ' ')
+        places=$(LC_ALL=C grep -a -o -F -e "$real/" "$built_module" | wc -l | tr -d ' ')
         [ "$places" = 0 ] ||
-            refuse "the client plugin that was built holds, in $places places, the name of" \
+            refuse "$what that was built holds, in $places places, the name of" \
                 "${pair%%=*} on this machine: a module is sent to every client that asks for" \
                 "it, and a builder's folders are not a client's to know. Nothing was packed"
     done
-    git -C "$top" cat-file blob "$tree_now:client-plugin/Cargo.lock" |
-        cmp -s - "$plugin/Cargo.lock" ||
+    git -C "$top" cat-file blob "$tree_now:$part/Cargo.lock" |
+        cmp -s - "$crate_dir/Cargo.lock" ||
         refuse "the build left another Cargo.lock in the copy than the committed one" \
-            "($plugin/Cargo.lock). Nothing was packed"
+            "($crate_dir/Cargo.lock). Nothing was packed"
+    say "$account: $what is $(wc -c < "$built_module" | tr -d ' ') bytes," \
+        "sha256 $(sum "$built_module"); it holds no name of this machine's folders (the home" \
+        "folder, psinet's folder, cargo's home, the copy)"
+}
+plugin=$project/client-plugin
+site_file=
+plugin_sum=
+view_file=
+view_sum=
+[ -f "$plugin/Cargo.toml" ] || [ ! -f "$project/cli-view/Cargo.toml" ] ||
+    refuse "$source holds a terminal view (cli-view/) and no client plugin: the view is put" \
+        "in client-plugin/dist, where the service crate's data line takes the site from"
+if [ -f "$plugin/Cargo.toml" ]; then
+    module_of client-plugin "the client plugin"
+    built_plugin=$built_module
+    built_view=
+    if [ -f "$project/cli-view/Cargo.toml" ]; then
+        module_of cli-view "the terminal view"
+        built_view=$built_module
+    fi
     if [ -e "$plugin/dist" ]; then
         # Moved aside, never removed: what an earlier run put there is not
         # taken for what this run built.
@@ -231,9 +264,12 @@ if [ -f "$plugin/Cargo.toml" ]; then
         refuse "could not put the client plugin in $plugin/dist/client"
     plugin_sum=$(sum "$built_plugin")
     site_file=site/$account/client/client-plugin.wasm.br
-    say "$account: the client plugin is $(wc -c < "$built_plugin" | tr -d ' ') bytes," \
-        "sha256 $plugin_sum; it holds no name of this machine's folders (the home" \
-        "folder, psinet's folder, cargo's home, the copy)"
+    if [ -n "$built_view" ]; then
+        mkdir -p "$plugin/dist/cli" && cp "$built_view" "$plugin/dist/cli/cli.wasm" ||
+            refuse "could not put the terminal view in $plugin/dist/cli"
+        view_sum=$(sum "$built_view")
+        view_file=site/$account/cli/cli.wasm.br
+    fi
 fi
 
 say "$account: packing $name with the pin's cargo-psibase, in the copy of $source as" \
@@ -256,6 +292,11 @@ if [ -n "$site_file" ]; then
         refuse "the package that was made does not hold $site_file: the client plugin of" \
             "$source/client-plugin is not in it. Nothing was put in place"
 fi
+if [ -n "$view_file" ]; then
+    unzip -Z1 "$packed" | grep -q -x -F "$view_file" ||
+        refuse "the package that was made does not hold $view_file: the terminal view of" \
+            "$source/cli-view is not in it. Nothing was put in place"
+fi
 
 out=$top/out/packages
 mkdir -p "$out" || refuse "could not make $out"
@@ -274,6 +315,8 @@ cp "$packed" "$out/$name.psi.part" || refuse "could not copy the package to $out
     echo "sha256 $(sum "$out/$name.psi.part")  $name.psi"
     [ -z "$site_file" ] ||
         echo "plugin $plugin_sum  $site_file (the sha256 of the module, not compressed)"
+    [ -z "$view_file" ] ||
+        echo "view $view_sum  $view_file (the sha256 of the module, not compressed)"
     echo "meta $meta"
 } > "$out/$name.from.part" || refuse "could not write $out/$name.from.part"
 if [ -e "$out/$name.psi" ]; then
