@@ -23,6 +23,7 @@ Open [App Store under Home](https://home.playground18.localhost:8793/@appstore/)
 [PsiDE](https://home.playground18.localhost:8793/@pside/),
 [Coinopoly](https://home.playground18.localhost:8793/@oply/),
 [Dev Store](https://home.playground18.localhost:8793/@devstore/),
+[Teams](https://home.playground18.localhost:8793/@teams/),
 [Chat](https://home.playground18.localhost:8793/@chat/) or
 [Contacts](https://home.playground18.localhost:8793/@contacts/).
 To choose a separate local host and port, set `PSINET_HOST` and `PSINET_PORT`
@@ -121,6 +122,23 @@ python3 -I tools/restore-app.py out/playground/chat.json /path/to/stored /path/t
 out/sdk-work/psidk-0.2.0-preview/sdk/psidk verify /path/to/recovered
 ```
 
+## Updating Teams and the editor
+
+A fresh build uses the gitlinks and the matching `formula.toml` pins. Publish
+the tested app commits first. For each changed app, update its gitlink and
+pin together and increment `packageVersion`. The installer compares numeric
+versions and ignores the commit after `+`. Run `python3 -I tools/check-versions.py`
+and the Playground build from a clean checkout.
+
+Teams publishes TeamsWire v3 at `@teams/message-schema`. Both the compiled
+schema and the live response must match the pinned source. Test peer sessions,
+device sync and Chat handoffs with the three multi-user scenarios in
+`apps/teams/tests`. A first team may require approval to keep files in Files.
+
+PsiDE checks for the GitHub provider before asking for repository access.
+When that provider is absent, check that opening a folder and opening Git
+are still possible and that neither GitHub entry point requests a token.
+
 ## Home checks
 
 Home shows the bundled Psinet logo before sign-in and checks its network
@@ -175,7 +193,7 @@ psibase install --reinstall -z 11 -a "$PSINET_URL" "$package"
 ## Coverage
 
 The sixteen SDK apps are Dev Store, AI, Civility, Veil, Contacts, Chat, Coinopoly,
-Exchange (`@ex`), Forum, Teams Lab (`@teamlab`), Git, GitHub, PsiDE, Activity,
+Exchange (`@ex`), Forum, Teams (`@teams`), Git, GitHub, PsiDE, Activity,
 Bitcoin Relay and Ethereum Relay. The Store features
 Chat and PsiDE. Exchange installs its transaction, query and index services.
 A new chain has no markets. Verification reads the public configuration and

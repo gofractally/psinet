@@ -146,6 +146,7 @@ const BYTES = new Uint8Array([0, 0xff, 0x80]);
 
 /** EVERYTHING WATCHED THAT IS STILL ASKED FOR BY A QUESTION: how it is opened, and the questions the dock's page put for it before (main.ts, peer.ts, roles-hooks.ts at ab1e3d97a6). */
 const WATCHED: [name: string, open: (hooks: HomeHooks) => Watch<unknown>, asks: Asked[]][] = [
+    ["isContact", (h) => h.isContact("bob22"), [["contacts", "contact", { account: "bob22" }]]],
     ["changedKeys", (h) => h.changedKeys, [["key-roots", "changed_keys", undefined]]],
     ["rolesOf", (h) => h.rolesOf("alice1"), [["roles", "roles_of", { who: "alice1" }]]],
     ["settingsFile", (h) => h.settingsFile, [["home", "settings_read", undefined]]],
@@ -225,6 +226,7 @@ describe("the dock's hooks ask no app but the ones it names", () => {
         ["portrait", (h) => watching(h.portrait)],
         ["membership", (h) => watching(h.membership("chat"))],
         ["categories", (h) => void h.categories()],
+        ["contactsChanged", (h) => h.contactsChanged!(() => undefined)],
         ["provider", (h) => watching(h.provider("bob22"))],
         // (The auth service is the one handed in: the registry's rows name it, the dock does not.)
         ["members", (h) => watching(h.members("auth-multi"))],
@@ -259,7 +261,7 @@ describe("the dock's hooks ask no app but the ones it names", () => {
         for (const [, call] of CALLED) await call(hooks);
         await turn();
         const apps = [...asked, ...pressed].map(([app]) => app).concat(listened, lives.map((one) => one.app), [...heard.keys()].map((key) => key.split(" ")[0]));
-        expect([...new Set(apps)].sort()).toEqual(["accounts", "appstore", "auth-multi", "home", "hosts", "key-roots", "profiles", "roles", "tokens", "vserver"]);
+        expect([...new Set(apps)].sort()).toEqual(["accounts", "appstore", "auth-multi", "contacts", "home", "hosts", "key-roots", "profiles", "roles", "tokens", "vserver"]);
     });
 });
 
@@ -355,7 +357,65 @@ describe("what the live hooks make of a plugin's answer", () => {
     });
 });
 
-describe("a plugin's event: handed on to whoever listens, and nothing is asked for it", () => {
+describe("when the live hooks ask again by themselves: a plugin's event, and nothing else", () => {
+    it("refreshes background permissions after a Contacts event even after the last contact watch was dropped", async () => {
+        const { hooks, answers, tells, heard } = made();
+        answers(() => ({ account: "bob22" }));
+        let refreshes = 0;
+        const stop = hooks.contactsChanged!(() => { ++refreshes; });
+        const end = hooks.isContact("bob22")(() => {});
+        await turn();
+        end();
+        tells("mail", "contacts_changed");
+        tells("contacts", "changed");
+        expect(refreshes).toBe(0);
+        tells("contacts", "contacts_changed");
+        expect(refreshes).toBe(1);
+        expect([...heard.keys()]).toEqual(["contacts contacts_changed"]);
+        stop();
+        tells("contacts", "contacts_changed");
+        expect(refreshes).toBe(1);
+    });
+    it("A CONTACT, when the plugin says the contacts changed: FIRST that the answer handed before holds no longer, then the answer now; no other event of any plugin asks", async () => {
+        const { hooks, asked, answers, tells, heard } = made();
+        let contacts = ["bob22"];
+        answers((_app, _method, args) => (contacts.includes((args as { account: string }).account) ? args : null));
+        const bob = watching(hooks.isContact("bob22"));
+        await turn();
+        contacts = [];
+        tells("appstore", "changed");
+        tells("contacts", "changed");
+        expect(bob.items).toEqual([answered(true)]);
+        tells("contacts", "contacts_changed");
+        // (At once, before anything is answered: whoever keeps the old answer lets go of it now.)
+        expect(bob.items).toEqual([answered(true), { pending: false, followed: false }]);
+        await turn();
+        expect(bob.items[2]).toEqual(answered(false));
+        expect([asked, [...heard.keys()]]).toEqual([[["contacts", "contact", { account: "bob22" }], ["contacts", "contact", { account: "bob22" }]], ["contacts contacts_changed"]]);
+    });
+    it("a contact's watch that is stopped when it is told so is not asked for again", async () => {
+        const { hooks, asked, tells } = made();
+        const stop: (() => void)[] = [];
+        const items: Live<boolean>[] = [];
+        stop.push(hooks.isContact("bob22")((now) => void (items.push(now), now.data === undefined && !now.error && stop[0]())));
+        await turn();
+        tells("contacts", "contacts_changed");
+        await turn();
+        expect([asked, items]).toEqual([[["contacts", "contact", { account: "bob22" }]], [answered(false), { pending: false, followed: false }]]);
+    });
+    it("the contacts change while NOBODY IS SIGNED IN: nothing is asked and nothing more is said; asked again for whoever signs in next", async () => {
+        const { hooks, asked, tells } = made();
+        const once: Asked = ["contacts", "contact", { account: "bob22" }];
+        const bob = watching(hooks.isContact("bob22"));
+        await turn();
+        hooks.began(null);
+        const said = bob.items.length;
+        tells("contacts", "contacts_changed");
+        await turn();
+        expect([asked, bob.items.length - said]).toEqual([[once], 0]);
+        hooks.began("carol3");
+        expect(asked).toEqual([once, once]);
+    });
     it("A CHANGE OF MEMBERS is handed on with the block the plugin says it is of (read at that block or after), and only to whoever listens to that service", async () => {
         const { hooks, asked, tells } = made();
         const multi = watching(hooks.members("auth-multi"));

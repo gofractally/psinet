@@ -30,8 +30,9 @@
 // host/erase-dock.ts). Nothing here runs on a clock.
 import type { PqlPrepared, PqlResponse } from "../../../../../external/psio/js/src/pql-prepared";
 import { accountNamePattern, appNamePattern } from "../../../../shared-ui/lib/account-form.ts";
-import { ACCOUNTS_APP, HOSTS_APP, KEY_ROOTS_APP, PROFILE_APP, REGISTRY_APP, WALLET_APP } from "./asks";
+import { ACCOUNTS_APP, CONTACTS_APP, HOSTS_APP, KEY_ROOTS_APP, PROFILE_APP, REGISTRY_APP, WALLET_APP } from "./asks";
 import { DOCK } from "./carry";
+const CONTACTS_CHANGED = "contacts_changed";
 import type { BackgroundActed, BackgroundAsked, BackgroundOver, BackgroundRow, ChangedKey, ChangedKeys, Door, Fuel, HomeHooks, Live, Money, Receipt, SignedAsked, SignedElsewhere, SignedLine, SignedMissed, SignedOver, Watch } from "./hooks";
 import { claimantsOf } from "./hosts-core";
 import { MEMBERS_CHANGED, SESSION_ENDED } from "./roles-core";
@@ -178,7 +179,7 @@ export const hooksLive = (prepared: () => Promise<Queries> = PREPARED): HomeHook
      * nothing is asked while nobody is signed in.
      */
     const read =
-        <T>(what: () => Promise<T>): Watch<T> =>
+        <T>(what: () => Promise<T>, hears?: (again: () => void, say: (now: Live<T>) => void) => () => void): Watch<T> =>
         (onItem) => {
             let stopped = false;
             let asking = 0;
@@ -202,10 +203,13 @@ export const hooksLive = (prepared: () => Promise<Queries> = PREPARED): HomeHook
                 if (account !== null) go();
             };
             opened.add(anew);
+            // (What the plugin tells of is asked for whoever is signed in: for nobody, nothing.)
+            const unheard = hears?.(() => void (account !== null && go()), (now) => void (stopped || account === null || onItem(now)));
             go();
             return () => {
                 stopped = true;
                 opened.delete(anew);
+                unheard?.();
             };
         };
 
@@ -594,6 +598,23 @@ export const hooksLive = (prepared: () => Promise<Queries> = PREPARED): HomeHook
         // LIVE: home's own view, `settings { bytes }`, once its plugin follows the Files event (which must name the path).
         settingsFile: read(() => ask(DOCK, "settings_read").then((said) => (typeof said === "string" ? fromHex(said) : null))),
 
+        // LIVE: contacts' own view, `contact(account) { account }` (its schema keeps that field for the Contacts app's
+        // own pages today, and has no word for whose list it is).
+        // ASKED, AND ASKED AGAIN WHEN THE PLUGIN SAYS ITS LIST CHANGED: contacts' call `contact(account)` and its event
+        // `contacts_changed`, the dock's own way to the list (Contacts' client-plugin/api/src/lib.rs: "dock only").
+        // Yes only where the plugin answers that very account. The list is on this device and the answer names
+        // nobody: whose list it is, is who is signed in (`read`).
+        // (`contacts_changed`: the answer handed before holds no longer, said at once; and it is asked again.)
+        contactsChanged: (refresh) => hear(CONTACTS_APP, CONTACTS_CHANGED, refresh),
+        isContact: (other) =>
+            read(
+                () => ask(CONTACTS_APP, "contact", { account: other }).then((found) => !!found && (found as { account?: unknown }).account === other),
+                (again, say) =>
+                    hear(CONTACTS_APP, CONTACTS_CHANGED, () => {
+                        say({ pending: false, followed: false });
+                        again();
+                    }),
+            ),
         // LIVE, AND IT IS: profiles' own view, `provider(account)` (queries/profiles/provider.graphql). The plugin
         // follows the service's event of a profile's change and answers again when the account names another node.
         provider: (other) =>

@@ -15,14 +15,18 @@
 #
 # WHAT IS PSINET'S IN THE PACKAGE, AND WHAT IS THE BASE'S. psibase makes
 # such a package in its CMake build, which psinet does not run. This tool
-# compiles ONE part, the page (<source>/ui), and TAKES EVERY OTHER PART
-# FROM THE PIN'S OWN PACKAGE in the cache (out/cache/<pin>/share/psibase/
+# builds the page (<source>/ui) and takes the original settings, plugin and metadata
+# from the pin's own package in the cache (out/cache/<pin>/share/psibase/
 # packages/<Name>.psi): its description of itself (meta.json), its install
 # script, the site's settings, the client plugin. So it REFUSES a copy
 # that changes what those parts are made from (<source>/client-plugin,
 # <source>/site-settings, <source>/postinstall.json must be the pin's,
 # file for file): a change there needs a tool that builds that part, and
 # this is not it.
+#
+# Supervisor additionally compiles its broker and permits the local XIntro
+# socket in the host frame. These changes live under supervisor/ alongside
+# the page patch. The --as-the-pin path still reproduces the base package.
 #
 # HOW THE PAGE IS COMPILED. As tools/package.sh compiles an account's
 # page: in the page tree (out/pages/<pin>/, tools/page-tree.sh), the copy
@@ -166,6 +170,9 @@ else
         git -C "$top/psibase" ls-tree "$pin" packages/user/Supervisor packages/user/CommonApi |
             cmp -s - "$top/supervisor/upstream.trees" ||
             refuse "review Supervisor and CommonApi changes before applying the site watcher"
+        git -C "$top/psibase" ls-tree "$pin" rust/psibase_broker rust/psibase_client_plugin rust/Cargo.lock |
+            cmp -s - "$top/supervisor/broker.trees" ||
+            refuse "review upstream broker changes before updating the browser runtime"
     else
         [ -f "$top/$source/ui/package.json" ] || refuse "$source holds no page (ui/package.json)"
         # Bring changes in the upstream dock and the shared library to the
@@ -206,6 +213,19 @@ elif [ "$source" = supervisor ]; then
         --include="out/pages/$pin/$place/ui/src/*" "$source/sites.patch" &&
         grep -q 'dock-sites' "$tree/$place/ui/src/host/frame.ts" ||
         refuse "the site watcher does not apply cleanly to the pinned Supervisor"
+    # Build with the packed request types in this host, then restore the
+    # common library before any other application builds in this tree.
+    protocol=packages/user/CommonApi/common/packages/common-lib/src
+    diff -rq "$src/$protocol" "$tree/$protocol" >/dev/null || refuse "unexpected shared protocol in page tree"
+    mv "$tree/$protocol" "$aside/common.$stamp" || refuse "could not stage shared protocol"
+    restore_common() {
+        [ ! -d "$tree/$protocol" ] || mv "$tree/$protocol" "$aside/typed.$stamp"
+        mv "$aside/common.$stamp" "$tree/$protocol"
+    }
+    trap restore_common EXIT
+    cp -R "$src/$protocol" "$tree/$protocol" || refuse "could not stage shared types"
+    git -C "$top" apply --no-index --whitespace=error --directory="out/pages/$pin" \
+        "$source/host.patch" || refuse "the typed host does not apply after the site watcher"
 else
     mkdir -p "$tree/$place" &&
         git -C "$top" archive "HEAD:$source" | tar -x -C "$tree/$place" ||
@@ -259,16 +279,29 @@ if [ -d "$settings" ]; then
     for file in "$settings"/* "$settings"/.[!.]*; do
         [ -f "$file" ] || continue
         cp "$file" "$site/$(basename "$file")" || refuse "could not stage $(basename "$file")"
-        kept="$kept site/$account/$(basename "$file")"
+        if [ "$account" = supervisor ] && [ -z "$as_the_pin" ] && [ "$(basename "$file")" = _csp-paths ]; then
+            # Device sync opens the same-network introducer from the host frame.
+            node -e '
+                const fs = require("fs"), path = process.argv[1];
+                const text = fs.readFileSync(path, "utf8"), old = JSON.parse(text)["/host.html"];
+                const next = old.replace("wss://x-events.{{root}};", "wss://x-events.{{root}} wss://x-intro.{{root}};");
+                if (old === next || !text.includes(old)) process.exit(1);
+                fs.writeFileSync(path, text.replace(old, next));
+            ' "$site/_csp-paths" || refuse "review the pinned host frame policy"
+        else
+            kept="$kept site/$account/$(basename "$file")"
+        fi
     done
 fi
 plugin=site/$account/client/client-plugin.wasm
 if [ "$account" = supervisor ]; then
-    # Only the host UI changes. Keep the platform broker exactly as shipped.
     plugin=site/supervisor/supervisor.wasm
     [ -f "$staged/base/$plugin.br" ] || refuse "missing pinned broker"
 fi
-if [ -f "$staged/base/$plugin.br" ]; then
+if [ "$account" = supervisor ] && [ -z "$as_the_pin" ]; then
+    $run sh "$top/supervisor/build-broker.sh" "$pin" "$staged/package/$plugin" \
+        "${PSINET_CARGO:-$(in_file PSINET_CARGO)}" || refuse "could not build the browser broker"
+elif [ -f "$staged/base/$plugin.br" ]; then
     mkdir -p "$site/client" && node -e '
         const fs = require("fs"), zlib = require("zlib");
         fs.writeFileSync(process.argv[2], zlib.brotliDecompressSync(fs.readFileSync(process.argv[1])));

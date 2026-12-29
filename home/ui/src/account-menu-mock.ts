@@ -13,6 +13,7 @@
 //   #account-menu-long   a person with four more accounts on this device and nine shared accounts
 import { accountWayRows } from "./account-ways";
 import { PROFILE_APP, WALLET_APP } from "./asks";
+import { deviceLine } from "./device-status";
 import { dummy } from "./hooks-dummy";
 import { roleRowLabel, roleRowWords, rolesDrawn, rowsListed } from "./roles-core";
 import { type Role, makeAccountWays } from "./roles-hooks";
@@ -72,6 +73,7 @@ export const accountMenuState = (hash: string, el: El, mark: Mark): void => {
         "section",
         { id: "panel-me", class: "panel open", "aria-label": "Your account" },
         el("div", { class: "item", id: "me-who" }, mark(who, who, "avatar big"), el("div", {}, el("b", {}, acct(who)), el("small", {}, "Signed in, for every app here"))),
+        deviceLine({ user: who, phase: "synced", peers: 1 }),
         el("div", { class: "rule" }),
         el(
             "button",
