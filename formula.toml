@@ -78,7 +78,226 @@ pin = "667421352818a4148d87aa33d0eacd1963769065"
 [[account]]
 account = "devstore"
 source = "apps/devstore"
-pin = "4f9f8e29cda3527e2b10ecd1fe9507bb90cc575e"
+pin = "b814aff62d1232b7ff03f0c90997019dbe0af48b"
+new = "yes"
+
+# The apps of their own repositories, each a submodule under apps/ at the
+# commit its pin names, built by the SDK its lock names. The account is the
+# one the repository's app.toml names. `new = "yes"` on every one but
+# `accounts`, which every chain has from its boot.
+
+# gofractally/accounts
+[[account]]
+account = "accounts"
+source = "apps/accounts"
+pin = "1c73b7fe4a3a206a5968ef8241043d6f75158463"
+
+# gofractally/appstore
+[[account]]
+account = "appstore"
+source = "apps/appstore"
+pin = "4e46ff5a38543b56e1b17714f89630bc7b4350bd"
+new = "yes"
+
+# gofractally/bitcoin
+[[account]]
+account = "btc"
+source = "apps/bitcoin"
+pin = "024f992814bf5fbfcb2d219459999fe5c21091a4"
+new = "yes"
+
+# gofractally/bridge
+[[account]]
+account = "bridge"
+source = "apps/bridge"
+pin = "c12198568fc9ffc6385e013c807e07888ec89760"
+new = "yes"
+
+# gofractally/btc-relay
+[[account]]
+account = "btcrelay"
+source = "apps/btc-relay"
+pin = "e00ed2c86f92d348a401e72d11605b0460d922dc"
+new = "yes"
+
+# gofractally/chat
+[[account]]
+account = "chat"
+source = "apps/chat"
+pin = "78fb388b09c780865b3235d62fe822edcad337f1"
+new = "yes"
+
+# gofractally/coinopoly
+[[account]]
+account = "oply"
+source = "apps/coinopoly"
+pin = "6f0c0ad9877f06e5c62dc7a9fb3277136da478b0"
+new = "yes"
+
+# gofractally/contacts
+[[account]]
+account = "contacts"
+source = "apps/contacts"
+pin = "7ed7bd9de2ed775eba96eb214862b7f278344184"
+new = "yes"
+
+# gofractally/dns
+[[account]]
+account = "dns"
+source = "apps/dns"
+pin = "e5b7bc31e6f3280d2d0e5d98979a2ce734377550"
+new = "yes"
+
+# gofractally/eth-relay
+[[account]]
+account = "ethrelay"
+source = "apps/eth-relay"
+pin = "5ad040c15605b5aeae3b7397f892c56f52b35b6b"
+new = "yes"
+
+# gofractally/ethereum
+[[account]]
+account = "eth"
+source = "apps/ethereum"
+pin = "39cab8a008d0e1e365c31216f584ddbbd331c702"
+new = "yes"
+
+# gofractally/exchange
+[[account]]
+account = "ex"
+source = "apps/exchange"
+pin = "90dfbccc3dbf14ea04a1752b580e5b8274fcdfc2"
+new = "yes"
+
+# gofractally/favor
+[[account]]
+account = "favor"
+source = "apps/favor"
+pin = "3e97a18127a8bca8b5fe6e4cfe78f3e43e63a033"
+new = "yes"
+
+# gofractally/forum
+[[account]]
+account = "forum"
+source = "apps/forum"
+pin = "20359c9faa7e5f04a418c579338b8258027dfe93"
+new = "yes"
+
+# gofractally/git
+[[account]]
+account = "git"
+source = "apps/git"
+pin = "ee8c54138efc44fae1821067205368d741f60bf2"
+new = "yes"
+
+# gofractally/github
+[[account]]
+account = "github"
+source = "apps/github"
+pin = "29a8496da2a370af5ff5d6738965fcf6bf40d98f"
+new = "yes"
+
+# gofractally/ipfs
+[[account]]
+account = "ipfs"
+source = "apps/ipfs"
+pin = "f441d1e73b882ed353520bc8887709b31a0f8b45"
+new = "yes"
+
+# gofractally/mail
+[[account]]
+account = "mail"
+source = "apps/mail"
+pin = "14706f8c453d3da845600555eaad9582fdd95fc6"
+new = "yes"
+
+# gofractally/powerplay
+[[account]]
+account = "pwp"
+source = "apps/powerplay"
+pin = "9872399c17193b243edb9037079c63901ce36f25"
+new = "yes"
+
+# gofractally/profiles
+[[account]]
+account = "profiles"
+source = "apps/profiles"
+pin = "4f06bebd54e080f8bb044f0631563b9f498d93c1"
+new = "yes"
+
+# gofractally/psi
+[[account]]
+account = "psi"
+source = "apps/psi"
+pin = "322fa881fe00170f597a1527938fb37faaf0e788"
+new = "yes"
+
+# gofractally/pside
+[[account]]
+account = "pside"
+source = "apps/pside"
+pin = "1e3e6fce79eb1b64c1ee342475f2fca277cf9aa2"
+new = "yes"
+
+# gofractally/relay
+[[account]]
+account = "relay"
+source = "apps/relay"
+pin = "0155558b9b14ba7e285a9c1e1cc635964379d746"
+new = "yes"
+
+# gofractally/teams
+[[account]]
+account = "teamlab"
+source = "apps/teams"
+pin = "a3b8e41bda1ca105c9bb232d9389c2dcb84710cd"
+new = "yes"
+
+# gofractally/tickets
+[[account]]
+account = "tickets"
+source = "apps/tickets"
+pin = "761e346ae51bcd6f3360cd80129ebc970bf1ea55"
+new = "yes"
+
+# gofractally/tokens
+[[account]]
+account = "tokens"
+source = "apps/tokens"
+pin = "20415788c5543aa29fcab7543fffbeb438af24cf"
+new = "yes"
+
+# gofractally/wiki
+[[account]]
+account = "wiki"
+source = "apps/wiki"
+pin = "8cb22a560c96c931a1686cf0b9627ce99e312a15"
+new = "yes"
+
+# Four more app repositories, made on 28 Dec for names the others ask for.
+# In this scratch clone they stand under apps/ with no submodule line.
+[[account]]
+account = "ai"
+source = "apps/ai"
+pin = "be82d89ca4bfb0677de1c933174e9c8e464d39f0"
+new = "yes"
+
+[[account]]
+account = "civility"
+source = "apps/civility"
+pin = "8e1cd8aa973f4f9d69bed93d8cb4670b3f23ff01"
+new = "yes"
+
+[[account]]
+account = "signhash"
+source = "apps/signing"
+pin = "c9dfa8f07b14ffac198b172c09cb61c253aca233"
+new = "yes"
+
+[[account]]
+account = "veil"
+source = "apps/veil"
+pin = "075df4d20481c01395d7d3dc20b6869d133da565"
 new = "yes"
 
 # The billing service: psibase's own (the account vserver, package

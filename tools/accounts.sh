@@ -63,12 +63,15 @@
 #     the committed one is refused, and no folder is put in place.
 #
 # AN APP OF ITS OWN REPOSITORY (`source = "apps/<name>"`, a folder that
-# holds a pside.json) is built by the SDK tool `psidk`, a file psinet never
+# holds a pside.json, or an app.toml beside a pside.lock, which names the
+# app's account where the folder has no psibase.json) is built by the SDK
+# tool `psidk`, a file psinet never
 # builds: psinet.lock names it and tools/fetch.sh fetches, checks and
 # unpacks it. It is built from a copy of the pinned commit, out/src/<name>-
 # <pin>/ (git archive): nothing is written in the submodule. The SDK is
 # installed from the packs psinet.lock names (`psidk install --offline`,
-# with `--sdk units`: the profile such a project's pside.lock names), never
+# with `--sdk all`: the units profile such a project's pside.lock names,
+# and the C++ pack for a project that holds a service written in C++), never
 # from the network, into out/sdk-work/, where its caches and scratch are
 # too. The tool is another party's program, so it is run
 #   - with the network closed and its writes held to out/sdk-work/ and the
@@ -302,7 +305,7 @@ from_own() { # <account> <folder of psinet> <the folder to make>
 
 # ---- the SDK ----------------------------------------------------------------
 
-sdk_release=0.2.0-rc.6
+sdk_release=0.2.0-preview
 sdk_name=psidk-$sdk_release
 sdk_tool=$top/out/sdk/$sdk_name-macos-arm64/psidk
 sdk_work=$top/out/sdk-work/$sdk_name
@@ -341,13 +344,25 @@ from_sdk() { # <account> <submodule> <its pin> <the folder to make>
             refuse "$1: could not copy $2 at $3 to $copy.part"
         mv "$copy.part" "$copy" || refuse "could not make $copy"
     fi
-    grep -F -q "\"account\": \"$1\"" "$copy/psibase.json" 2> /dev/null ||
-        refuse "$1: the psibase.json of $2 is not of the account $1"
+    # Whose app it is: the copy's psibase.json says, where it has one. A
+    # project that has none names its account in its app.toml, on the line
+    # `account = "<name>"` before the first table.
+    if [ -f "$copy/psibase.json" ]; then
+        grep -F -q "\"account\": \"$1\"" "$copy/psibase.json" ||
+            refuse "$1: the psibase.json of $2 is not of the account $1"
+    else
+        named=$(awk '/^\[/ { exit }
+            /^account *= *"/ { split($0, a, "\""); print a[2]; exit }' \
+            "$copy/app.toml" 2> /dev/null)
+        [ "$named" = "$1" ] ||
+            refuse "$1: $2 holds no psibase.json, and its app.toml is not of the" \
+                "account $1 (it names '${named:-no account}')"
+    fi
     mkdir -p "$sdk_work/tmp" "$sdk_work/cache" || refuse "could not make $sdk_work"
     export TMPDIR="$sdk_work/tmp" WASM_TOOLKIT_CACHE_DIR="$sdk_work/cache"
     if [ ! -d "$sdk_work/sdk" ]; then
         say "$1: installing the SDK from the packs of out/fetched/ (no network)"
-        closed "$sdk_work" "$sdk_tool" install --offline "$sdk_packs" --sdk units \
+        closed "$sdk_work" "$sdk_tool" install --offline "$sdk_packs" --sdk all \
             --dest "$sdk_work/sdk" || refuse "$1: psidk did not install its SDK from $sdk_packs"
     fi
     say "$1: psidk build of $2 at $3 (network closed; --sandbox -j 3)"
