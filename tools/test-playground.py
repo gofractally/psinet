@@ -79,6 +79,56 @@ class TestNetwork(unittest.TestCase):
             playground["run"](sdk, "test")
             self.assertEqual(run.call_args.kwargs["env"]["PSIDK_HOME"], str(sdk.parent))
 
+    def test_home_starters_and_billing_match_psinet(self):
+        root = TOOLS.parent
+        config = json.loads((root/"home/ui/src/app-catalog.json").read_bytes())
+        formula = playground["tomllib"].loads((root/"formula.toml").read_text())
+        biller, = [a for a in formula["account"] if a.get("bills") == "yes"]
+        profile = json.loads((root/biller["source"]/"listing/profile.json").read_bytes())
+        self.assertEqual(config["names"][biller["account"]], profile["name"])
+        self.assertEqual(config["start"].count("$billing"), 1)
+        platform = {row.split("|")[0].strip() for row in
+                    (root/"psibase/rust/psibase_client_plugin/apps.txt").read_text().splitlines()
+                    if "|" in row and not row.startswith("#")}
+        available = platform | {a["account"] for a in formula["account"]} | {"$billing"}
+        self.assertFalse(set(config["start"]) - available)
+        self.assertEqual(len(set(config["start"])), len(config["start"]))
+
+    def test_tokens_display_metadata_preserves_icons_and_code(self):
+        rename = runpy.run_path(str(TOOLS/"set-folder.py"))["tokens_metadata"]
+        compress = runpy.run_path(str(TOOLS/"app_package.py"))["compress"]
+        source = TOOLS.parent/"psibase/packages/user/Tokens/listing"
+        prefix = "site/tokens/listing/"
+        script = dict(sender="tokens", service="appstore", method="listIfReady",
+                      data=dict(name="Wallet", category="money", folder="/site/listing", line="held"))
+        with tempfile.TemporaryDirectory() as tmp:
+            for kind, files in (
+                    ("Tokens", {prefix+n+".br": compress((source/n).read_bytes())
+                                for n in ("profile.json", "appstore/listing.md")}),
+                    ("AppStore", {f"script/{phase}.json": json.dumps([script]).encode()
+                                  for phase in ("postinstall", "postboot")})):
+                package = Path(tmp)/(kind+".psi")
+                kept = {"service/code.wasm": b"code", prefix+"appstore/img/icon.svg": b"icon"}
+                if kind == "Tokens":
+                    kept["script/postinstall.json"] = b"init"
+                with ZipFile(package, "w") as z:
+                    for key, data in {**files, **kept}.items():
+                        z.writestr(key, data)
+                rename(package, kind)
+                with ZipFile(package) as z:
+                    for key, data in kept.items():
+                        self.assertEqual(z.read(key), data)
+                    for key in files:
+                        if kind == "AppStore":
+                            self.assertEqual(json.loads(z.read(key)), [
+                                dict(script, data=dict(script["data"], name="Tokens"))])
+                        else:
+                            raw = subprocess.check_output(["brotli", "-dc"], input=z.read(key))
+                            if key.endswith("json.br"):
+                                self.assertEqual(json.loads(raw), dict(json.loads((source/"profile.json").read_bytes()), name="Tokens"))
+                            else:
+                                self.assertEqual(raw.splitlines()[0], b"# Tokens")
+
     def test_network_sets_resources_at_boot(self):
         make = runpy.run_path(str(TOOLS/"set-folder.py"))["network_archive"]
         with tempfile.TemporaryDirectory() as tmp:

@@ -5,21 +5,29 @@ import { billing } from "./billing";
 import { gridList } from "./grid";
 import { askTillAnswered } from "./roles-core";
 import { appsOf, isIcon } from "./desk";
-import { appPicture, startingApps } from "./psinet-apps";
-import { cardOf, namedOf } from "./store";
+import { appPicture, candidateNames, startingApps } from "./psinet-apps";
+import { calledBy, cardOf, namedOf } from "./store";
 
 describe("psinet launchers", () => {
+    it("names Tokens before the Store loads and lets a live listing win", () => {
+        const base = appsOf(names);
+        const candidates = candidateNames(base);
+        expect(candidates.slice(0, base.length).map((a) => a.app)).toEqual(base.map((a) => a.app));
+        expect(calledBy(new Map(), candidates)("fuel")?.name).toBe("Fuel");
+        expect(calledBy(new Map(), candidates)("tokens")?.name).toBe("Tokens");
+        const live = namedOf(cardOf({ account: "tokens", name: "Latest" })!, "alice")!;
+        expect(calledBy(new Map([["tokens", live]]), candidates)("tokens")).toBe(live);
+    });
     it("omits undeployed reserved names and keeps the active billing provider", () => {
         const all = appsOf(names);
-        expect(startingApps(all, "fuel")).toEqual(["tokens", "ipfs", "profiles", "invite", "fuel", "accounts", "auth-sig"]);
-        expect(startingApps(all, null)).toEqual(["tokens", "ipfs", "profiles", "invite", "accounts", "auth-sig"]);
-        expect(startingApps(all, "credits")).toContain("credits");
+        expect(startingApps("fuel")).toEqual(["tokens", "ipfs", "profiles", "invite", "fuel", "accounts", "auth-sig"]);
+        expect(startingApps(null)).toEqual(["tokens", "ipfs", "profiles", "invite", "accounts", "auth-sig"]);
+        expect(startingApps("credits")).toContain("credits");
         expect(all.map(({ app }) => app)).toContain("relay");
     });
     it("does not cache an incomplete grid when billing times out, and retries on reconnect", async () => {
         const saved: string[][] = [];
         const list = gridList({ chosen: () => undefined, kept: () => ["tokens", "fuel"], keep: (value) => saved.push([...value]), changed: () => {} });
-        const apps = appsOf(names);
         let reads = 0;
         const billed = billing(async () => ++reads > STORE_ASKS + 1 ? "fuel" : undefined);
         const ask = async () => {
@@ -27,7 +35,7 @@ describe("psinet launchers", () => {
             let tries = 0;
             const result = await askTillAnswered(async () => {
                 tries++;
-                return startingApps(apps, await billed.read());
+                return startingApps(await billed.read());
             }, () => tries < STORE_ASKS, async () => {});
             if (result) list.started(result.answer);
             else list.unasked();
@@ -40,7 +48,7 @@ describe("psinet launchers", () => {
         await ask();
         expect(reads).toBe(STORE_ASKS + 2);
         expect(list.wantsStart()).toBe(false);
-        expect(saved).toEqual([startingApps(apps, "fuel")]);
+        expect(saved).toEqual([startingApps("fuel")]);
     });
     it("shows different built-in artwork before an app opens, without any page requests", () => {
         const images = ["profiles", "accounts", "auth-sig", "appstore"].map((app) => appPicture(undefined, {}, app));

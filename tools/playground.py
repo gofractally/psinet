@@ -487,12 +487,13 @@ def check_catalog(apps):
                 for a in apps if a.get("lists") == "yes"}
     expected["fuel"] = ROOT/"fuel/listing/appstore/img/icon.svg"
     expected["auth-multi"] = ROOT/"branding/shared-accounts.svg"
+    expected["tokens"] = ROOT/"psibase/packages/user/Tokens/listing/appstore/img/icon.svg"
     store = query("appstore", "{apps(first:100){edges{node{account name icon}} hasNextPage} featured{account}}")
     require(not store["apps"]["hasNextPage"], "extend the Store check for pagination")
     cards = {e["node"]["account"]: e["node"] for e in store["apps"]["edges"]}
     require([c["account"] for c in store["featured"]] ==
             tomllib.loads(Path("formula.toml").read_text())["store"]["featured"], "wrong featured apps")
-    for account, title in (("ex", "Exchange"), ("fuel", "Fuel")):
+    for account, title in (("ex", "Exchange"), ("fuel", "Fuel"), ("tokens", "Tokens")):
         require(cards.get(account, {}).get("name") == title, f"unexpected Store name for {account}")
     icons = {}
     screenshots = 0

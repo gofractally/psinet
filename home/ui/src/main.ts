@@ -114,19 +114,15 @@ import { networkIdentity } from "./network-identity";
 import { pwa } from "./pwa";
 // (The app store: what the dock makes of its answers. Who asks is below, "the store".)
 import { paintAvatar } from "./avatar";
-import { appPicture, startingApps } from "./psinet-apps";
+import { appPicture, candidateNames, startingApps } from "./psinet-apps";
 import { listingTarget, storeAdd, type Choice } from "./store-add";
 import { type DockApp, type StoreCard, STORE_APP, calledBy, categoryLabel, namedOf, searchOf, storePage } from "./store";
 // (The apps on the account's home screen: one of its own settings. What the dock makes of that list.)
 import { type FileReading, CANT_APPS, added, arranged, fileSeen, frontAfter, gridList, gridOf, knownAtOnce, mayChange, removed, startCopy, watchedFile } from "./grid";
 import { type May, ADD_IDS, addLands, addRowShown, cantAdd, mayAdd, mountAddField, whyNot } from "./add-field";
 
-/**
- * What each of the network's own apps is called: the one list every client of this tree reads (psicl reads the
- * same file), so a person reads the same name everywhere. It names an app of the account's list that the store has
- * no listing of (store.ts `calledBy`).
- */
-const CANDIDATES: readonly Named[] = appsOf(names);
+// The platform list with this network's display names, until the Store supplies its cards.
+const CANDIDATES: readonly Named[] = candidateNames(appsOf(names));
 type App = DockApp;
 
 const here = { protocol: location.protocol, host: location.host };
@@ -1846,7 +1842,7 @@ const askStart = () => {
             const provider = await billed.read();
             // The figures may have shared the failed request. Start their watch once a retry names the provider.
             if (provider && who === as && figuresShown && !fuelWatch) openFigures();
-            return roles.startingGrid(startingApps(CANDIDATES, provider));
+            return roles.startingGrid(startingApps(provider));
         },
         () => who === as && asks < STORE_ASKS,
         (asked) => new Promise((go) => window.setTimeout(go, nextWait(asked - 1))),
@@ -2615,7 +2611,8 @@ const billed = billing(() => askBilling((input, init) => fetch(input, init))(who
 /** The app the fuel is asked of; "": the chain names none, or its word is not read. */
 const fuelApp = () => billed.app ?? "";
 /** What that app is called, as the dock calls an app (its account, where it knows no name for it). */
-const fuelName = () => appOf(fuelApp())?.name || (fuelApp() === "fuel" ? "Fuel" : `@${fuelApp()}`);
+const appLabel = (account: string) => appOf(account)?.name || `@${account}`;
+const fuelName = () => appLabel(fuelApp());
 /**
  * THE FUEL AND THE BALANCE ARE WATCHED (the dock's hooks: each a live query of its app's plugin, which answers again
  * whenever the figure changes). Nothing here asks a second time, and nothing runs on a clock. `…Watch`: the way to
@@ -3880,7 +3877,7 @@ const moneyRows = (): Node[] =>
         ? []
         : placeShows(moneyCant, link.dark(WALLET_APP)) === "cant"
           ? [cantRow(CANT.money, "money", "me-money")]
-          : [el("button", { class: "item", type: "button", id: "me-money", "data-open": WALLET_APP }, el("span", { class: "name" }, money ?? "\u00a0"), el("span", { class: "grow" }), el("span", { class: "dim" }, "Tokens ›"))];
+          : [el("button", { class: "item", type: "button", id: "me-money", "data-open": WALLET_APP }, el("span", { class: "name" }, money ?? "\u00a0"), el("span", { class: "grow" }), el("span", { class: "dim" }, `${appLabel(WALLET_APP)} ›`))];
 
 const mePanel = (): (Node | string)[] => {
     if (!who) return [];
@@ -3964,7 +3961,7 @@ const storeInstalls = storeAdd({
         const cancel = button("cancel", "Not now");
         const dialog = el("dialog", { id: "store-add", "aria-labelledby": "store-add-title", "aria-describedby": "store-add-detail" },
             el("h2", { id: "store-add-title" }, "Allow App Store to add @" + target + " to Home?"),
-            el("p", { id: "store-add-detail" }, "Always allow adds an icon when you add an app in @appstore. You can turn this off in Settings → Apps."),
+            el("p", { id: "store-add-detail" }, `Always allow adds an icon when you add an app in @${STORE_APP}. You can turn this off in Settings → Apps.`),
             once, always, cancel);
         dialog.addEventListener("cancel", (e) => {
             e.preventDefault();
@@ -3991,7 +3988,7 @@ const storeTrustRows = (): Node[] => {
         el("div", { class: "head" }, el("span", {}, "App Store")),
         el("button", { class: "item switch-row", type: "button", role: "switch", "aria-checked": String(on), "data-do": "store-add-trust" },
             mark(STORE_APP, "App Store"),
-            el("div", {}, "Allow App Store to add to Home", el("small", {}, on ? "Apps you add in @appstore appear on Home automatically" : "Ask each time you add an app in @appstore")),
+            el("div", {}, "Allow App Store to add to Home", el("small", {}, on ? `Apps you add in @${STORE_APP} appear on Home automatically` : `Ask each time you add an app in @${STORE_APP}`)),
             el("span", { class: on ? "switch on" : "switch", "aria-hidden": "true" })),
     ];
 };

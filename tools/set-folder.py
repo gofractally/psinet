@@ -319,6 +319,55 @@ SITE_ASSETS = {
 }
 
 
+APP_NAMES = "home/ui/src/app-catalog.json"
+
+
+def tokens_metadata(package, kind):
+    """Align the two named listing documents and the Store's install and boot defaults.
+    Work only on the set's verified copy. Never modify a service, UI bundle, icon or init.
+    """
+    with open(os.path.join(TOP, APP_NAMES), encoding="utf-8") as f:
+        title = json.load(f)["names"]["tokens"]
+    profile = "site/tokens/listing/profile.json.br"
+    about = "site/tokens/listing/appstore/listing.md.br"
+    members = {profile, about} if kind == "Tokens" else {"script/postinstall.json", "script/postboot.json"}
+    compress = runpy.run_path(os.path.join(HERE, "app_package.py"))["compress"]
+    output = io.BytesIO()
+    with zipfile.ZipFile(package) as src, zipfile.ZipFile(output, "w") as dst:
+        if any(src.namelist().count(path) != 1 for path in members):
+            refuse(f"review {kind}: Tokens listing members changed")
+        for item in src.infolist():
+            path = item.filename
+            data = src.read(item)
+            if path in members and kind == "AppStore":
+                actions = json.loads(data)
+                rows = [a["data"] for a in actions if a.get("sender") == "tokens" and
+                        a["service"] == "appstore" and a["method"].lower() == "listifready"]
+                if len(rows) != 1 or rows[0]["folder"] != "/site/listing" or rows[0]["name"] != "Wallet":
+                    refuse(f"review the Tokens seed in {path}")
+                rows[0]["name"] = title
+                data = json.dumps(actions, separators=(",", ":")).encode()
+            elif path in members:
+                raw = subprocess.check_output(["brotli", "-dc"], input=data)
+                if path == profile:
+                    card = json.loads(raw)
+                    if card["name"] != "Wallet":
+                        refuse("review the Tokens profile")
+                    card["name"] = title
+                    raw = json.dumps(card, separators=(",", ":")).encode()
+                else:
+                    heading, sep, body = raw.partition(b"\n")
+                    if heading != b"# Wallet" or not sep:
+                        refuse("review the Tokens listing heading")
+                    raw = b"# " + title.encode() + sep + body
+                data = compress(raw)
+                if data == raw:
+                    refuse(f"{path} no longer compresses")
+            dst.writestr(item, data)
+    with open(package, "wb") as f:
+        f.write(output.getvalue())
+
+
 def add_site_assets(package, additions):
     """Work on a verified copy. Refuse collisions with files in a newer base."""
     compress = runpy.run_path(os.path.join(HERE, "app_package.py"))["compress"]
@@ -365,7 +414,7 @@ def network_archive(meta, store, home, featured=()):
 
 def fingerprint(source):
     """Ignore unrelated source commits. Bind the set to its actual inputs."""
-    parts = [os.path.join(TOP, file) for file in ("formula.toml", "psibase.lock", "tools/set-folder.py")]
+    parts = [os.path.join(TOP, file) for file in ("formula.toml", "psibase.lock", "tools/set-folder.py", APP_NAMES)]
     parts += [os.path.join(source, "index.json")]
     parts.extend(os.path.join(TOP, path) for group in SITE_ASSETS.values() for path in group.values())
     return hashlib.sha256("".join(map(sha256_of, parts)).encode()).hexdigest()
@@ -585,11 +634,14 @@ def make(source_given, tool):
             refuse("the copy %s is not the file it was copied from (what was written stays "
                    "in %s)" % (short(to), short(work)))
     augmented = {}
-    for name, assets in SITE_ASSETS.items():
+    for name in [*SITE_ASSETS, "Tokens", "AppStore"]:
         if name not in taken:
             refuse(f"cannot attach assets to absent base package {name}")
         path = os.path.join(folder, name + ".psi")
-        add_site_assets(path, assets)
+        if name in SITE_ASSETS:
+            add_site_assets(path, SITE_ASSETS[name])
+        else:
+            tokens_metadata(path, name)
         meta, _ = meta_text(path)
         augmented[name] = entry_text(meta, name + ".psi", sha256_of(path), handles(tool, [path])[path])
     set_file = os.path.join(folder, SET + ".psi")
@@ -643,6 +695,7 @@ def make(source_given, tool):
              for name, account, _, digest, _, tree in placed]
     note += [f"added to {name}.psi: {', '.join(sorted(assets))}"
              for name, assets in SITE_ASSETS.items()]
+    note += [f"Tokens display name from {APP_NAMES}: Tokens.psi listing and AppStore.psi defaults"]
     note += ["made %s.psi sha256 %s, handle %s" % (SET, set_digest, handle[set_file]),
              "made-meta %s" % set_meta,
              "index %d entries, sha256 %s"

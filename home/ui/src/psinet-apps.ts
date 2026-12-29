@@ -7,11 +7,21 @@ import security from "../artwork/auth-sig.svg?raw";
 import { resourceCandidates, type Billing } from "./billing";
 import { markPicture, type Named } from "./desk";
 import { STORE_APP } from "./store";
+import catalog from "./app-catalog.json";
 
-const starters = new Set(["tokens", "ipfs", "profiles", "invite", "vserver", "accounts", "auth-sig"]);
-export function startingApps(candidates: readonly Named[], provider: Billing | undefined): string[] {
-    return resourceCandidates(candidates.map(({ app }) => app).filter((app) => starters.has(app)), provider);
+// The set builder uses the same names for the Store's initial listings.
+// Never override a live card or change an account's identity or order.
+export function candidateNames(apps: readonly Named[]): Named[] {
+    const known = new Map(apps.map((a) => [a.app, a]));
+    for (const [app, name] of Object.entries(catalog.names)) {
+        known.set(app, { app, name, about: known.get(app)?.about ?? "" });
+    }
+    return [...known.values()];
 }
+
+// Only new grids use the network's ordered defaults. The billing slot follows
+// the actual provider even when there is no card or platform entry for it.
+export const startingApps = (provider: Billing | undefined) => resourceCandidates(catalog.start, provider);
 
 // The Accounts page's own icon (system/Accounts/ui/index.html). The
 // artwork is embedded, so opening an app or fetching its page is unnecessary.

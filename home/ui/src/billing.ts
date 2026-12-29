@@ -105,11 +105,9 @@ export const keyWords = (said: Billing | undefined) => {
     };
 };
 
-// Psibase includes its default resource provider in the starting grid.
-// Substitute the network's provider before checking who controls the
-// accounts. A saved personal grid never goes through this function.
+// Resolve the network's billing slot before saving an initial grid.
 export const resourceCandidates = (names: readonly string[], provider: Billing | undefined) => {
     // Only an explicit null can remove the provider. Reject an unread answer so askStart retries before saving the grid.
     if (provider === undefined) throw couldNotAsk("billingService did not answer");
-    return [...new Set(names.flatMap((name) => name === "vserver" ? (provider === null ? [] : [provider]) : [name]))];
+    return [...new Set(names.flatMap((name) => name === "$billing" ? (provider === null ? [] : [provider]) : [name]))];
 };

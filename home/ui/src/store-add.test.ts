@@ -125,9 +125,9 @@ describe("App Store permission", () => {
 });
 
 it("uses the network's resource provider only once in the starter grid", () => {
-    const names = ["tokens", "vserver", "chat"];
+    const names = ["tokens", "$billing", "chat"];
     expect(resourceCandidates(names, "fuel")).toEqual(["tokens", "fuel", "chat"]);
-    expect(resourceCandidates(names, "vserver")).toEqual(names);
+    expect(resourceCandidates(names, "vserver")).toEqual(["tokens", "vserver", "chat"]);
     expect(resourceCandidates(names, null)).toEqual(["tokens", "chat"]);
     expect(() => resourceCandidates(names, undefined)).toThrow("billingService");
     expect(resourceCandidates([...names, "fuel"], "fuel")).toEqual(["tokens", "fuel", "chat"]);
