@@ -14,6 +14,10 @@ network wants its dock to show of its own apps is the network's to hold.
   (`ui/downloads/publish.sh`) with its mode.
 - **Not copied:** nothing of that folder.
 - **psinet's own file here:** this one.
+- **Why here:** psibase gives the base's dock, and a network may put its
+  own in its place. Home is where a network adds what its dock shows of
+  its own apps; the supervisor keeps what keeps a dock honest, and nothing
+  of the supervisor is copied or changed here.
 
 To compare the copy with its source, from the top of psinet, with
 `psibase/` at that commit:
@@ -123,6 +127,73 @@ members of one answer.
 
 268 lines added, 91 removed.
 
+## Its tests
+
+The dock's own unit suite (`ui/src/**/*.test.ts`, vitest; the source's
+files, with the tests the two changes bring). It is run where the page is
+compiled: in the page tree (`tools/page-tree.sh`), with `home/` in the
+place of the pin's `packages/user/Home`, by the page's own `yarn test`,
+the network off for yarn (`YARN_ENABLE_NETWORK=0`). The suite prepares the
+dock's queries itself (`ui/pql-prepared.vite.ts`, from PSIO's source in the
+tree). Run so on 28 Dec 2026, on one machine:
+
+| the copy | test files | tests |
+|---|---|---|
+| with the first change | 72 passed, 1 skipped | 2697 passed, 10 skipped |
+| with both | 72 passed, 1 skipped | 2702 passed, 10 skipped |
+
+Those are the counts the session that wrote the patches gave for them.
+And seen to fail: with one word of `ui/src/billing.ts` 18 changed (the
+read's name, `billingService`, misspelt) 1 test of `ui/src/billing.test.ts`
+failed and 2701 passed; with the word back, 2702.
+
+NOT RUN: every walk under `ui/e2e` (77 files; they take a chain and a
+browser), `ui/e2e/live.mjs` with the step the first change turns among
+them, and the mock pages (`yarn mock`).
+
+## How it is built and reaches a chain
+
+`sh tools/site-package.sh home` makes `out/packages/Home.psi`
+(`formula.toml`, the table `[[site]]`). psibase makes its `Home` package
+in its CMake build, which psinet does not run. The tool compiles one part,
+the page: `home/` as psinet's commit holds it is put in the place of the
+pin's `packages/user/Home` inside the page tree, and the page's own `yarn
+build` runs there with the network off for yarn. Every other part of the
+package is the pin's own package's (`out/cache/<pin>/.../Home.psi`): what
+it says of itself (`meta.json`), its install script, the four files of
+`site-settings` and the client plugin. So the tool refuses while
+`client-plugin/`, `site-settings/` or `postinstall.json` differ from the
+pin's here: a change there needs a tool that builds that part. The site is
+compressed by the pin's `cargo-psibase compress-site` and the file written
+by the pin's `pack_psi.py`, as psibase's own rule does it.
+
+As run on 28 Dec 2026, on one machine:
+
+- `sh tools/site-package.sh home --as-the-pin` (the tool's own test: the
+  same steps on the pin's own folder) gave the base's `Home.psi` byte for
+  byte: one sha256, 31 members.
+- `sh tools/site-package.sh home`: 31 members, as the base's package has.
+  19 are the base's bytes: the 7 taken from it, and 12 the build left the
+  same (the icons, the manifest, the files of code the changes do not
+  reach). 12 differ, as the changes make them: `index.html`, `ways.html`,
+  `opener.html`, `sw.js`, `_immutable.txt`, and seven under `assets/`
+  (the dock's code, its style, its prepared queries, and four more files
+  of code; each is named by its content).
+- The built dock holds no folder of the machine that built it (the tool
+  refuses one). It holds the bytes `vserver` in ONE place: a line of
+  psibase's own list of app names (`rust/psibase_client_plugin/apps.txt`
+  of the pin, `vserver | Resources | ...`), which the pin's own dock
+  carries too and which only names an app an account has. No code of the
+  built dock asks an app by that name.
+
+**In psinet's set** (`tools/set-folder.py`) this package stands in the
+place of the base's `Home.psi`: the base's file is not copied, psinet's is
+at its place in the index, and it is taken only while its `meta.json` is
+the base's byte for byte. Nothing else of the set changes.
+
+NOT SHOWN: the dock on a chain. No chain was booted from a set that holds
+this package, and no browser opened it.
+
 ## When the pin moves
 
 The copy does not follow. Compare the source at the new pin with the
@@ -132,4 +203,6 @@ source at the commit above:
 
 Bring each change across to the same path under `home/` (a change to a
 line psinet changed is laid by hand, and the tables above brought up to
-it), write the new commit here, and run the dock's tests again.
+it), write the new commit here, make the page tree of the new pin
+(`tools/page-tree.sh`), and run there: `sh tools/site-package.sh home
+--as-the-pin` first, then the dock's tests, then the package.
