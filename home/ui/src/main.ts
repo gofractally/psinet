@@ -2849,6 +2849,11 @@ const fillTop = () => {
     if (!picture) welcomeLogo.removeAttribute("src");
     $("welcome-title").textContent = `Welcome to ${net}`;
     const logo = picture ? el("img", { class: "mark net icon", id: "net-logo", alt: "", "aria-hidden": "true", src: picture }) : mark(`network ${NETWORK}`, net, "mark net");
+    // Keep a renamed network's own text and artwork. The native button and
+    // its accessible name stay the same with or without the wordmark.
+    const psinet = !!picture && originalNetwork() && net === defaults.name;
+    netButton.classList.toggle("psinet", psinet);
+    welcomeLogo.classList.toggle("psinet", psinet);
     netButton.replaceChildren(logo, el("b", {}, net), el("span", { class: "caret", "aria-hidden": "true" }, "▾"));
     // (Nobody signed in: it opens no list of an account's apps; a press goes to the dock's own first page.)
     netButton.setAttribute("aria-label", who ? `${net}: your apps` : `${net}: the first page`);

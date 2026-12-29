@@ -421,7 +421,8 @@ describe("the look is the person's choice", () => {
         const dark = palette.slice(palette.indexOf(":root {"), palette.indexOf("@media (prefers-color-scheme: light)"));
         const light = palette.slice(palette.indexOf("@media (prefers-color-scheme: light)"), palette.indexOf("* { box-sizing"));
         expect(names(light)).toEqual(names(dark));
-        expect(names(light).length).toBe(12);
+        expect(names(light)).toContain("--psinet-ink");
+        expect(names(light).length).toBe(13);
     });
 });
 
