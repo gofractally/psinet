@@ -166,21 +166,21 @@ new = "accounts"
 [[account]]
 account = "contacts"
 source = "apps/contacts"
-pin = "bc4a2496f0f9e9f0b49093bf4ae49a55a23ece71"
+pin = "0b8c9fa7c3e060a3d5a259663a408913ddbefe64"
 http = "self"
 lists = "yes"
 
 [[account]]
 account = "chat"
 source = "apps/chat"
-pin = "4f4772adeda6c48a21bebe5d04ccfa33655039e3"
+pin = "05bd94f61efae98f7a816f40a1049474ac5434fd"
 new = "accounts"
 lists = "yes"
 
 [[account]]
 account = "oply"
 source = "apps/coinopoly"
-pin = "dc93ba50f4773a46e893ffea25300651edb59040"
+pin = "06f253acd009088235e5460002e543de92662200"
 new = "accounts"
 lists = "yes"
 
