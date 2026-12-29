@@ -327,23 +327,32 @@ network's disk, the account's own fuel and disk, the auto-fill setting. It
 is a view of the client plugin and asks nothing else. Brought across from
 `packages/system/VirtualServer/ui` of psibase at commit
 `8c1d08e9fdf2a0924dd9e20c8519f0a117854064` (psinet's pin, 28 Dec 2026): 43
-of that folder's 52 files.
+of that folder's 52 files. Seven more were brought across the same day
+from the same folder at the pin after it
+(`667421352818a4148d87aa33d0eacd1963769065`, where the folder does not
+differ): the page's tests and what serves them. 50 of the 52.
 
 **IT IS NOT BUILT HERE, AND NO PACKAGE OF PSINET HOLDS A PAGE.** Nothing of
 psinet compiles, checks or bundles these files; "What the page's build
 takes", below, says why. What a test of psinet holds of them: the ten
-queries and the ten kept files, by `client-plugin/tests/page_queries.rs`.
+queries and the ten kept files, by `client-plugin/tests/page_queries.rs`,
+and the page's own tests ("Its tests", below).
 
 | files | what they are |
 |---|---|
 | `index.html`, `src/components/get.tsx`, `src/lib/auto-fill.ts` | the source's, each with one line changed (below) |
 | the other 40: `package.json`, `eslint.config.mjs`, `vite.config.mts`, the three `tsconfig` files; in `src`: `main.tsx`, `app.tsx`, `page.css`, `charts.css`, `vite-env.d.ts`, `components/` (3 more), `hooks/` (2), `lib/` (4 more), `queries/` (10), `fixtures/` (10) | the source's, byte for byte |
+| the tests: `src/lib/live.test.ts`, `src/live-page.test.tsx`, and `src/test/fake-plugin.ts`, which serves them | the source's, with the lines below |
+| the tests: `src/app.test.tsx`, `src/lib/words.test.ts`, and what serves them: `src/test/fake-queries.ts`, `vitest.config.mts` | the source's, byte for byte |
 
 | file | line | change | why |
 |---|---|---|---|
 | `index.html` | 3 | comment: `at vserver.<network>` is `at fuel.<network>` | the account's name |
 | `src/components/get.tsx` | 32 | comment: in the dock `/@vserver/#get` is `/@fuel/#get` | the account's name |
 | `src/lib/auto-fill.ts` | 69 | the auto-fill setting is opened with `app: "fuel"` where the source's says `app: "vserver"` | the app a setting on the device is kept and sealed under is the page's own account |
+| `src/lib/live.test.ts` | 33 | the played plugin's state says `service: "fuel"` where the source's says `service: "vserver"` | the account's name |
+| `src/live-page.test.tsx` | 92, 94 | the played failure and the words expected of the page: `the client plugin of fuel could not be loaded` where the source's names `vserver` | the account's name |
+| `src/test/fake-plugin.ts` | 237 | the played plugin's state says `service: "fuel"` | the account's name |
 
 Nothing else differs.
 
@@ -361,17 +370,28 @@ Nothing else differs.
 - `src/app.tsx` 2: a comment names the paper of psibase's design book that
   draws the page (`services/virtual-server-ui.md`).
 
-**Not brought, 9 files:** the page's tests (`src/app.test.tsx`,
-`src/lib/live.test.ts`, `src/lib/words.test.ts`, `src/live-page.test.tsx`)
-with what serves only them (`src/test/fake-plugin.ts`,
-`src/test/fake-queries.ts`, `vitest.config.mts`), the run of the page in a
-browser against a chain (`e2e/page.mjs`), and `DEMO.md`, a paper of a run
-on a chain of psibase's. No test of the page can be run here (the tests
-need what the build needs), and psinet takes no test it has not seen
-fail. Beside `DEMO.md` they name the account on 11 lines
-(`src/lib/live.test.ts` 33, `src/live-page.test.tsx` 92 and 94,
-`src/test/fake-plugin.ts` 237, `e2e/page.mjs` 1, 50, 53, 97, 104, 136,
-366).
+**Not brought, 2 files:** the run of the page in a browser against a chain
+(`e2e/page.mjs`; it names the account on 7 lines: 1, 50, 53, 97, 104, 136,
+366), which takes a chain and a browser, and `DEMO.md`, a paper of a run
+on a chain of psibase's.
+
+### Its tests
+
+The source's four files, 65 tests (vitest): the page's words
+(`src/lib/words.test.ts`, 6), the readers of the plugin's answers held to
+the bytes kept beside the page (`src/lib/live.test.ts`, 3: they read the
+page's prepared queries, `src/generated`), the page on the played plugin's
+live answers (`src/live-page.test.tsx`, 5), and what each press becomes as
+a call of the plugin (`src/app.test.tsx`, 51). The plugin is played
+(`src/test/fake-plugin.ts`): no browser, no node, no chain.
+
+They are run where the page is compiled: in the page tree
+(`tools/page-tree.sh`), with `fuel/ui` in the place of the pin's
+`packages/system/VirtualServer/ui`, the page's queries prepared into
+`src/generated` against `fuel/client-plugin/schema.bin`
+(`packages/prepare-page-queries.mjs` of the pin, with PSIO's compiler of
+the tree), then the page's own `yarn test`, the network off for yarn
+(`YARN_ENABLE_NETWORK=0`). Run so on 28 Dec 2026: 65 passed.
 
 ### What the page's build takes
 
@@ -408,7 +428,7 @@ Each is in `packages/system/VirtualServer` of psibase at the pin.
 | the source's | what it is | what bringing it across takes |
 |---|---|---|
 | the built page (`ui/dist`, which the source's build makes) | the page as a site: what `fuel.<network>/` would serve | "What the page's build takes", above |
-| 9 files of `ui/`: the page's tests, `e2e/page.mjs`, `DEMO.md` | "The page's source", above, names them | the page's build, to run them; a chain and a browser for `e2e/page.mjs` |
+| 2 files of `ui/`: `e2e/page.mjs`, `DEMO.md` | "The page's source", above, names them | a chain and a browser for `e2e/page.mjs`, and its seven lines turned; `DEMO.md` is a copy |
 | `plugin/` (8 files) | the older plugin, a component (`virtual-server:plugin`), built by `cargo component` in psibase's workspace of system packages and named in the source package's `plugins` line | its crate as a member of this workspace (it links the service's crate), bound against three interface files by their paths in psibase (Host's types and accounts, the wallet's older plugin); the workspace's lock made again with its crates; `plugins` and the dependency `Host` in `service/Cargo.toml`, for which the pin's `cargo-psibase package` runs `cargo component`; and a build of it that keeps the builder's folders out of the component, which `tools/package.sh` asks of every module it packs (the one in psibase's own package of the pin, as psinet takes it, holds 13 paths under its builder's home folder). Its callers at the pin (the older plugins of Config and Explorer) ask for it by the source's name, `virtual-server:plugin`; turned to `fuel`'s, nothing asks for it. None of this was tried |
 | `client-plugin/README.md`, `INTERFACE.md`, `DECISIONS-FOR-REVIEW.md` | the source's own papers | a copy; they speak of psibase's surroundings (its other packages by path, its issues) |
 | `service/src/tests` (28 files), `test-storage/` (4 files), `service/cpp` (3 files) | the service's tests with their test service, and its C++ header | psibase's chain tester in psinet's builds; the tests name psibase's package crates |
