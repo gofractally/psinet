@@ -347,9 +347,11 @@ under `out/` (on macOS by `sandbox-exec`; a machine with no such tool known here
 and with the tool's own limits (`--sandbox`: by its help 8 GiB of memory, 2 GiB of scratch and
 600 seconds of processor time) and three jobs at most.
 
-**The Dev Store is built this way**, by PsiSDK 0.2, release candidate 6, which holds the SDK
-its lock (`pside.lock`) names, profile `pside-units` (release candidates 2 and 4 did not, and
-refused the project). Its folder holds the service `server/devstore.wasm` and the query
+**The Dev Store is built this way**, by PsiSDK 0.2 (the release tagged `v0.2.0-preview`),
+which holds the SDK its lock (`pside.lock`) names, profile `pside-units`. The release
+candidates named here before are no longer listed by their publisher, and this release
+refuses a lock of the older form: the Dev Store is pinned at a commit whose lock is of the
+new form. Its folder holds the service `server/devstore.wasm` and the query
 service `server/devstore-query.wasm`, each with its `.schema.json` beside it; the client
 plugin `client/client-plugin.wasm`; the pages under `site/`; `profile.json`; and a copy of the
 project's sources under `source/`, which the tool adds. Its `psibase.json` gives the first
