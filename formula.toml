@@ -67,6 +67,14 @@ source = "apps/devstore"
 pin = "4f9f8e29cda3527e2b10ecd1fe9507bb90cc575e"
 new = "yes"
 
+# PoWer Play, from its own repository: a service, a query service, a
+# client plugin and pages with a worker, built by the SDK its lock names.
+[[account]]
+account = "pwp"
+source = "apps/powerplay"
+pin = "9872399c17193b243edb9037079c63901ce36f25"
+new = "yes"
+
 # The billing service: psibase's own (the account vserver, package
 # VirtualServer), copied into psinet's tree with the account's name turned
 # (fuel/FROM.md lists every change). The chain a boot makes is billed by
