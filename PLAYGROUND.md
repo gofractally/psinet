@@ -87,6 +87,9 @@ Brotli convention. A compressed file carries the physical suffix `.br` and keeps
 logical name. We use quality 11 with a fitted window of at most 16 MiB, check an exact
 round trip and retain raw bytes if compression would increase the size. Control files,
 schemas and manifests remain readable by consumers that use the stored bytes directly.
+Store screenshots keep their original PNG, JPEG or WebP encoding because the
+Store rejects screenshots with an extra Brotli layer. Verification fetches every
+listed screenshot from its public Store URL and compares the original bytes.
 Precompressed SDK assets under `site/` retain their original bytes. The packager
 validates the streams and rejects duplicate logical paths. The verifier compares
 these responses before browser decompression.

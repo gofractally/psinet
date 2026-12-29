@@ -17,6 +17,23 @@ playground = runpy.run_path(str(TOOLS/"playground.py"))
 
 
 class TestNetwork(unittest.TestCase):
+    def test_store_screenshots_are_readable_as_stored(self):
+        stored = runpy.run_path(str(TOOLS/"app_package.py"))["stored_file"]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw = b"x" * 1024
+            for ext in ("png", "webp", "jpg"):
+                path = "appstore/img/screenshot-1." + ext
+                for name in (path, "source/" + path):
+                    file = root/name
+                    file.parent.mkdir(parents=True, exist_ok=True)
+                    file.write_bytes(raw)
+                    row, data = stored(root, file)
+                    if name == path:
+                        self.assertEqual((row["storedPath"], data), (path, raw))
+                    else:
+                        self.assertEqual(row["storedPath"], name + ".br")
+
     def test_platform_artwork_only_augments_missing_paths(self):
         prepare = runpy.run_path(str(TOOLS/"set-folder.py"))
         additions = prepare["SITE_ASSETS"]["MultiAuth"]

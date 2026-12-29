@@ -47,10 +47,13 @@ def stored_file(root, file):
     raw = file.read_bytes()
     # The node, package manager and App Store read controls and manifests as
     # stored. The source tree is a separate namespace, not a live site.
+    # App Store's /listing/<account>/shot/<n> only serves original image
+    # bytes. Copies in source/ and other listing artwork remain eligible.
+    screenshot = re.fullmatch(r"appstore/img/screenshot-[1-9][0-9]*\.(png|webp|jpg)", path)
     use_br = (path.startswith(("source/", "appstore/"))
               or path.startswith("site/") and not file.name.startswith("_")
               or path.endswith(".wasm"))
-    data = compress(raw) if use_br and raw and not path.endswith(".br") else raw
+    data = compress(raw) if use_br and not screenshot and raw and not path.endswith(".br") else raw
     row = dict(path=path, size=len(raw), sha256=sha256(raw).hexdigest(),
                storedPath=path + (".br" if data is not raw else ""),
                storedSize=len(data), storedSha256=sha256(data).hexdigest())

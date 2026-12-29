@@ -467,17 +467,24 @@ def check_catalog(apps):
     for account, title in (("ex", "Exchange"), ("fuel", "Fuel")):
         require(cards.get(account, {}).get("name") == title, f"unexpected Store name for {account}")
     icons = {}
+    screenshots = 0
     for account, path in expected.items():
         require(cards.get(account, {}).get("icon"), f"missing Store icon for {account}")
         icon = request("appstore", f"/listing/{account}/icon")
         require(icon == path.read_bytes(), f"Store returned the wrong icon for {account}")
         icons[account] = digest(icon)
+        for file in path.parent.glob("screenshot-*"):
+            match = re.fullmatch(r"screenshot-([1-9][0-9]*)\.(png|webp|jpg)", file.name)
+            require(match is not None, f"invalid Store screenshot name at {file}")
+            route = f"/listing/{account}/shot/{match[1]}"
+            require(request("appstore", route) == file.read_bytes(), f"wrong Store screenshot at {route}")
+            screenshots += 1
     helpers = runpy.run_path(str(ROOT/"tools/set-folder.py"))["SITE_ASSETS"]["CommonApi"]
     for item, path in helpers.items():
         url = item.removeprefix("site/common-api")
         for name in ("forum", "teamlab", "chat"):
             require(request(name, url) == (ROOT/path).read_bytes(), f"wrong resource at {name}{url}")
-    print(f"Store: {len(cards)} listings, {len(icons)} icon assets matched and shared helpers verified")
+    print(f"Store: {len(cards)} listings, {len(icons)} icons and {screenshots} screenshots matched and shared helpers verified")
     return icons
 
 
