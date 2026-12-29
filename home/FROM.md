@@ -90,6 +90,39 @@ The mock pages' sample data keeps a sample name for the billing app
 patch turns its step for a lost network to what the dock shows now. THE
 WALK WAS NOT RUN, by whoever wrote the patch or here.
 
+### 2. Home: the wallet row returns under the account's fuel
+
+The account's panel shows the account's balance of the system token
+again, as one row that opens the wallet. THIS CHANGE NAMES AN APP:
+`ui/src/asks.ts`, `WALLET_APP = "tokens"`. The row stands only where the
+dock lists that app. The token is the one the billing app's fuel names,
+so the amount is read once the fuel is: one live query of the wallet's
+client plugin (`ui/src/queries/tokens/money.graphql`, prepared against
+`../../Tokens/client-plugin/api/schema.bin`, which `ui/pql-prepared.vite.ts`
+and the build line of `ui/package.json` name), open as long as the fuel's
+is. Where the chain names no app that bills, that app says the network
+does not bill, or the fuel is not read, the row stands with no amount in
+it. Where the wallet's plugin does not answer, its place says so and
+offers "Try again".
+
+`ui/src/hooks-live.ts` reads an answer for several members at once again
+(`ofMine`, `ofAll` take a list): the amount and the token's name are two
+members of one answer.
+
+14 files, all under `ui/`; lines added and removed:
+
+| file | + | - |
+|---|---|---|
+| `src/queries/tokens/money.graphql` (new) | 1 | 0 |
+| `src/main.ts` | 93 | 30 |
+| `src/hooks-live.ts`, `src/hooks-live.test.ts` | 40, 98 | 20, 25 |
+| `src/hooks.ts`, `src/hooks-dummy.ts`, `src/hooks-dummy.test.ts` | 5, 5, 3 | 1, 2, 0 |
+| `src/asks.ts`, `src/arrive.ts`, `src/carry.ts`, `src/prepared.ts` | 3, 3, 8, 2 | 1, 2, 7, 0 |
+| `src/account-menu-mock.ts` | 5 | 2 |
+| `package.json`, `pql-prepared.vite.ts` | 1, 1 | 1, 0 |
+
+268 lines added, 91 removed.
+
 ## When the pin moves
 
 The copy does not follow. Compare the source at the new pin with the
