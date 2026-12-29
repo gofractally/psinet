@@ -1,0 +1,388 @@
+#!/usr/bin/env python3
+"""Build and verify the local Playground profile. Requires Python 3.11+."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import runpy
+import time
+import hashlib
+import http.client
+import json
+import os
+from pathlib import Path
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import tomllib
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "out"
+SOCKET = OUT / "chain/psinet-first/socket"
+HOST = os.environ.get("PSINET_HOST", "playground18.localhost")
+PORT = os.environ.get("PSINET_PORT", "8793")
+SDK = OUT / "sdk-work/psidk-0.2.0-preview/sdk/psidk"
+
+
+PACKAGES = OUT / "playground"
+BUILD = OUT / "playground-build.json"
+LIVE = OUT / "playground-live.json"
+pack = runpy.run_path(str(ROOT/"tools/app_package.py"))["build_package"]
+
+
+def require(ok, message):
+    if not ok:
+        raise SystemExit("playground: " + message)
+
+
+def run(*args, **kw):
+    kw.setdefault("check", True)
+    return subprocess.run(args, **kw)
+
+
+def git(*args):
+    return run("git", *args, stdout=subprocess.PIPE, text=True).stdout.strip()
+
+
+def read(path):
+    return json.loads(path.read_bytes())
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def recipe():
+    return {f: digest(Path(f).read_bytes()) for f in (
+        "psinet.lock", "tools/accounts.sh", "tools/app_package.py", "tools/playground.py")}
+
+
+def inputs(prepare):
+    require(not git("status", "--porcelain", "--ignore-submodules=none"),
+            "start with a clean checkout, including submodules")
+    formula = tomllib.loads(Path("formula.toml").read_text())
+    apps = formula["playground"]["account"]
+    for app in formula["account"] + apps + formula["catalog"]["account"]:
+        src = app["source"]
+        if src.startswith("apps/"):
+            require(git("rev-parse", "HEAD:" + src) == app["pin"], f"stale pin for {src}")
+    require(apps and len({a["account"] for a in apps}) == len(apps), "empty or duplicate accounts")
+    pin = tomllib.loads(Path("psibase.lock").read_text())["pin"]["commit"]
+    modules = {"psibase": pin}
+    for a in apps:
+        name, src = a["account"], a["source"]
+        require(re.fullmatch("[a-z][a-z0-9-]*", name) and re.fullmatch("apps/[a-z0-9-]+", src),
+                "invalid account or source in Playground profile")
+        modules[src] = a["pin"]
+    for path, commit in modules.items():
+        require(git("ls-tree", "HEAD", path) == f"160000 commit {commit}\t{path}",
+                f"{path} gitlink does not match its declared pin")
+    missing = [path for path in modules if not (Path(path)/".git").exists()]
+    if prepare and missing:
+        run("git", "submodule", "update", "--init", "--depth", "1", "--jobs", "4", "--", *missing)
+    for path, commit in modules.items():
+        require((Path(path)/".git").exists() and git("-C", path, "rev-parse", "HEAD") == commit
+                and not git("-C", path, "status", "--porcelain"), f"{path} is not clean at {commit}")
+    return apps, pin
+
+
+def check_files(app):
+    name = app["account"]
+    folder = OUT/"accounts"/name
+    lines = folder.with_suffix(".from").read_text().splitlines()
+    for field in ("account", "source", "pin"):
+        require(field + " " + app[field] in lines, f"stale {field} for {name}")
+    expected = {line[73:]: line[7:71] for line in lines if line.startswith("sha256 ")}
+    actual = {}
+    for f in folder.rglob("*"):
+        require(not f.is_symlink(), f"unexpected symlink in {folder}")
+        if f.is_file():
+            actual[str(f.relative_to(folder))] = digest(f.read_bytes())
+    require(actual and actual == expected, f"file inventory changed for {name}")
+    require(read(folder/"psibase.json")["account"] == name, f"wrong account for {name}")
+    return len(actual)
+
+
+def artifacts(name):
+    return [OUT/"accounts"/(name+".from"), PACKAGES/(name+".psi"), PACKAGES/(name+".json")]
+
+
+def reusable(app, last):
+    name = app["account"]
+    if not last or last.get("formula") != app:
+        return False
+    if not all(p.is_file() and not p.is_symlink() and digest(p.read_bytes()) == last[p.name]
+               for p in artifacts(name)):
+        return False
+    # Fail closed on modified output. --rebuild puts it aside for inspection.
+    check_files(app)
+    return True
+
+
+def build_apps(apps, jobs, rebuild):
+    previous = read(BUILD) if BUILD.exists() and not rebuild else {}
+    old = previous.get("apps", {}) if previous.get("recipe") == recipe() and SDK.is_file() else {}
+    pending = [a for a in apps if not reusable(a, old.get(a["account"]))]
+    print(f"App builds: {len(pending)} required, {len(apps)-len(pending)} verified cache hits", flush=True)
+
+    def build_one(app):
+        name = app["account"]
+        run("sh", "tools/accounts.sh", name)
+        check_files(app)
+        rows = pack(app, OUT/"accounts"/name, PACKAGES/(name+".psi"))
+        print(f"@{name} Files payload: {sum(r['size'] for r in rows)} -> "
+              f"{sum(r['storedSize'] for r in rows)} bytes", flush=True)
+
+    if not SDK.is_file() and pending:
+        # Only one process may install the compiler from the checked packs.
+        build_one(pending.pop(0))
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        list(pool.map(build_one, pending))
+
+
+def suite(app):
+    name = app["account"]
+    source = Path(app["source"])
+    require((source/"tests/suite.json").is_file(), f"missing suite for {name}")
+    data = json.loads(run(SDK, "test", source, "--all", "--json", stdout=subprocess.PIPE).stdout)
+    require(data["total"] and data["passed"] == data["total"]
+            and not data["failed"] and not data["skipped"], f"incomplete suite for {name}")
+    print(f"@{name}: {data['passed']} tests passed", flush=True)
+    return name, data["passed"]
+
+
+def validate(apps, pin):
+    # Compare the consumer with the providers that will actually run. The
+    # SDK's own catalog is a different snapshot, including for Transact.
+    receipts = {}
+    base = OUT/"cache"/pin/"share/psibase/packages"
+    with tempfile.TemporaryDirectory(dir=OUT, prefix="playground-") as work:
+        target = Path(work)
+        entries = {r["name"]: r for r in read(base/"index.json")}
+        pending = ["DevDefault"]
+        seen = set()
+        while pending:
+            package_name = pending.pop()
+            if package_name in seen:
+                continue
+            seen.add(package_name)
+            entry = entries[package_name]
+            pending.extend(d["name"] for d in entry["depends"])
+            with zipfile.ZipFile(base/entry["file"]) as package:
+                for path in package.namelist():
+                    if not re.fullmatch(r"service/[a-z0-9-]+\.json", path):
+                        continue
+                    schema = json.loads(package.read(path)).get("schema")
+                    if schema:
+                        require(path == f'service/{schema["service"]}.json', f"unexpected service in {path}")
+                        (target/Path(path).name).write_text(json.dumps(schema))
+        for app in apps:
+            name = app["account"]
+            receipts[name] = {"commit": app["pin"], "files": check_files(app)}
+            receipts[name]["formula"] = app
+            receipts[name].update({p.name: digest(p.read_bytes()) for p in artifacts(name)})
+            build = OUT/"accounts"/name
+            for code, suffix in read(build/"psibase.json").get("code", {}).items():
+                if suffix != "":
+                    continue
+                schema = read((build/code).with_suffix(".schema.json"))
+                require(schema["service"] == name, f"wrong schema for {name}")
+                (target/(name+".json")).write_text(json.dumps(schema))
+        for app in apps:
+            name = app["account"]
+            source = Path(app["source"])
+            result = receipts[name]
+            # The main lock covers SDK imports. Optional additional locks
+            # pin methods introduced by companion apps or a newer platform.
+            for project in (source, source/"providers"):
+                if not (project/"dependencies.lock").is_file():
+                    continue
+                report = run(SDK, "deps", "check", project, "--source", target,
+                             "--report", "json", stdout=subprocess.PIPE, check=False)
+                if report.returncode:
+                    sys.stderr.buffer.write(report.stdout)
+                    raise SystemExit(f"dependency mismatch for {project}")
+                data = json.loads(report.stdout)
+                require(data["ok"], f"dependency mismatch for {project}")
+                result[str(project)] = {r["account"]: r["status"] for r in data["rows"]}
+    return receipts
+
+
+class LocalHTTP(http.client.HTTPConnection):
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.settimeout(30)
+        self.sock.connect(str(SOCKET))
+
+
+def request(account, path, body=None, content="application/graphql", method=None):
+    conn = LocalHTTP(account+"."+HOST)
+    try:
+        headers = {"Accept-Encoding": "br"}
+        if body is not None:
+            headers["Content-Type"] = content
+        conn.request(method or ("POST" if body is not None else "GET"), path, body, headers)
+        reply = conn.getresponse()
+        data = reply.read()
+        require(reply.status == 200, f"{account}{path} returned {reply.status}")
+        if reply.getheader("Content-Encoding") == "br":
+            data = run("brotli", "-dc", input=data, stdout=subprocess.PIPE).stdout
+        return data
+    finally:
+        conn.close()
+
+
+def query(account, expression):
+    response = json.loads(request(account, "/graphql", expression.encode()))
+    require("data" in response and not response.get("errors"), f"query failed on {account}: {response}")
+    return response["data"]
+
+
+def binary(pin):
+    return OUT / "cache" / pin / "rust/release/psibase"
+
+
+def verify(apps, report, pin):
+    network = json.loads(request("home", "/common/chainid")).lower()
+    require(re.fullmatch("[a-f0-9]{64}", network) and int(network, 16), "invalid chain ID")
+    authority = Path(os.environ.get("PSIBASE_CA", str(Path.home()/".psibase-dev-ca")))
+    public = run("curl", "-q", "-fsS", "--max-time", "10", "--noproxy", "*",
+                 "--cacert", authority/"ca.pem", "--resolve", f"home.{HOST}:{PORT}:127.0.0.1",
+                 f"https://home.{HOST}:{PORT}/common/chainid", stdout=subprocess.PIPE)
+    require(json.loads(public).lower() == network, "HTTPS and local socket refer to different chains")
+    require(json.loads(request("x-signup", "/status"))["open"], "local signup closed")
+    for app in apps:
+        name = app["account"]
+        folder = OUT/"accounts"/name
+        deployed = {}
+        remote = query("ipfs", f'{{folder(account:"{name}",path:"/site"){{id}}}}')["folder"]["id"]
+        report[name]["site"] = remote
+        if app.get("lists") == "yes":
+            listing = query("appstore", f'{{app(account:"{name}"){{card{{version}}}}}}')["app"]
+            require(listing and listing["card"]["version"] == remote, f"stale listing for {name}")
+        code = {}
+        for path, suffix in read(folder/"psibase.json").get("code", {}).items():
+            service = name + suffix
+            expected = run(binary(pin), "code-hash", "--raw", folder/path, stdout=subprocess.PIPE).stdout
+            actual = query("setcode", f'{{code(account:"{service}"){{codeHash}}}}')["code"]
+            require(actual and actual["codeHash"].lower() == expected.hex(),
+                    f"unexpected stored code for {service}")
+            code[service] = expected.hex()
+        report[name]["code"] = code
+        for prefix in ["site", "client", "server", "cli"]:
+            for f in sorted((folder/prefix).rglob("*")):
+                if not f.is_file() or (prefix == "site" and f.name.startswith("_")):
+                    continue
+                path = "/" + str(f.relative_to(folder/"site" if prefix == "site" else folder))
+                data = request(name, path)
+                require(data == f.read_bytes(), f"served bytes differ for {name}{path}")
+                deployed[path] = digest(data)
+        require(request(name, "/psibase.json") == (folder/"psibase.json").read_bytes(),
+                f"wrong live manifest for {name}")
+        require(request("home", "/@"+name+"/"), f"Home failed for {name}")
+        report[name]["served"] = deployed
+        print(f"@{name}: {len(deployed)} served files matched", flush=True)
+    for name in ("contacts", "chat", "oply"):
+        require(request(name, "/pql-schema"), f"empty query schema for {name}")
+    response = json.loads(request("oply", "/graphql", b'{inspect(session:"")}'))
+    require("data" in response, f"Coinopoly inspect failed: {response}")
+    game = json.loads(response["data"]["inspect"])
+    require(game["network"].lower() == network and game["sandbox"] is False,
+            "Coinopoly did not bind to the running chain")
+    return network
+
+
+def deploy(apps, pin):
+    # The stock package installer compresses the executable and authorizes
+    # its exact stored hash. It stages Files separately from the code.
+    # Files.deploy on this pin wraps a *raw* executable in a stored stream.
+    source = OUT / "cache" / pin / "share/psibase/packages"
+    for app in apps:
+        name = app["account"]
+        run(binary(pin), "install", "--yes", "--api", f"http://{HOST}/",
+            "--proxy", "unix:"+str(SOCKET), "--package-source", source,
+            PACKAGES/(name+".psi"))
+
+
+def local_chain(pin):
+    # Only called immediately after boot.sh created this checkout's new
+    # loopback chain. Never reconfigure an existing operator's host.
+    tool = OUT / "cache" / pin / "rust/release/psibase"
+    args = ["-a", f"http://{HOST}/", "--proxy", "unix:" + str(SOCKET)]
+    status = json.loads(request("x-signup", "/status"))
+    if not status["open"]:
+        # DevDefault supplies Invite but does not issue a billing token.
+        # Select Transact's no-billing mode for disposable test accounts.
+        action = {"sender":"transact", "service":"transact", "method":"setBillingService",
+                  "data":{"service":""}}
+        run(tool, "push", "-", *args, input=json.dumps([action]).encode())
+        run("bash", "psibase/tools/signup/open-signup.sh", "--from", "prod", "--dev-provider",
+            SOCKET, HOST, tool, *args)
+    require(json.loads(request("x-signup", "/status"))["open"], "local signup did not open")
+    request("x-http", "/identity_gate", b'{"required":false}', "application/json", "PUT")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["build", "start", "verify", "run"], nargs="?", default="run",
+                        help="run builds, tests, starts a new chain, deploys and verifies it")
+    parser.add_argument("--rebuild", action="store_true", help="ignore previous app build receipts")
+    parser.add_argument("--jobs", type=int, choices=(1, 2), default=2, help="concurrent app builds")
+    args = parser.parse_args()
+    action = args.action
+    started = time.monotonic()
+    os.chdir(ROOT)
+    os.umask(0o077)
+    require(re.fullmatch("[a-z0-9-]+[.]localhost", HOST), "use a local development host")
+    require(PORT.isdigit() and 1024 <= int(PORT) <= 65535, "invalid port")
+    os.environ.update(PSINET_HOST=HOST, PSINET_PORT=PORT)
+    for var in ("PSIDK_HOME", "PSINODE_ARGS", "BOOT_KEY", "PSIBASE_TOKEN", "PSINODE_URL"):
+        os.environ.pop(var, None)
+    build = action in ("build", "run")
+    start = action in ("start", "run")
+    require(build or not args.rebuild, "--rebuild needs build or run")
+    if start:
+        require(len(os.fsencode(SOCKET)) < 104, "clone in a shorter path for the macOS Unix socket")
+        require(not SOCKET.parent.exists() and not (OUT/"boot.log").exists(), "a chain already exists here. Use verify or a fresh checkout")
+    apps, pin = inputs(build)
+    if build:
+        run("sh", "tools/fetch.sh")
+        run("sh", "tools/build.sh")
+    run("sh", "tools/check-outputs.sh")
+    if build:
+        build_apps(apps, args.jobs, args.rebuild)
+    require(SDK.is_file() and digest(SDK.read_bytes()) == digest(
+            (OUT/"sdk/psidk-0.2.0-preview-macos-arm64/psidk").read_bytes()), "SDK version mismatch")
+    report = validate(apps, pin)
+    receipt = {"psinet": git("rev-parse", "HEAD"), "psibase": pin, "recipe": recipe(), "apps": report}
+    if build:
+        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            for name, count in pool.map(suite, apps):
+                report[name]["passed"] = count
+        inputs(False)
+        BUILD.write_text(json.dumps(receipt, indent=2)+"\n")
+    else:
+        require(BUILD.exists(), "run the build and tests first")
+        previous = read(BUILD)
+        require(previous["recipe"] == recipe() and previous["psibase"] == pin,
+                "the build inputs changed; run build")
+        for name, item in report.items():
+            item["passed"] = previous["apps"][name]["passed"]
+        require(report == previous["apps"], "outputs differ from tested artifacts; run build")
+    if start:
+        require(not any(os.environ.get(k) for k in ("PSINET_SIGNUP", "PSIBASE_TLS_KEY", "PSIBASE_TLS_CERT")),
+                "use dedicated Playground settings")
+        run("sh", "tools/boot.sh", "DevDefault")
+        local_chain(pin)
+        deploy(apps, pin)
+    if start or action == "verify":
+        receipt["network"] = verify(apps, report, pin)
+        LIVE.write_text(json.dumps(receipt, indent=2)+"\n")
+        print(f"Open https://home.{HOST}:{PORT}/@oply/")
+    inputs(False)
+    print(f"{action} completed in {time.monotonic()-started:.1f} s")
+
+
+if __name__ == "__main__":
+    main()
