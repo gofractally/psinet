@@ -467,7 +467,10 @@ with `fuel`. A postboot action removes the duplicate `vserver` listing.
 Playground verifies the selected billing account, its token and fee receiver,
 the default app list and the version of the active Fuel listing.
 
-On a fresh local chain `tools/signup.sh` creates the test PSI token, funds
+On a fresh local chain `tools/signup.sh` creates the test PSI token. It sets
+the icon in the initial mint transaction, with the same Files handle already
+stored for the network logo at boot. Repeating setup leaves existing PSI
+metadata alone. The script funds
 accounts, initializes billing and enables it before opening the development
 provider. `python3 -I tools/playground.py run` does this automatically. To check
 the selection before enabling charges, use a separate clean checkout and
@@ -664,7 +667,13 @@ single transaction.
 python3 -I tools/set-folder.py branding-update out/packages/Home.psi > out/branding-update.json
 ```
 
-This updates the logo, profile and Sites copy of the logo. The last write
+If the logo itself changes, append the existing PSI token number to that
+command. Verify that number against Fuel and the token named psi issued by
+`@psi`. This adds an issuer-authorized `tokens.setIcon` action for the same
+content ID. It requires `@psi` to authorize that action. Omitting the number
+leaves the token unchanged.
+
+The three branding actions update the logo, profile and Sites copy of the logo. The last write
 emits the UI notice. A lone profile write has no such signal. Home verifies
 the content IDs before drawing the new identity and checks again when the
 subscription reconnects. A public guest follows updates only after an

@@ -537,6 +537,18 @@ def check_branding(pin):
     return {**actual, "icon": ids[image]}
 
 
+def check_psi_icon(token, logo_id):
+    # The record and the path the Tokens view actually loads must agree.
+    token = int(token)
+    require(0 < token < 2**32, "invalid billing token")
+    info = query("tokens", "{token(tokenId:%d){issuer name icon}}" % token)["token"]
+    require(info == {"issuer": "psi", "name": "psi", "icon": logo_id},
+            "PSI does not use the published Psinet logo")
+    require(request("tokens", "/proxy/ipfs/ipfs/" + logo_id) == request("branding", "/network_logo"),
+            "the Tokens image differs from the network logo")
+    return info
+
+
 def store_choices():
     return query("appstore", '{preAdded app(account:"vserver"){card{version}}}')
 
@@ -698,6 +710,7 @@ def main():
         receipt["network"] = verify(apps, report, pin)
         receipt["billing"] = check_network(pin, packages)
         receipt["branding"] = check_branding(pin)
+        receipt["psi"] = check_psi_icon(receipt["billing"]["token"], receipt["branding"]["icon"])
         receipt["icons"] = check_catalog(apps)
         LIVE.write_text(json.dumps(receipt, indent=2)+"\n")
         print(f"Open https://home.{HOST}:{PORT}/@oply/")

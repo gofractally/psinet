@@ -286,7 +286,20 @@ def network_brand(home):
     return name, logo, profile
 
 
-def branding_actions(home, *, initial=True):
+def psi_icon(token, logo):
+    """The installer represents the binary PackageHandle as hex in its action script."""
+    if type(token) is not int or not 0 < token < 2**32:
+        refuse("expected the positive token number returned for psi")
+    # Branding.setLogo stores a single raw chunk (the same 32 KiB limit).
+    # This is CIDv1, raw, sha2-256. Playground checks against psibase files id.
+    if not 0 < len(logo) <= 32768:
+        refuse("expected one network logo chunk")
+    handle = bytes.fromhex("01551220") + hashlib.sha256(logo).digest()
+    return dict(sender="psi", service="tokens", method="setIcon",
+                data=dict(token_id=token, handle=handle.hex()))
+
+
+def branding_actions(home, *, initial=True, psi_token=None):
     name, logo, profile = network_brand(home)
     # Short names require approval by Accounts in the same transaction.
     # Branding.setLogo stores the logo in Files. The pinned Config and
@@ -298,13 +311,16 @@ def branding_actions(home, *, initial=True):
     ] if initial else []
     # A revision on a running chain needs no new account or network name.
     # Signal the checked logo/profile pair on the same block via Sites.
-    return reserve + [
+    actions = reserve + [
         dict(sender="branding", service="branding", method="setLogo", data={"content": logo.hex()}),
         dict(sender="branding", service="branding", method="setProfile", data={"document": profile.hex()}),
         dict(sender="branding", service="sites", method="storeSys",
              data=dict(path="/network_logo", contentType="image/png", contentEncoding=None,
                        content=logo.hex())),
     ]
+    if psi_token is not None:
+        actions.append(psi_icon(psi_token, logo))
+    return actions
 
 
 # Only these reviewed files may join a platform package. The shared
@@ -795,11 +811,20 @@ def check():
 
 def main(args):
     usage = ("usage: python3 -I tools/set-folder.py <folder of the base's packages> "
-             "[<psibase>]   |   check   |   branding-update Home.psi")
+             "[<psibase>]   |   check   |   branding-update Home.psi [psi-id]   |   psi-icon Home.psi psi-id")
     if len(args) == 1 and args[0] == "check":
         check()
-    elif len(args) == 2 and args[0] == "branding-update":
-        print(json.dumps(branding_actions(args[1], initial=False), separators=(",", ":")))
+    elif len(args) in (2, 3) and args[0] in ("branding-update", "psi-icon"):
+        token = None
+        if len(args) == 3:
+            if not re.fullmatch(r"[1-9][0-9]{0,9}", args[2]):
+                refuse("expected the token number returned for psi")
+            token = int(args[2])
+        if args[0] == "psi-icon":
+            result = psi_icon(token, network_brand(args[1])[1])
+        else:
+            result = branding_actions(args[1], initial=False, psi_token=token)
+        print(json.dumps(result, separators=(",", ":")))
     elif 1 <= len(args) <= 2 and not args[0].startswith("-"):
         tool = os.path.realpath(args[1]) if len(args) == 2 else os.path.join(
             OUT, "cache", pinned_commit(), "rust", "release", "psibase")

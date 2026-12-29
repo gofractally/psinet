@@ -129,6 +129,30 @@ class TestNetwork(unittest.TestCase):
                             else:
                                 self.assertEqual(raw.splitlines()[0], b"# Tokens")
 
+    def test_token_icon_uses_the_shared_raw_logo_handle(self):
+        issue = runpy.run_path(str(TOOLS/"set-folder.py"))["psi_icon"]
+        logo = (TOOLS.parent/"home/ui/public/psinet.png").read_bytes()
+        self.assertEqual(issue(27, logo), {
+            "sender": "psi", "service": "tokens", "method": "setIcon",
+            "data": {"token_id": 27, "handle": "01551220"+hashlib.sha256(logo).hexdigest()},
+        })
+        for token in (0, False, "1", -1, 2**32):
+            with self.assertRaises(SystemExit):
+                issue(token, logo)
+
+    def test_token_check_rejects_wrong_issuer_and_swapped_image(self):
+        check = playground["check_psi_icon"]
+        token = dict(issuer="psi", name="psi", icon="cid")
+        with patch.dict(check.__globals__, query=lambda *_: {"token":token},
+                        request=lambda *_: b"logo"):
+            self.assertEqual(check(3,"cid"), token)
+            with self.assertRaises(SystemExit):
+                check(3,"another")
+            with patch.dict(token, issuer="other"), self.assertRaises(SystemExit):
+                check(3,"cid")
+            with patch.dict(check.__globals__, request=lambda service, _: service.encode()), self.assertRaises(SystemExit):
+                check(3,"cid")
+
     def test_front_page_is_deterministic_public_and_has_no_services(self):
         build = runpy.run_path(str(TOOLS/"landing.py"))["package"]
         with tempfile.TemporaryDirectory() as tmp:
@@ -204,6 +228,10 @@ class TestNetwork(unittest.TestCase):
             self.assertEqual(actions[7]["data"], {"app": "www"})
             update = runpy.run_path(str(TOOLS/"set-folder.py"))["branding_actions"]
             self.assertEqual(update(home, initial=False), actions[4:7])
+            with_token = update(home, initial=False, psi_token=37)
+            self.assertEqual(with_token[:-1], actions[4:7])
+            self.assertEqual(with_token[-1]["data"]["token_id"], 37)
+            self.assertEqual(with_token[-1]["method"], "setIcon")
             for bad in (b"", b"<html>", logo + bytes(32768)):
                 brand(bad)
                 with self.assertRaises(SystemExit):

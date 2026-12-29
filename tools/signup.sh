@@ -231,7 +231,13 @@ case $token in
             fail "psi's token named psi (tokens.getNamed) is not the token just made"
         issue=$(act psi tokens mint "{\"token_id\":$token,\
 \"amount\":{\"value\":$half},\"memo\":\"half of the supply\"}")
-        sent issue "[$issue]" || fail "half was not issued (tokens.mint, sent as psi): $(said)"
+        # Reuse the image Branding already stored. The number is the verified
+        # createNamed result. An existing token never enters this branch.
+        icon=$(python3 -I "$here/set-folder.py" psi-icon \
+            "$top/out/set/share/psibase/packages/Home.psi" "$token") ||
+            fail "could not resolve the network logo in the boot package"
+        sent issue "[$issue,$icon]" ||
+            fail "issuing psi and setting its network icon failed: $(said)"
         accept=$(act "$producer" tokens accept "{\"token_id\":$token}")
         state=$(act "$producer" tokens setState "{\"token_id\":$token,\"state\":1}")
         sent accept "[$accept,$state]" ||
@@ -299,11 +305,12 @@ $(act "$producer" fuel get_billing_token '{}'),$(act "$producer" fuel is_billing
 say "who bills (transact.getBillingService): $(answer getBillingService);" \
     "its token (fuel.get_billing_token): $(answer get_billing_token);" \
     "billing on (fuel.is_billing_enabled): $(answer is_billing_enabled)"
+# A Unix-only billing rehearsal has no public sign-up endpoint.
+[ "$billing_only" = 0 ] || exit 0
 status=$(curl -sS --max-time 20 --cacert "$ca/ca.pem" \
     --resolve "x-signup.$host:$port:127.0.0.1" "https://x-signup.$host:$port/status" 2>&1) ||
     fail "the sign-up service did not answer through the port: $status"
 say "the sign-up service answers a visitor: $status"
-[ "$billing_only" = 0 ] || exit 0
 case $status in
     *'"open":true'*) ;;
     *) fail "the sign-up service does not say that it is open" ;;
