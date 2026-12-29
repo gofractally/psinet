@@ -89,7 +89,7 @@
 [[account]]
 account = "devstore"
 source = "apps/devstore"
-pin = "b814aff62d1232b7ff03f0c90997019dbe0af48b"
+pin = "84baf993cf613fadb22a8027602621448152c994"
 new = "yes"
 lists = "yes"
 
@@ -139,7 +139,7 @@ lists = "yes"
 [[account]]
 account = "civility"
 source = "apps/civility"
-pin = "8e1cd8aa973f4f9d69bed93d8cb4670b3f23ff01"
+pin = "6833bf7331bc84f1f7be35191f1bc4cf34a17e51"
 new = "accounts"
 lists = "yes"
 
