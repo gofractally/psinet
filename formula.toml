@@ -171,6 +171,13 @@ new = "accounts"
 lists = "yes"
 
 [[account]]
+account = "ex"
+source = "apps/exchange"
+pin = "e6bd7c02ed12285d6cc09febe1e5f1406a26904d"
+new = "accounts"
+lists = "yes"
+
+[[account]]
 account = "forum"
 source = "apps/forum"
 pin = "55d1e57d84635977b08262c38d8e79ed568291a4"
@@ -238,12 +245,6 @@ account = "signhash"
 source = "apps/signing"
 pin = "c9dfa8f07b14ffac198b172c09cb61c253aca233"
 new = "yes"
-
-[[catalog.account]]
-account = "ex"
-source = "apps/exchange"
-pin = "90dfbccc3dbf14ea04a1752b580e5b8274fcdfc2"
-new = "accounts"
 
 [[catalog.account]]
 account = "pwp"
