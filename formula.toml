@@ -172,6 +172,127 @@ lists = "yes"
 [[playground.account]]
 account = "oply"
 source = "apps/coinopoly"
-pin = "8d988a351fb8667e05377000efd3268c1ac210f5"
+pin = "2c899e7dc641cf9bb9881ac95c99390a4214baf9"
 new = "accounts"
 lists = "yes"
+
+# Additional build candidates from the trial at bd5d7814f0. These are
+# opt-in inputs to accounts.sh, never part of the default image or deploy
+# plan. A successful build alone does not establish runtime compatibility.
+# In particular, keep the Relay supplied by the base on this network.
+
+[[catalog.account]]
+account = "psi"
+source = "apps/psi"
+pin = "322fa881fe00170f597a1527938fb37faaf0e788"
+
+[[catalog.account]]
+account = "relay"
+source = "apps/relay"
+pin = "0155558b9b14ba7e285a9c1e1cc635964379d746"
+
+[[catalog.account]]
+account = "btcrelay"
+source = "apps/btc-relay"
+pin = "e00ed2c86f92d348a401e72d11605b0460d922dc"
+new = "yes"
+
+[[catalog.account]]
+account = "ethrelay"
+source = "apps/eth-relay"
+pin = "5ad040c15605b5aeae3b7397f892c56f52b35b6b"
+new = "yes"
+
+[[catalog.account]]
+account = "signhash"
+source = "apps/signing"
+pin = "c9dfa8f07b14ffac198b172c09cb61c253aca233"
+new = "yes"
+
+[[catalog.account]]
+account = "ex"
+source = "apps/exchange"
+pin = "90dfbccc3dbf14ea04a1752b580e5b8274fcdfc2"
+new = "accounts"
+
+[[catalog.account]]
+account = "pwp"
+source = "apps/powerplay"
+pin = "9872399c17193b243edb9037079c63901ce36f25"
+new = "accounts"
+
+[[catalog.account]]
+account = "bridge"
+source = "apps/bridge"
+pin = "c12198568fc9ffc6385e013c807e07888ec89760"
+
+[[catalog.account]]
+account = "btc"
+source = "apps/bitcoin"
+pin = "024f992814bf5fbfcb2d219459999fe5c21091a4"
+new = "accounts"
+
+[[catalog.account]]
+account = "eth"
+source = "apps/ethereum"
+pin = "39cab8a008d0e1e365c31216f584ddbbd331c702"
+new = "accounts"
+
+[[catalog.account]]
+account = "favor"
+source = "apps/favor"
+pin = "3e97a18127a8bca8b5fe6e4cfe78f3e43e63a033"
+new = "accounts"
+
+[[catalog.account]]
+account = "forum"
+source = "apps/forum"
+pin = "20359c9faa7e5f04a418c579338b8258027dfe93"
+new = "accounts"
+
+[[catalog.account]]
+account = "mail"
+source = "apps/mail"
+pin = "14706f8c453d3da845600555eaad9582fdd95fc6"
+
+[[catalog.account]]
+account = "tickets"
+source = "apps/tickets"
+pin = "761e346ae51bcd6f3360cd80129ebc970bf1ea55"
+new = "accounts"
+
+[[catalog.account]]
+account = "wiki"
+source = "apps/wiki"
+pin = "8cb22a560c96c931a1686cf0b9627ce99e312a15"
+new = "accounts"
+
+[[catalog.account]]
+account = "dns"
+source = "apps/dns"
+pin = "e5b7bc31e6f3280d2d0e5d98979a2ce734377550"
+new = "accounts"
+
+[[catalog.account]]
+account = "git"
+source = "apps/git"
+pin = "ee8c54138efc44fae1821067205368d741f60bf2"
+new = "accounts"
+
+[[catalog.account]]
+account = "github"
+source = "apps/github"
+pin = "29a8496da2a370af5ff5d6738965fcf6bf40d98f"
+new = "accounts"
+
+[[catalog.account]]
+account = "pside"
+source = "apps/pside"
+pin = "1e3e6fce79eb1b64c1ee342475f2fca277cf9aa2"
+new = "accounts"
+
+[[catalog.account]]
+account = "teamlab"
+source = "apps/teams"
+pin = "a3b8e41bda1ca105c9bb232d9389c2dcb84710cd"
+new = "accounts"

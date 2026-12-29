@@ -147,14 +147,14 @@ run=${PSINET_RUN:-$(in_file PSINET_RUN)}
 
 # The tables of the formula, a line each: account, source, pin.
 tables() {
-    # Keep [[playground.account]] out of the default image and deploy.
+    # Only build opt-in profiles when named. Catalog entries have no deploy plan.
     awk -v asked="$asked" '
         function out() {
             if (seen) print (account == "" ? "-" : account), (source == "" ? "-" : source),
                 (pin == "" ? "-" : pin)
             account = source = pin = ""
         }
-        $0 == "[[playground.account]]" { out(); seen = (asked != ""); next }
+        $0 == "[[playground.account]]" || $0 == "[[catalog.account]]" { out(); seen = (asked != ""); next }
         /^\[\[account\]\]/ { out(); seen = 1; next }
         /^\[/ { out(); seen = 0; next }
         seen && /^[a-z]+ *= *"/ {
@@ -339,6 +339,11 @@ from_sdk() { # <account> <submodule> <its pin> <the folder to make>
         refuse "$1: the SDK is not fetched. First: sh tools/fetch.sh"
     need tar "it unpacks the copy of the pinned commit"
     copy=$top/out/src/$(basename "$2")-$3
+    if [ -e "$copy" ]; then
+        saved=$top/out/src.before/$(basename "$copy").$(date +%Y%m%d-%H%M%S).$$
+        mkdir -p "$top/out/src.before" && [ ! -e "$saved" ] && mv "$copy" "$saved" ||
+            refuse "could not put the previous copy of $2 aside"
+    fi
     if [ ! -d "$copy" ]; then
         [ ! -e "$copy.part" ] || refuse "$copy.part is there: an earlier copy did not finish"
         mkdir -p "$copy.part" || refuse "could not make $copy.part"
