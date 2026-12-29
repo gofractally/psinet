@@ -3,7 +3,7 @@
 // user choice, but offer only installed apps on the first Home screen.
 import appStore from "../../../AppStore/icons/appstore.svg?raw";
 import profile from "../../../AppStore/icons/profiles.svg?raw";
-import key from "../../../../system/VerifyP384/listing/appstore/img/icon.svg?raw";
+import security from "../artwork/auth-sig.svg?raw";
 import { resourceCandidates, type Billing } from "./billing";
 import { markPicture, type Named } from "./desk";
 import { STORE_APP } from "./store";
@@ -20,8 +20,7 @@ const svg = (source: string) => "data:image/svg+xml," + encodeURIComponent(sourc
 const localImages = new Map([
     ["accounts", svg(accounts)],
     ["profiles", svg(profile)],
-    // AuthSig has no page icon. Reuse the platform key shape in its own color.
-    ["auth-sig", svg(key.replace("P-384 keys", "Sign-in &amp; security").replace("#2fa59a", "#9b72ef").replace("#11665f", "#5c39bb"))],
+    ["auth-sig", svg(security)],
     [STORE_APP, svg(appStore)],
 ]);
 

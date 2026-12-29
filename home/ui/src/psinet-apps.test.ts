@@ -48,6 +48,13 @@ describe("psinet launchers", () => {
         expect(new Set(images).size).toBe(4);
         expect(appPicture(undefined, {}, "constructor")).toBeUndefined();
     });
+    it("gives Sign-in & security its own labelled icon independent of the key algorithm", () => {
+        const icon = decodeURIComponent(appPicture(undefined, {}, "auth-sig") ?? "");
+        expect(icon).toContain('aria-label="Sign-in &amp; security"');
+        expect(icon).toContain('stop-color="#9b72ef"');
+        expect(icon).toContain('stop-color="#5c39bb"');
+        expect(icon).not.toContain("P-384");
+    });
     it("uses the latest same-host listing image ahead of bundled and page icons", () => {
         for (const app of ["chat", "appstore", "profiles"]) {
             const told = { [app]: "data:image/svg+xml,page" };
