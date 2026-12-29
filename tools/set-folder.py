@@ -16,6 +16,11 @@
 #   - A COPY OF EVERY PACKAGE THE BASE'S ProdDefault NEEDS: what its
 #     meta.json names, and what those name, to the end. Each copy is held
 #     to the sha256 the base's index says of it.
+#   - A COPY OF EVERY PACKAGE OF THE BASE THAT PSINET'S SET NAMES BESIDES:
+#     each table `[[base]]` of formula.toml (`package = "<Name>"`), a
+#     package psibase builds and its own ProdDefault does not need, and
+#     what that package needs, to the end. Held to the base's index as the
+#     others are.
 #   - A COPY OF EVERY PACKAGE OF THE NODE'S OWN (scope "local" in the
 #     index). A node installs those from the same folder, and psibase's
 #     boot script installs one of them after the boot: a folder without
@@ -32,8 +37,9 @@
 #     name, version, what it needs, its accounts), so that nothing else
 #     of the set changes, and only where the set needs that package.
 #   - ProdDefault.psi, MADE HERE: a package that holds only meta.json, as
-#     the base's ProdDefault does. It needs what the base's needs, and
-#     psinet's own packages besides; and it names the account `psi`. A boot
+#     the base's ProdDefault does. It needs what the base's needs, the
+#     packages of the base that formula.toml names besides (`[[base]]`),
+#     and psinet's own packages; and it names the account `psi`. A boot
 #     makes an account that a package names and that is no service of the
 #     package: on the auth service auth-delg, owned by root, with no code.
 #     It takes the place of the base's ProdDefault UNDER THE BASE'S NAME,
@@ -55,7 +61,10 @@
 # package that is needed (it names each, and what needs it); when a file
 # is not the one the index describes (the sha256, the meta.json inside it,
 # the handle <psibase> gives it); when the base's ProdDefault holds more
-# than meta.json; when the folder is a set folder of psinet's already; or
+# than meta.json; when the folder is a set folder of psinet's already;
+# when a package formula.toml names of the base (`[[base]]`) is not in the
+# base's index, is named twice, or is one the base's ProdDefault names
+# itself; or
 # when a package of psinet's own is not of the tree psinet's commit holds
 # (its note, out/packages/<Name>.from, names the tree); or when a site of
 # psinet's own has no package of that name in the base to take the place
@@ -89,8 +98,9 @@ import zlib
 
 SET = "ProdDefault"
 ACCOUNTS_NAMED = ["psi"]
-DESCRIPTION = ("psinet's set: the packages of psibase's ProdDefault, the package Fuel (whose "
+DESCRIPTION = ("psinet's set: the packages of psibase's ProdDefault, %sthe package Fuel (whose "
                "account fuel bills in place of vserver), and the account psi.")
+DESCRIPTION_BASE = "psibase's %s besides, "
 DESCRIPTION_SITES = (" In the place of psibase's own package of the same name: psinet's %s.")
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -223,7 +233,9 @@ def formula_packages(kind="account"):
     package: (the package's name, the account, its source folder).
     `account`: an account whose service psinet builds. `site`: a site
     psinet holds a copy of, whose package stands in the place of the
-    base's package of the same name."""
+    base's package of the same name. `base`: a package of the base that
+    psinet's set names besides (it has a name, and no account or folder
+    here)."""
     tables, table = [], None
     with open(os.path.join(TOP, "formula.toml"), encoding="utf-8") as f:
         for line in f:
@@ -311,18 +323,32 @@ def make(source_given, tool):
     index_text, entries, by_name = read_index(source)
     if SET not in by_name:
         refuse("the index of %s names no package %s" % (source_given, SET))
+    # The packages of the base that psinet's set names besides.
+    added = [name for name, _, _ in formula_packages("base")]
+    lacking = [n for n in added if n not in by_name]
+    if lacking:
+        refuse("formula.toml names %d package(s) of the base for psinet's set ([[base]]) that "
+               "the index of %s does not hold:" % (len(lacking), source_given), lacking)
+    for name in added:
+        if added.count(name) > 1 or name == SET:
+            refuse("formula.toml names the package %s twice ([[base]])" % name)
+        if name in needs(by_name[SET]):
+            refuse("the base's %s names the package %s itself: its table [[base]] in "
+                   "formula.toml adds nothing, take it out" % (SET, name))
     own = [(name, account) + own_package(name, account, src, by_name)
            for name, account, src in formula_packages()]
     if not own:
         refuse("formula.toml names no account with a package: there is nothing of psinet's "
                "to put in the set")
     own_names = {o[0]: o for o in own}
-    of_set, missing = all_needed([SET], by_name)
+    of_base_set, missing = all_needed([SET], by_name)
+    of_set, lacking = all_needed([SET] + added, by_name)
+    missing += [m for m in lacking if m not in missing]
     # The sites of psinet's own, each in the place of the base's package.
     placed = [(name, account) + own_package(name, account, src, by_name, in_place=True)
               for name, account, src in formula_packages("site")]
     for name, account, file, _, meta, _ in placed:
-        if name in own_names or name == SET:
+        if name in own_names or name == SET or name in added:
             refuse("formula.toml names the package %s twice" % name)
         base_meta_of, _ = meta_text(os.path.join(source, name + ".psi"))
         if meta != base_meta_of:
@@ -391,9 +417,12 @@ def make(source_given, tool):
 
     # ---- the set's own package ----
     meta = dict(base_meta)
-    meta["description"] = DESCRIPTION + (
+    meta["description"] = DESCRIPTION % (
+        DESCRIPTION_BASE % ", ".join(added) if added else "") + (
         DESCRIPTION_SITES % ", ".join(p[0] for p in placed) if placed else "")
-    meta["depends"] = list(base_meta["depends"]) + [{"name": o[0], "version": "*"} for o in own]
+    meta["depends"] = (list(base_meta["depends"])
+                       + [{"name": n, "version": "*"} for n in added]
+                       + [{"name": o[0], "version": "*"} for o in own])
     meta["accounts"] = list(ACCOUNTS_NAMED)
     set_meta = json.dumps(meta, separators=(",", ":"), ensure_ascii=False)
     set_bytes = one_member_zip("meta.json", set_meta.encode("utf-8"))
@@ -437,7 +466,8 @@ def make(source_given, tool):
     with open(os.path.join(folder, "index.json"), "w", encoding="utf-8") as f:
         f.write(index)
 
-    in_set = [n for n in taken if n in of_set]
+    in_set = [n for n in taken if n in of_base_set]
+    in_added = [n for n in taken if n in of_set and n not in of_base_set]
     in_node = [n for n in taken if n in of_node]
     extra = [n for n in taken if n in own_needs]
     note = ["set %s" % SET,
@@ -449,6 +479,9 @@ def make(source_given, tool):
             "copied %d: %d that the base's %s needs, %d of the node's own (scope local), "
             "%d more that psinet's own need" % (len(taken), len(in_set), SET, len(in_node),
                                                 len(extra))]
+    if added:
+        note += ["named-besides %s (formula.toml, [[base]]): %d of the base's packages copied "
+                 "for them: %s" % (", ".join(added), len(in_added), ", ".join(in_added))]
     note += ["own %s.psi sha256 %s (account %s, tree %s)" % (name, digest, account, tree)
              for name, account, _, digest, _, tree in own]
     note += ["in-place %s.psi sha256 %s (account %s, tree %s), where the base has sha256 %s"
@@ -472,6 +505,9 @@ def make(source_given, tool):
     say("the base: %s (%d packages in its index)" % (source_given, len(entries)))
     say("copied %d packages: %d that the base's %s needs, %d of the node's own, %d more that "
         "psinet's own need" % (len(taken), len(in_set), SET, len(in_node), len(extra)))
+    if added:
+        say("    and %d for the packages formula.toml NAMES BESIDES ([[base]]: %s): %s"
+            % (len(in_added), ", ".join(added), ", ".join(in_added) or "none"))
     say("each copy has the sha256, the meta.json and the handle the base's index says of it;")
     say("    %d of their %d entries in the new index are byte for byte the base's own"
         % (same_bytes, len(taken)))
@@ -483,7 +519,7 @@ def make(source_given, tool):
             % (name, account, tree[:12]))
     say("made: %s.psi, %d bytes: the base's %d packages and %s; the account(s) %s"
         % (SET, len(set_bytes), len(base_meta["depends"]),
-           ", ".join(o[0] for o in own), ", ".join(ACCOUNTS_NAMED)))
+           ", ".join(added + [o[0] for o in own]), ", ".join(ACCOUNTS_NAMED)))
     say("      sha256 %s" % set_digest)
     say("%s: %d packages and index.json" % (short(os.path.join(MADE, INSIDE)), len(texts)))
     say("what it was made of: %s" % short(os.path.join(MADE, "FROM")))

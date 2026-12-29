@@ -55,6 +55,14 @@
 #            of that folder, inside the page tree, and takes every other
 #            part of the package from the pin's own package.
 #
+# A PACKAGE OF THE BASE THAT PSINET'S SET NAMES BESIDES is not an account of
+# this list either: psibase builds it, and psinet takes it as it is. It has
+# a table `[[base]]`, at the end of this file:
+#   package  the package's name in the base's index. psibase's own
+#            ProdDefault does not need it; psinet's ProdDefault does, and
+#            the set folder holds it with whatever it needs
+#            (tools/set-folder.py).
+#
 # Not in this list: verify-k1, the checker of secp256k1 signatures. The
 # chain has it from its boot, put there by psibase's base package, and
 # nothing here builds another. A claim names its checker by the hash of
@@ -105,3 +113,14 @@ account = "home"
 source = "home"
 package = "Home"
 place = "packages/user/Home"
+
+# Sign-up by invitation. psibase's ProdDefault does not name the invite
+# service (its DevDefault does: "a network that wants sign-up by invitation
+# names the package in its own set", CMakeLists.txt of the pin). psinet's
+# set names both packages: the service (the accounts invite, invite+1,
+# invite+2) and the app (its page, its client plugin, its terminal view).
+[[base]]
+package = "InviteService"
+
+[[base]]
+package = "Invite"
