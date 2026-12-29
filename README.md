@@ -1,25 +1,33 @@
 # psinet
 
-psinet pins the node, system packages and applications for a network. For a local chain
-with Home, Coinopoly, Chat, Contacts and their providers, see [Playground](PLAYGROUND.md).
+psinet defines one chain. `formula.toml` selects what runs alongside the platform
+pinned in `psibase.lock`. The node admin page, local Playground and test images
+use the same verified `ProdDefault` from `out/set/share/psibase/packages/`.
+Change the committed formula and pins to change the chain. A different network
+can maintain its own branch or fork. Local addresses and producer credentials
+are host settings.
 
-The node, consensus rules and system libraries come from
-[psibase](https://github.com/gofractally/psibase) at the commit in `psibase.lock`.
-Applications come from their own repositories under `apps/`. Each gitlink names the
-commit to build. The formula selects which accounts to include and in what order.
-Application updates can reuse the verified base cache across psinet revisions.
+```sh
+git clone https://github.com/gofractally/psinet.git
+cd psinet
+python3 -I tools/playground.py run
+```
 
-What a network holds beyond its base is written as accounts: `formula.toml` lists them in
-order, each is built into a folder named for its account, and one file of plain lines deploys
-the folders. See "The accounts".
+Open [Home](https://home.playground18.localhost:8793/) or
+[Coinopoly](https://home.playground18.localhost:8793/@oply/). See
+[Playground](PLAYGROUND.md) for prerequisites, choosing a port, build caching
+and verification. This command creates a disposable loopback node with test
+billing, guest access and open development sign-up. Anyone who can reach the
+unsigned producer can act as that producer. Use test identities and assets only.
 
-A submodule is also where a change to an ingredient is tried: edit `psibase/` in place, and the
-same two commands build and boot the tree as it stands, in a cache of its own that is never the
-pin's. See "Trying a change to psibase".
+The node, consensus rules and platform services come from
+[psibase](https://github.com/gofractally/psibase). The network owns `home/`
+and `fuel/`. Other app development happens in the repositories pinned under
+`apps/`. An application change can reuse the verified platform cache.
 
-The Playground command builds and tests local development packages, starts a single
-disposable node and checks the published files and running code. Production billing,
-invitations, launch images and the account deployment tools are described separately below.
+For Home's upstream review procedure and browser tests, see
+[Home provenance](home/FROM.md). The package build checks the upstream
+Home and CommonApi tree IDs whenever rebuilding the page.
 
 ## The rules
 
@@ -51,7 +59,7 @@ and which `sh tools/test-safe-remove.sh` tries on made-up folders.
 |---|---|
 | `psibase/` | psibase at the pinned commit (a submodule) |
 | `apps/` | Standalone applications at their pinned commits |
-| `tools/playground.py` | Build, test, install and verify the local Playground profile |
+| `tools/playground.py` | Build, test and assemble psinet, then boot and verify a local node |
 | `fuel/` | the billing service as the account `fuel`: psibase's own, copied, the name turned |
 | `home/` | the dock (the account `home`): psibase's own, copied, with psinet's own changes laid on it |
 | `psibase.lock` | the pin; later also the sha256 of each file of an official package set |
@@ -59,35 +67,38 @@ and which `sh tools/test-safe-remove.sh` tries on made-up folders.
 | `psinet.lock` | the files psinet fetches and never builds, each with its sha256 |
 | `network.toml` | the parts list of a psinet chain: each part and where it comes from |
 | `tools/build.sh` | builds what a boot needs into a cache: the pin's, or the edited tree's |
-| `tools/boot.sh` | boots one test chain from a cache, and removes it again |
+| `tools/boot.sh` | boots psinet from the checked set, or stops and removes the test chain |
 | `tools/check-outputs.sh` | holds a cache folder to its own manifest |
 | `tools/accounts.sh` | builds each account of the formula into `out/accounts/<account>/` |
-| `tools/deploy-lines.sh` | makes the lines that deploy those folders, from the formula |
+| `tools/deploy-lines.sh` | generates standalone diagnostic deployment commands |
 | `tools/run-lines.sh` | runs a file of lines: shows each, runs it, stops at the first failure |
 | `tools/fetch.sh` | fetches the files of `psinet.lock` and checks each before it is used |
 | `tools/image.sh` | makes an image of a test chain, and starts a chain from an image |
 | `tools/check-lock.sh` | holds a `Cargo.lock` within others: no outside crate they do not name |
 | `tools/package.sh` | makes an account of psinet's own tree into a package, for a boot: its service and, where it has them, its client plugin, its terminal view and its page |
-| `tools/set-folder.py` | makes psinet's set folder: the base's packages, `Fuel`, psinet's `Home` in the place of the base's, a set of its own |
+| `tools/set-folder.py` | combines platform, network and tested SDK app packages into one checked index |
+| `tools/prepare-pages.sh` | prepares or reuses the pinned Yarn and PSIO build inputs for Home and Fuel |
 | `tools/page-tree.sh` | makes the tree psinet's pages are compiled in: a copy of the pin with what psibase's page build has first, nothing fetched |
 | `tools/site-package.sh` | makes the package of a site psinet holds a copy of (the dock): its page compiled, every other part the pin's own package's |
 | `tools/test-fuel-package.py` | holds the package `Fuel` to what a chain needs of it, without a chain: the listing action, the page, the modules |
-| `tools/demo-fuel.sh` | shows `fuel` billing on the chain from an image, and keeps the record |
+| `tools/demo-fuel.sh` | checks billing on a fresh unsigned test chain (stage C) |
 | `tools/test-safe-remove.sh` | tries the one removal the scripts have, on made-up folders |
 | `out/` | not tracked: the caches, copies, build folders, accounts, images and the chain |
 
-## The two commands
+## Build and verify in stages
 
 ```sh
-git clone <this repository> psinet
-cd psinet
-git submodule update --init psibase
-sh tools/build.sh
-sh tools/boot.sh Minimal
+python3 -I tools/playground.py build
+python3 -I tools/set-folder.py check
+python3 -I tools/playground.py start
+python3 -I tools/playground.py verify
 ```
 
-psibase's own submodules need not be fetched: `build.sh` fetches what a build needs into its
-copy.
+`build` fetches the required submodules, checks dependencies and tests the SDK
+apps even when it can reuse their packages. `start` requires a fresh chain
+directory and verifies the running network. Use `verify` to repeat just those
+checks. `sh tools/boot.sh stop` **deletes the test chain and its data**.
+Run these commands from the checkout root. The worktree must be clean.
 
 ### `tools/build.sh`: the cache
 
@@ -116,15 +127,12 @@ Nothing is built in `psibase/`. The build runs on a copy of the pinned commit,
 target folders are `out/target/<commit>/` and the CMake build directory is
 `out/build/<commit>/`.
 
-**The programs** are five; a boot needs the first three, an image all of them:
+**The programs.** A normal build prepares five programs. A minimal imported build needs the first two.
 
 - `psinode-rs`, the node program: it runs a chain and serves it.
 - `psibase`, the command-line tool: it boots a chain and installs packages on it.
 - `psicl`, the terminal client: a person's sign-in, keys and apps against a running chain.
-  **On psinet a terminal is run with `PSICL_FUEL_APP` set to nothing**: `psicl` asks the
-  client plugin of the app that variable names (`vserver` when it is not set) what to add
-  before each transaction is signed, and on psinet `vserver` bills nobody ("`fuel`'s client
-  plugin, and the terminal", below).
+  For psinet set `PSICL_FUEL_APP=fuel` to select the active billing app.
 - `psinode-rs-create-snapshot` and `psinode-rs-load-snapshot`, the two image programs, of the
   node's own package: one writes the newest signed state of a stopped node's database to a
   file, the other makes a database from such a file.
@@ -176,7 +184,7 @@ file that is taken must have the sha256 that `SHA256SUMS` gives, and each packag
 `index.json` gives. Only `index.json`, the packages it names and `config.in` are copied. The
 manifest then says that the part was taken, not built here.
 
-A machine that is not to compile the programs again takes the two a boot cannot do without
+A machine reusing compiled programs can take the two a boot cannot do without
 from a build somebody made on the same machine:
 
 ```sh
@@ -197,17 +205,23 @@ image is made. The copy of the pin is made all the same (`tools/accounts.sh` bui
 ### `tools/boot.sh`: one test chain
 
 ```sh
-sh tools/boot.sh <set> [<package>...]
-sh tools/boot.sh --with <file> <set>         # the set, and one package file more in the boot
-sh tools/boot.sh --set-folder ProdDefault    # from psinet's set folder (out/set), not the cache's
-sh tools/boot.sh stop
+sh tools/boot.sh
 ```
 
-It boots the package set `<set>` (`Minimal`, `DevDefault`, ...) from the cache of the pin, with
-the pinned tree's own boot script (`psibase/tools/page-load/boot-chain.sh`), then installs each
-`<package>` from the cache. It is refused unless the pin of `psibase.lock`, the commit
-`psibase/` is at and the commit of the manifest are one commit, both parts are in the cache, and
-every file is what the manifest says.
+The low-level boot command uses the verified psinet set produced by `build`.
+It reads programs from the base cache and checks the pin, platform manifest,
+app receipts, gitlinks and generated index before launch. It starts with the
+billing provider selected and enrollment closed. To initialize the test token,
+enable charges and open development sign-up at boot, use `sh tools/boot.sh --signup`
+instead. The higher-level Playground command also enables guest browsing
+and verifies the network.
+
+An unsigned localhost producer needs `AuthAny.psi`. The script passes this one
+file from the checked platform cache directly to the boot command. It never
+appears in the psinet package index. Set `BOOT_KEY` to a producer account key
+file to test a keyed producer without AuthAny. Development sign-up is refused
+in this mode. Both paths run a test node. Production operators should use
+the verified set with their own producer keys and their own onboarding policy.
 
 Then it asks the chain three questions: whether its head moves (asked twice, over the node's own
 socket); what the node's sign-up service answers a visitor through the port; and, through the
@@ -224,13 +238,10 @@ refused until `stop`. psibase's script needs bash, python3, curl, openssl and ls
 developer certificate authority to sign the host's certificate with (`ca.pem` and `ca.key` in
 `$PSIBASE_CA`, by default `.psibase-dev-ca` in the home folder).
 
-`--with <file>` hands psibase's `boot` a package file beside the set's name: it is installed
-in its place among the set's packages, after what it needs. `--set-folder` has the boot read
-its packages from psinet's set folder and from nowhere else (see "The billing service as the
-account `fuel`"); the programs are still the cache's, by a link `out/set/rust`. A set without
-the package `AuthAny` is not booted here as it is: `ProdDefault` is one, and its boot with no
-key failed with "unknown service account: auth-any". Given the base's `AuthAny.psi` as a
-file (`--with`), it boots as a test chain whose accounts are anybody's.
+**Platform diagnostics.** `sh tools/boot.sh --base Minimal` boots the bare
+pinned platform. `sh tools/boot.sh --edited Minimal` uses an explicitly edited
+cache. These commands are for testing the platform in isolation. Neither
+builds a psinet set. The default boot accepts no extra app arguments.
 
 Everything the boot prints goes to `out/boot.log`, which holds the node's one-time admin
 password. `boot.sh stop` stops the node by its process id and removes the chain's folder, the
@@ -252,52 +263,39 @@ many files of the cache are the official ones, and refuses the others only with 
 
 ## The accounts
 
-What a network adds to its base is a list of accounts, and each account gets one folder. Three
-files and four commands:
+`formula.toml` is the network definition. It supplies four kinds of inputs.
 
-```sh
-sh tools/accounts.sh        # formula.toml -> out/accounts/<account>/, a folder each
-sh tools/boot.sh Minimal    # a test chain, as above
-sh tools/deploy-lines.sh    # formula.toml -> out/deploy.lines, and prints them
-sh tools/run-lines.sh       # runs the lines: shows each, stops at the first that fails
-```
+| Table | Role |
+|---|---|
+| `[[base]]` | Add InviteService and Invite to the pinned platform package closure. |
+| `[[site]]` | Build psinet Home in the position of the base Home, with matching package metadata. |
+| `[[account]]` | Build Fuel and the seven SDK applications, including their provider dependencies. |
+| `[[catalog.account]]` | Allow explicit trial builds outside the boot set. |
 
-### `formula.toml`: the accounts, in order
+The SDK apps are Dev Store, AI, Civility, Veil, Contacts, Chat and Coinopoly.
+The base already supplies BrotliSvc. Keep its Relay. `network.toml` is a
+planning document. Only the formula drives package selection.
 
-The one list a person edits. A table for each account: `account`, `source` (the folder its app
-is built from) and `pin` (the commit of the repository the source is in); `new = "yes"` where
-the chain a boot makes does not have the account yet. A source is a folder of the pinned
-psibase tree (`psibase/...`), whose pin is the one of `psibase.lock`; a submodule of psinet
-(`apps/...`) at a commit of its own; or a folder of psinet's own tree, which has no pin in the
-formula: it is built as psinet's own commit holds it. The formula names three: `brotli-svc`
-from the psibase tree, `devstore` from the Dev Store's repository, and `fuel` from psinet's
-own folder `fuel/`. With no account named, `accounts.sh`, `deploy-lines.sh` and `image.sh
-make` take all of them.
+To change an app, commit the change in that repository. Update its gitlink
+and the matching `pin` in `formula.toml` together in psinet. The tools check
+both against the source tree. For Home and Fuel, edit the network-owned source
+and commit it here. Review [Home](home/FROM.md) and [Fuel](fuel/FROM.md) when
+moving the platform pin so upstream fixes carry forward deliberately.
 
-Three keys say what the lines must do for an account besides its deploy, each only where it is
-so. `new = "accounts"`: the account is made by the action `accounts.newAccount` sent as the
-account `accounts`, the one sender a name of under 8 letters is made by. `flags =
-"isPrivileged"`: that flag is put on the account's code row (`setcode.setFlags`, sent as
-`setcode`). `bills = "yes"`: Transact is told that this account is the billing service
-(`transact.setBillingService`, sent as `transact`). `fuel` has all three. A fourth key,
-`package = "<Name>"`, says that the account's service is also made into a package for a boot
-(`tools/package.sh`); a boot that is given the package needs none of the three acts. A fifth,
-`page = "<folder of the pinned psibase tree>"`, only with `package`: the account's page
-(`<source>/ui`) was copied from that folder, and `package.sh` compiles it in that folder's
-place and packs it (see "The pages").
+Each SDK package includes the full app commit in its version. The package
+receipt binds the source, formula entry, packaging tools and tested bytes.
+`out/set/FROM` records the base index, Home and Fuel source trees, SDK
+packages and final index hash. `python3 -I tools/set-folder.py check` rejects
+a changed recipe, mismatched gitlink, stale receipt, changed package or
+incomplete dependency closure. Run `python3 -I tools/playground.py build`
+after a source change.
 
-A table `[[site]]` names a site psinet holds a copy of and no service for: `account`, `source`
-(psinet's folder), `package` (the base's package it takes the place of) and `place` (the folder
-of the pinned psibase tree it was copied from). There is one, the dock: `home`, from `home/`,
-the package `Home`, the place `packages/user/Home`. `tools/site-package.sh` reads it, and
-`tools/set-folder.py` does; `accounts.sh`, `deploy-lines.sh` and `image.sh` do not.
-
-Two accounts the formula named once are left to the base. `verify-k1`, the checker of
-secp256k1 signatures: the chain has the checker from its boot, a claim names a checker by the
-hash of its code, and code set on that account from here would be another checker than the
-base's. And `perms`, the permissions app: the chain has its page from its boot (psibase's
-package `Permissions` is in every package set of the pin), and psibase's app build makes no
-folder of the app at this pin; see "What is not here yet".
+To supply the packages to a node, use the complete directory
+`out/set/share/psibase/packages/`. Its `index.json` includes the node-local
+packages. The generated `ProdDefault.psi` names the network dependencies
+and applies the App Store choices at boot. There is no separate app install
+sequence. The local test provider, test token issuance and sign-up grants are
+outside this package set.
 
 ### `tools/accounts.sh`: a folder for each account
 
@@ -332,7 +330,7 @@ paths in the submodule (`../psibase/...`), and the submodule is not built in (it
 pin (`tools/check-lock.sh`): no crate from outside that they do not name, with its checksum.
 A build that leaves another lock in the copy than the committed one is refused.
 
-**An app of its own repository** (a folder with a `pside.json`) is built by the SDK tool
+**An app of its own repository** (a folder with `app.toml` and `pside.lock`) is built by the SDK tool
 `psidk`, from a copy of the pinned commit. The compilers and the SDK are files psinet never
 builds: each is named in `psinet.lock` by its address and its sha256, `tools/fetch.sh`
 downloads it to `out/fetched/`, checks it, and unpacks it into a folder of its own under
@@ -354,7 +352,11 @@ code file to the account and the second to the account's sub-account `+1`. The b
 about 4.1 GiB of memory at its peak (the tool's own figure, of one run): under a limit of
 4 GiB the tool stopped it half way.
 
-### `tools/deploy-lines.sh` and `tools/run-lines.sh`: the deploy, as lines
+### Standalone deployment diagnostics
+
+The following tools are for inspecting individual unsigned development updates.
+They are outside the chain build and snapshot paths. For the complete compressed
+releases use the package set. See [storage and restoration](PLAYGROUND.md#what-gets-stored).
 
 A line is a program and its arguments, with spaces between them and nothing else. The lines
 are made from the formula, never written by hand, and run by a runner with no logic in it: it
@@ -428,12 +430,31 @@ bills from one row (`transact.getBillingService`), calls that account's `startTr
 before the first authority check and its `endTransaction` after the last action, and tells it
 there what the transaction used.
 
+The `Fuel` package installs after `VirtualServer`. Both services remain present,
+and Fuel's postinstall action selects `@fuel` in Transact. The generated set
+uses the base App Store's default apps in the same order, replacing `vserver`
+with `fuel`. A postboot action removes the duplicate `vserver` listing.
+Playground verifies the selected billing account, its token and fee receiver,
+the default app list and the version of the active Resources listing.
+
+On a fresh local chain `tools/signup.sh` creates the test PSI token, funds
+accounts, initializes billing and enables it before opening the development
+provider. `python3 -I tools/playground.py run` does this automatically. To check
+the selection before enabling charges, use a separate clean checkout and
+run these commands.
+
 ```sh
-sh tools/accounts.sh fuel          # out/accounts/fuel/: the service and its schema
-sh tools/image.sh start c255-dev   # a chain from an image made WITHOUT fuel: vserver bills
-sh tools/demo-fuel.sh              # both stages, shown; the chain is left running
+python3 -I tools/playground.py build
+sh tools/boot.sh
+sh tools/demo-fuel.sh c
+sh tools/signup.sh --dev-provider
 ```
-(`demo-fuel.sh a` and `demo-fuel.sh b` run one stage.)
+
+### Earlier billing measurements
+
+The following measurements document the older manual switch and the cost of
+each transaction. Current test images already include Fuel. They do not require
+a manual switch or these diagnostic deployment steps.
 
 **Stage A of the demo** (run 28 Dec 2026, on the chain from the image `c255-dev`): Transact
 answered `vserver`; the six lines of `fuel` ran; Transact answered `fuel`; and the record of
@@ -481,8 +502,7 @@ transaction that an account with no fuel pays for is refused ("accounts has insu
 resource balance", for a `psibase create`), and `fuel` owed `psi` 418 in fees where it owed
 nothing before (`fuel.get_fees_owed`, asked by `psi`). When `psi` had it pay
 (`fuel.pay_fees`), `fuel` owed it nothing and held 418 for it (an escrow of `fuel`'s kind 33).
-**From stage B on every sender on that chain needs fuel**, so start a chain from the image
-again for anything else.
+**From stage B on every sender on that chain needs fuel.**
 
 **Who needs fuel before the switch.** The run's last list names who paid for each of its
 transactions: the payer Transact told the billing service at the transaction's start, read
@@ -494,75 +514,6 @@ call. So after the switch an ordinary deploy needs fuel for `accounts`, when the
 new, and for the app's own account; the special acts need it for `setcode` too. A sign-up by
 invite was not run: the sign-up service is not open on this chain. (psibase's boot script
 says that one sends as `signupsvc`; read there, not tried.)
-
-The service's first compile took 115 seconds (one crate with psibase's library, through a
-queue that allows three compiler jobs). The chain keeps `vserver`: its code and its rows stay,
-and Transact no longer calls it. Two services of the base name `vserver` in their own code and
-still ask it, not `fuel`: `credential` and the query service of `ipfs` (read in the pin's
-sources, not tried here).
-
-An image made with no account named now takes `fuel` too, so its chain would be billed by
-`fuel` from the image on; no such image has been made. `c255-dev` was made before, of
-`brotli-svc` and `devstore`.
-
-### `fuel` from the boot: the package, and psinet's set folder
-
-The lines above change a chain that runs, and three of them are sent as system accounts. A
-boot needs none of them when it is given `fuel` as a package: the service with its flag and
-its postinstall inside (the action that tells Transact who bills), installed with the set's
-other packages under the boot's own authority.
-
-```sh
-sh tools/accounts.sh fuel                    # out/accounts/fuel/
-sh tools/package.sh fuel                     # out/packages/Fuel.psi: plugin, view, then the package
-python3 -I tools/set-folder.py out/cache/<pin>/share/psibase/packages    # out/set/
-sh tools/boot.sh --with out/cache/<pin>/share/psibase/packages/AuthAny.psi --set-folder ProdDefault
-sh tools/demo-fuel.sh c                      # stage C: who bills, with no line sent
-```
-
-`Fuel` names psibase's `VirtualServer` among the packages it needs, so it is installed after
-it and its postinstall is the later of the two: the chain is billed by `fuel`, and `vserver`
-is installed and not called.
-
-`tools/set-folder.py <folder of the base's packages>` makes **psinet's set folder**,
-`out/set/share/psibase/packages/`: a node reads its packages from one folder, the admin page
-shows that folder's `index.json` when a chain is created and preselects the set named
-`ProdDefault`. The folder holds a copy of every package the base's `ProdDefault` needs (56 at
-this pin), every package of the node's own (21, scope `local`: a node installs those from the
-same folder), `Fuel.psi`, and a `ProdDefault.psi` made by the tool: only a `meta.json`, as the
-base's is, that needs the base's 45 packages and `Fuel`, and names the account `psi`. The
-index is written anew, each entry as psibase's `make_package_index.sh` writes one; the 77
-entries of the copies came out byte for byte the base's own. The base's folder is only read.
-That psinet's set takes the base's name is a choice made for psinet: the admin page knows the
-sets by fixed names. `set-folder.py check` holds the folder to its index, and `boot.sh
---set-folder` asks it first. (Those counts are of the pins before. At the pin of today the
-folder also holds psinet's own `Home.psi` where the base's stood, so 55 are copied for the
-set, not 56: see "The pages". No chain was booted from that folder.)
-
-**Stage C of the demo** (run 28 Dec 2026, each on a chain of its own): booted by the name
-`ProdDefault` from psinet's set folder, Transact answered `fuel` before anything was sent;
-`fuel` and `vserver` both had their code rows, both flagged; a transaction's record passed
-stage A's check, with no call of `vserver`; and the account `psi` was there on the auth
-service `auth-delg`, owned by `root`, with no code. Booted by the same name from the base's
-own folder, Transact answered `vserver` and the stage did not hold. The same two answers came
-from `DevDefault` with and without `--with out/packages/Fuel.psi`. The account `psi` does not
-tell the two folders apart: psibase's package `ReservedNames`, which the base's `ProdDefault`,
-`DevDefault` and `PrivDefault` need, lists `psi` too, and the chain from the base's folder
-had the same account.
-
-**Stage B on that chain** (`sh tools/demo-fuel.sh b`, run the same day on the chain booted by
-the name `ProdDefault` from psinet's set folder, after stage C): it held, with the figures of
-the run above. So a chain booted from the set folder needs no line for `fuel`, and then the
-acts of stage B in their order: the token by `psi`, half to the producer, `init_billing`,
-fuel bought, the switch.
-
-**At the pin before today's** (psibase 8c1d08e9fd, run 28 Dec 2026): the set folder was made from
-the Linux packages of that commit and the `Fuel` package that carries the client plugin (79
-packages again: 56, 21, `Fuel`, `ProdDefault`); a chain was booted by the name `ProdDefault`
-from it, twice that day (the second time with the `Fuel` package as `package.sh` made it
-then: with the plugin of psinet's three calls alone, before the copy told below); each time
-stage C held on it, and then stage B, with the figures above (10000000 before, 9996810 after,
-418 in fees). The service's code is the same bytes as at the pin before.
 
 ### `fuel`'s client plugin, and the terminal
 
@@ -590,9 +541,8 @@ plugin answers as the source's did), psinet's 3 of its own calls, and psinet's 3
 `top_up`: a refill is asked of `tokens` for the client's transaction with what is missing and
 the memo psibase's browser host signs a refill by, `refresh_res` is added to the same
 transaction after the wallet said what it added, nothing is added where none is due or for
-any asker but the client, and the module names its interfaces `fuel` and `fuel.events`. The
-wallet is played in them. **No chain was run with the copy**: see "It has a `top_up`", below,
-for why a refill does not come to anything on a chain of this pin.
+any asker but the client, and the module names its interfaces `fuel` and `fuel.events`.
+These tests use a simulated wallet. They do not prove automatic refilling against live Tokens.
 
 It reaches a chain in the package: `tools/package.sh fuel` builds it with the pin's
 `cargo-psibase module` (psibase's command for a module that is not a service), puts it where
@@ -604,80 +554,32 @@ built the same way after it and put beside it, and the package is refused unless
 refuses an app that names a client plugin at this pin), so the folder a deploy takes holds
 none.
 
-**The package since the copy** (made 28 Dec 2026, three times, at three commits that differ
-in nothing a module or the package is made of, each in a copy of `fuel/` in a folder of
-another name): each time the plugin was the same 914411 bytes and the view the same 277023
-bytes (one sha256 each), and the package the same 748371 bytes (one sha256). Neither
-module holds the name `vserver`, or a folder of the machine that built it. The package holds
-the service with its schema, the two modules, the site's `_csp` and the listing's three files
-(`site/fuel/listing/`), and no page: the page went into the package at the next pin (see "The
-pages"). The set folder was made again
-with it (79 packages: 56, 21, `Fuel`, `ProdDefault`) and `set-folder.py check` held it. **No
-chain was booted from that set**, and nothing was asked of a chain that has these modules.
-
-**The two paragraphs that follow tell runs of 28 Dec 2026 made with the plugin as it was
-before the copy**, psinet's three calls alone, and the sizes given there are that module's.
-(In those runs `billing()` answered anybody; it was put under the guard afterwards.)
-
-**No folder of the machine that built it is named in it.** A client plugin is sent to every
-client that asks for it. Built by plain cargo, this one held the builder's home folder by
-name in nine places (the path of a source file, for the message of a failure): seven under
-the copy it was built in, two under cargo's home. Built by `cargo-psibase module` it holds
-none: a file of psibase's reads `psio-0.1.0/src/...`, one of cargo's home
-`/cargo/registry/...`. And it was the same 256828 bytes (one sha256) built in the copy and
-in a second copy, in a folder of another name and length, on this machine. `package.sh`
-refuses a module that holds the name of the home folder, of psinet's folder, of cargo's home
-or of the copy: with the plugin built by plain cargo instead (a planted fault) it refused,
-"holds, in 9 places, the name of the home folder on this machine", and packed nothing.
-
-**Asked of that chain** (the second one booted from the set folder at the pin of today,
-through its port, with `curl` and the developer authority the boot signs the host's
-certificate with): `https://fuel.<host>:<port>/client/client-plugin.wasm` answered a visitor
-401, "sign-in required" (on the first chain of that day psibase's own `vserver` plugin and a
-name that is no file got the same from a visitor). With the token `psibase login prod` gives,
-and `Accept-Encoding: br`: status 200, `application/wasm`, `Content-Encoding: br`, 69327
-bytes, which are the bytes the package holds for it; inflated they are the 256828 bytes of
-the module `package.sh` built (one sha256), and no name of the builder's home folder is in
-what was sent. Without `Accept-Encoding: br` the node answers 406
-and says why: a file stored compressed is sent only that way. The plugin's one query, sent
-the same way, was answered as its test expects
-(`{"data":{"getBillingConfig":{"enabled":true,"token":1,"feeReceiver":"psi"}}}`). None of the
-plugin's methods was run: that takes a client.
-
-**It has a `top_up` since the copy, and a terminal on psinet still names no fuel app.** Before
-a transaction is signed `psicl` asks the client plugin of one app, `top_up(tx)`, what to put
-in front of it to keep the payer's fuel up; the app is the one `PSICL_FUEL_APP` names,
-`vserver` when the variable is not set, nobody when it is empty (read in
-`rust/psicl/src/driver.rs` and `rust/psibase_broker/src/broker.rs` of the pin). Filling a
-user's fuel is a transfer, a transfer is added by the wallet's plugin, and at this pin that
-plugin answers `refuel` and `first_fuel` to the app `vserver` and no other (read in
-`packages/user/Tokens/client-plugin/src/plugin.rs` of the pin). So on a chain of this pin
-`fuel`'s `top_up` would ask the wallet and be refused, and the transaction would go on as it
-was; and asking `vserver` on a chain it does not bill would be asking the wrong service:
-**set `PSICL_FUEL_APP=` (empty) for every `psicl` on psinet** until the wallet takes a refill
-from the service the chain names. No `psicl` was run here.
+**Automatic refill in a terminal.** At the current pin the Tokens plugin
+checks the billing service selected by Transact before accepting `refuel`
+or `first_fuel`. The terminal client still defaults to `vserver`. Use
+`PSICL_FUEL_APP=fuel` to select Fuel for a psinet session. Setting the
+variable to an empty string disables automatic top-up. The live package
+checks verify the plugin bytes, billing configuration and sign-up grant.
+A signed client refill needs a separate end-to-end test.
 
 ## The pages: `fuel`'s, and psinet's own dock
 
-A page of psibase is a member of one yarn project, the whole psibase tree: it is compiled
-where it stands in that tree, with the project's packages. psinet compiles its two pages in a
-tree of its own, `out/pages/<pin>/`, each in the place of the folder it was copied from, so
-that every path and the project's lock hold. Nothing is fetched and nothing is installed.
+Home and Fuel build inside a separate copy of the pinned Yarn workspace,
+`out/pages/<pin>/`. A cache miss during `tools/playground.py build` invokes
+`tools/prepare-pages.sh`. It reuses the base workspace and PSIO query
+compiler when available. Otherwise it prepares the pinned source, uses
+`yarn install --immutable` and builds PSIO JavaScript with `npm ci` and
+`npm run build`. This initial preparation may need network access.
+
+For an offline seed of the same pin, after preparing the platform cache,
+use a trusted, complete page tree. The copy must include `external/psio`.
 
 ```sh
-sh tools/page-tree.sh --yarn-from <a psibase tree> --psio-js-from <PSIO's JavaScript, built>
+sh tools/prepare-pages.sh --from /path/to/out/pages/<pin>
 sh tools/page-tree.sh check
-sh tools/accounts.sh fuel
-sh tools/package.sh fuel                 # fuel/ui compiled, and packed in out/packages/Fuel.psi
-python3 -I tools/test-fuel-package.py    # the package, held to what a chain needs of it
-sh tools/site-package.sh home            # home/ui compiled: out/packages/Home.psi
-python3 -I tools/set-folder.py <folder of the base's packages>    # out/set/, with both
+python3 -I tools/playground.py build
 python3 -I tools/set-folder.py check
 ```
-
-All of what follows was run on 28 Dec 2026 at the pin of today, psibase 6674213528. **No chain
-was started with any of it**: that `fuel`'s page opens at its address, that the dock shows an
-account's fuel, and that the store lists `fuel` are not shown yet.
 
 **`tools/page-tree.sh` makes the tree**: a copy of the copy of the pin, and in it what
 psibase's page build (`web-apps.cmake` at the pin) has before it compiles a page. The
@@ -706,46 +608,25 @@ hold the bytes `vserver` nowhere (a search of each, in any case of letters) and 
 the machine. The page's tests (65, in 4 files) ran in the same tree, and went red on a planted
 fault: `fuel/FROM.md`, "Its tests".
 
-**The store's listing.** The package lists its app itself: its postinstall and its postboot
-each send `appstore.listIfReady` as `fuel` with the folder of its listing, and it names
-`AppStore` among the packages it needs (psibase's `packages/user/AppStore/STORE.md`, "A
-package that lists itself"). `tools/test-fuel-package.py` holds a package to that, to the
-listing's files, the two modules and the page, with no chain; of the package made before the
-line it said what was wrong, and of this one "all held". Read, not run: the base's store lists
-`vserver` by its own scripts, so while the package `VirtualServer` is in the set the store
-would hold two cards of the name "Resources"; and `fuel` is not among the apps the store adds
-to a new account's list (that list is the store's own act, `appstore.setPreAdded`).
+**Store listing.** The Fuel package lists itself with `appstore.listIfReady`.
+`tools/test-fuel-package.py` checks the actions, listing files, modules and page.
+The network sets the Resources defaults after package initialization.
 
-**psinet's own dock.** `home/` is psibase's `packages/user/Home` at the pin with two changes
-of psinet's own laid on it (`home/FROM.md` lists them and every file they touch): the row of
-an account's fuel, whose app the dock asks the chain for (Transact's `billingService`), and
-the wallet's row under it, which names the account `tokens`. `tools/site-package.sh home`
-compiles `home/ui` in the place of the base's (`[[site]]` in the formula) and makes a package
-of the base's name: it refuses unless the copy's client plugin, site settings and postinstall
-are the pin's, takes those and the package's `meta.json` from the base's own package in the
-cache, and packs with the pin's own two tools (`cargo-psibase compress-site`, `pack_psi.py`).
-Asked for the pin's own dock instead (`--as-the-pin`) it gave the base's `Home.psi` byte for
-byte. psinet's came to 318993 bytes, twice (one sha256): 31 members, 19 of them the base's
-bytes, 12 differing (`_immutable.txt`, three documents, the worker and seven files under
-`assets/`). The dock's
-unit suite ran in the tree: 2697 passed and 10 skipped with the first change, 2702 and 10 with
-both; one planted fault turned one test red. Its walks (`home/ui/e2e/`) take a chain and a
-browser and were not run; the second change turns one of them (`live.mjs`).
-
-**The set with both.** `set-folder.py` takes `Home.psi` in the place of the base's: only where
-it says of itself (`meta.json`) exactly what the base's says, so that no other package of the
-set changes; the base's file is not copied, and the index names psinet's where the base's
-stood. As run: 79 packages (76 copied: 55 that the base's `ProdDefault` needs and 21 of the
-node's own, their 76 entries byte for byte the base's; `Fuel`; `Home`; `ProdDefault`), and
-`set-folder.py check` held it.
+**Home.** The network keeps its changes to the dock under `home/`.
+`tools/site-package.sh home` builds the page and takes the other package
+members from the pinned Home package. The set builder checks that this
+replacement retains the base package metadata. The dock asks Transact which
+app bills the account, then asks that app for its balance. For the upstream
+revision and network-owned features see [Home provenance](home/FROM.md).
 
 ## An image, for tests
 
 ### `tools/image.sh`: an image of a test chain, and a chain started from one
 
 ```sh
-sh tools/image.sh make c255-dev DevDefault
-sh tools/image.sh start c255-dev
+python3 -I tools/playground.py build
+sh tools/image.sh make trial
+sh tools/image.sh start trial
 sh tools/boot.sh stop
 ```
 
@@ -755,13 +636,14 @@ chain started from one image has the same chain id and the same blocks up to the
 block, and whoever has the folder has the key. **A real network is never started from a test
 image.**
 
-`make <name> <set> [<account>...]` boots a new test chain from the pin's cache with a block key
-made for the image, runs the deploy lines of the accounts named (of every account of the
-formula when none is named), has the chain sign its state at a block after the last line,
-stops the node, cuts the image with the pin's own program (`psinode-rs-create-snapshot`), and
-removes the chain. It prints the chain id, the image's block, the file's length and sha256,
-and the code each account runs; `out/images/<name>/IMAGE` keeps the same. An image is never
-made over: a second `make` of the same name is refused.
+`make <name>` boots the verified psinet `ProdDefault` on loopback with a fresh
+block-signing key. The test producer account is unsigned and gets the same
+local AuthAny package as Playground. The script sets the signed snapshot
+interval to 60 seconds, waits for a signed state, stops the node and uses
+`psinode-rs-create-snapshot` to save the image. It removes that temporary
+chain. The receipt `out/images/<name>/IMAGE` records the pin, full package
+index hash, snapshot hash, chain ID, block and account code hashes.
+The tool refuses to overwrite an existing image.
 
 `start <name>` makes a new database from the image with the pin's own program
 (`psinode-rs-load-snapshot`) and starts the cache's node on it with the image's key: a test
@@ -770,7 +652,7 @@ chain at a time, and `boot.sh stop` removes it. It prints the chain id and the h
 loading program says them and as the running chain answers, and the code of each account,
 each held against the image's note. It waits for the first block after the image's and says
 after how many seconds it was there. Then it puts on the node what is a node's own (below).
-An image is started only with the cache of the pin it was made at.
+The pin and package index must match. Make a fresh image after a package change.
 
 **The key** is made by the cache's `psibase` tool into `out/images/<name>/block.key`, a file
 only its owner can read. It is never printed and it is on no command line: the chain is
@@ -778,7 +660,7 @@ booted with its public half, read from the file, and the node reads the private 
 own config file, which `image.sh` writes for it. psibase's boot script gives a node its block
 key on the command line, so the chain of an image is started by `image.sh` itself, with the
 same options otherwise. The key signs blocks and nothing else: the producer's account has no
-key, as on every chain of `boot.sh`, so the deploy lines run as they are.
+key. As with any unsigned test producer, anyone with access can act as the producer.
 
 **The node of `start` does not wait before it signs.** It is given
 `--skip-consensus-record-wait` on its command line, as psibase's own script for a chain from
@@ -792,66 +674,12 @@ no other node, and its key lies in a file beside the image: nothing is guarded b
 real network's start from an image is not this script, and the script gives the option to no
 other node (the node `make` boots a chain on does not get it).
 
-**The node's own things are in no image**: what the sign-up service is set to, the rule that
-sends a visitor to sign in, and the way in for the node's admin. `start` puts them on its
-node as psibase's boot script puts them on a node after a boot
-(`psibase/tools/page-load/boot-chain.sh`), by the same calls in the same order: a one-time
-password for the admin page, which the node is given in its environment when it starts; the
-sign-up service, installed on the node; the number of the network's token, in a file beside
-the chain; sign-up opened by psibase's own script (`psibase/tools/signup/open-signup.sh`);
-and the rule that sends a visitor to sign in. The one-time password is made by `image.sh`
-and kept in the chain's folder, in a file only its owner can read
-(`out/chain/psinet-first/admin-enroll-password.txt`); it is printed nowhere and goes with the
-folder. For this `start` needs bash and python3, as psibase's script does.
-
-What a chain started from an image is, as run on 28 Dec 2026 at psibase c255d855f1 with the
-three commands above (an image of `DevDefault` with the two accounts of the formula: 26900001
-bytes, of block 62; `make` took 87 seconds, `start` 6). Every answer was held against a
-chain of `boot.sh DevDefault` from the same cache, on which the same deploy lines had been
-run:
-
-- **It makes blocks at once.** The first block after the image's was seen 3.0 seconds after
-  `start` began (the head read every 0.1 second; 2.1 and 2.7 seconds in two starts at the
-  pin before); the head then moved a block a second. The node's log says:
-  "--skip-consensus-record-wait was given: it signs without waiting, on its operator's word
-  that it has signed nothing that is still undecided". An action sent as the producer's
-  account answered "Ok" in 2 seconds, and a query read its row back.
-- **A transaction is billed in two calls.** `transact`, asked which service bills
-  (`getBillingService`), answers `vserver`, the service of the package `VirtualServer`, which
-  `DevDefault` carries. The record of one transaction that made an account (`psibase create
-  ... --trace json`) holds 25 calls, the same on both chains, among them these in this
-  order: `vserver::startTransaction` before the first check of an authority, then the
-  transaction's own actions, `cpu-limit::getCpuTime`, `vserver::endTransaction` and
-  `events::saveMerkle`.
-- **It has its pages.** The snapshot file of this pin carries the bytes of the file store's
-  replicated chunks (the loading program said: 511 chunks, 13457172 bytes).
-- **To a visitor it is a chain of `boot.sh`.** Eleven addresses were asked of both chains in
-  three ways (through the port with nothing that says who asks; over the node's socket; over
-  the socket as the node itself), and every answer was the same on both: the status, the
-  number of bytes and the kind. A visitor gets 401, "sign-in required", for the pages of
-  `accounts`, `ipfs`, `perms` and the Dev Store (its page and its script), and for
-  `producers` and `brotli-svc`, which have no page; and 200 for Home's page (3507 bytes),
-  the supervisor's (786), `common-lib.js` of `common-api` (86448) and the page of `x-admin`
-  (580). Asked as the node itself, the pages that are 401 to a visitor are there: those of
-  `accounts` (887 bytes), `ipfs` (534), `perms` (201) and the Dev Store (513, and its script
-  296920). The sign-up service answers a visitor with the provider `dev` and the inviting
-  account `signupsvc`, and the admin page says that no passkey is enrolled and that a
-  one-time password is waiting: both as on the chain of `boot.sh`.
-- **Sign-up is not open, on either chain.** psibase's script asks the chain's service
-  `genesis` for the network's token, and no package set of this pin has that service: the
-  script stops there, on a chain of `boot.sh` as on a chain from an image. By then it has
-  set the provider and made the inviting account, so the sign-up service names both and says
-  `"open":false`; the file that is to hold the token's number is empty. `start` says so and
-  goes on, as psibase's boot script does. (The sign-up service itself is on a node of this
-  pin from its start: psibase's tool, asked to install it, said "Nothing to install." on
-  both chains.)
-- **It signs a state every 60 seconds.** psibase has no request for one signed state, only an
-  interval, and the image is of a block where the interval is set. In this run the node's log
-  showed a signed state at blocks 111 and 171, a minute apart.
-- **What is not as on a chain of `boot.sh`:** the chain's folder has no `boot.log` (psibase's
-  boot script keeps the output of its boot there), and the files `start` writes in it can be
-  read by their owner only. Not tried on either chain: the admin's way in with the one-time
-  password, a sign-in, and anything else that takes a browser.
+**Node-local setup runs on restore.** The image includes replicated Files
+chunks. Each restore installs XSignup locally and creates a one-time admin
+enrollment password under `out/chain/psinet-first/`. It initializes the test
+token and Fuel through `tools/signup.sh --dev-provider`, then requires
+visitors to sign in. Playground's optional guest browsing is a local host
+setting. The image cannot be used to distribute production credentials.
 
 ## Trying a change to psibase
 
@@ -885,7 +713,7 @@ pin's cache are taken unchanged, the manifest says that they are the pin's, and 
 psibase's CMake build in the copy, which needs the tools named above.
 
 **`boot.sh --edited`** boots from the edited cache, and only when asked so: plain `boot.sh`
-boots the pin's. It uses the boot script of the copy that was built (the edit may be in it),
+boots psinet using the pinned platform and the verified network set. It uses the boot script of the copy that was built (the edit may be in it),
 says which script it ran, that the chain is of an EDITED tree, and which files differ. One chain
 is up at a time, of either kind, and `boot.sh stop` removes either.
 
@@ -905,107 +733,31 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
 4. One commit: `git add psibase psibase.lock formula.toml`.
 5. `sh tools/build.sh` fills the cache of the new commit. The caches of older commits stay under
    `out/` until somebody removes them.
-
-**The pin today is psibase 6674213528** (28 Dec 2026). The package set the cache takes was
-built from that commit and says so in its `BUILT-FROM`; `build.sh` takes a set only when that
-commit is the pin (`sh tools/build.sh packages --packages-from <the set>`: 94 packages). The
-five programs of that cache were built on the machine this was run on, from the copy of the
-pin (`sh tools/build.sh programs`). NO CHAIN WAS STARTED AT THIS PIN: what was run at it is
-the three lock checks of `fuel`, its plugin's 46 tests and its view's 19, and what "The pages"
-tells: the two pages compiled, their tests, the two packages, the set and its check. Nothing
-under `packages/system/VirtualServer` differs between this pin and the one before, so `fuel/`
-took no change (`fuel/FROM.md`, "The pin now"). Nor does `rust/psicl` or the wallet's plugin
-(`packages/user/Tokens/client-plugin`), so what this file says of `top_up` and
-`PSICL_FUEL_APP` was read at the pin before and stands; `rust/psibase_broker` does differ
-(two files), and was not read again for it. Of the accounts only `fuel` was built at this pin
-(`sh tools/accounts.sh fuel`): `deploy-lines.sh`, run with no account named, refused the
-folder `out/accounts/brotli-svc` of the pin before and wrote no line; `sh tools/accounts.sh`
-builds it again.
-
-**The pin before, psibase 8c1d08e9fd** (28 Dec 2026): the node and the tool of its cache were
-taken from a build made on the same machine at that commit (`--programs-from`); it held no
-terminal client and no image programs, so no image of that pin was made. What this file says
-of images, and of stages A and B of the demo on a chain from one, was run at the pin before
-that, c255d855f1.
+6. Run `python3 -I tools/playground.py build` and boot a fresh test chain.
+   Check both the app interfaces and the live services before distributing
+   the new package set.
 
 ## What is not here yet
 
-- **No test of a whole network.** One node is booted and asked three questions. Nothing starts
-  several nodes, and nothing tests the apps together.
-- **No deploy to a real network.** The cache is what a deployment would carry to a machine;
-  nothing here carries it or starts a node that is not a test node. The deploy lines are for a
-  test chain booted without a key: they name no signer.
-- **The base is still a package set.** A boot takes a package set of psibase; the accounts of
-  the formula are deployed on top of it. The base's own accounts are not built folder by
-  folder, and nothing gives an account the auth service it is to keep.
-- **A service in C++ is not built here.** `accounts.sh` calls `app-build build`, which
-  compiles Rust services only: of an app whose `app.toml` describes a service in C++ (as
-  `packages/system/VerifyK1` does at this pin) it says "this command compiles Rust services
-  only so far, and the app has [service] besides. Nothing was run". psibase's command for
-  such a service is `app-build build-cpp`, which needs a WASI SDK, Boost and the outside
-  libraries' archives on the machine; `accounts.sh` does not call it. No account of the
-  formula needs it today.
-- **The schema of a deployed service is registered by a line of its own.** psibase's deploy
-  registers none (<https://github.com/gofractally/psibase/issues/3537>), so
-  `deploy-lines.sh` adds a line that sends `packages.setSchema`. At psibase c255d855f1 the
-  seven lines of the two accounts ran on a chain booted with `DevDefault`, and again when
-  the image was made. The Dev Store's account was made, and its folder (32 files, with the
-  query service `+1`, the client plugin and the `source/` folder the SDK adds) was uploaded
-  and deployed in one transaction; on the chain started from the image its page and its
-  query service answered, the action `publish` ran, and the query read the row back. Not
-  tried: the client plugin in a browser, and anything signed with a key (the test chain is
-  booted without one).
-- **One tool for each kind of app.** The SDK tool builds a project that has a `pside.json`.
-  Given the folder of an app of the psibase tree it refuses: "Missing pside.json". So the
-  apps of the psibase tree are built by psibase's app build and the Dev Store by the SDK:
-  no app here has been built both ways, and nothing compares what the two tools make.
-- **A file the lock names can go away.** Twice a release `psinet.lock` named was taken down by
-  its publisher within a few hours, so a lock can name a file that can no longer be fetched (a
-  file already in `out/fetched/` is still checked and used).
-- **An image starts one chain at a time, on one machine.** Two chains from one image at once
-  are not started yet: `image.sh start` uses the one chain folder and the one port. A chain
-  started from an image signs a state every 60 seconds, which is psibase's to change, and
-  sign-up is open on no chain of this pin, booted or started from an image: see "An image,
-  for tests". Not tried on a chain from an image: the admin's way in with the one-time
-  password, a sign-in, and anything else that takes a browser. Images were made and started
-  on macOS (Apple silicon) only.
-- **The pages of an app of the psibase tree are not built here.** psibase's app build lays out
-  pages only where they are a folder taken as it is. Of the permissions app, whose description
-  names one file a bundler starts from (`[pages] entry`), it says: "the toolkit is what bundles
-  pages: this command runs no bundler ... Nothing was written", and `accounts.sh` makes no
-  folder. That is why `perms` is not in the formula. No app of the formula has pages of that
-  kind: `brotli-svc` has none, and the SDK builds the Dev Store's itself. The two pages psinet
-  holds copies of (`fuel`'s and the dock's) are compiled another way, by psibase's own page
-  build in a tree made for it, and go into packages, not into `out/accounts/`: see "The
-  pages". A folder a deploy takes for `fuel` (`out/accounts/fuel/`) holds no page.
-- **The page tree is made from what a machine already has.** `page-tree.sh` copies the yarn
-  project's packages and PSIO's built JavaScript from folders somebody built before, after
-  holding each to the pin; on a machine with neither, psibase's own build makes them
-  (`yarn` and the PSIO build of `web-apps.cmake`, which fetch), and no tool of psinet runs
-  that.
-- **Nothing of the pages was seen on a chain.** `fuel`'s page, the dock with its two changes,
-  and the store's card for `fuel` are packed and checked as files; no chain was booted from
-  the set that holds them, and no browser opened them.
-- **A folder is built again on every run.** Nothing yet names what went in (the commit, the
-  tools) so that a folder that is still good is kept.
-- **The SDK is run on macOS only**: the network is closed for it by `sandbox-exec`. The lock
-  names the tool for Linux too; `accounts.sh` refuses to run it there until it knows a tool
-  that closes the network on that machine.
-- **Most parts of `network.toml` have no source.** The list says where each part is today.
-  Nothing reads the list yet; `formula.toml` is the list the tools read.
-- **No official build.** The packages are to be built by the wasm compilers of psibase's SDK,
-  and the hashes of that set recorded in the lock. Today a cache is a development build, or a
-  set taken from another machine.
-- **The package build is tried, not proven.** On macOS (Apple silicon), psibase's build was
-  configured in the pin's copy and built three single packages through `build.sh --target`: a
-  C++ service, a Rust service and a page; each installed on a booted chain. Then the whole set
-  (`--target package-index`) was built there, and a chain booted from it. Not run yet: the
-  last step of `build.sh packages` (the set into the cache), the build on Linux, and the build
-  of an edited tree. On that machine the sources of the wasm libraries and the npm packages
-  were already on disk; a first build elsewhere downloads them. The pin's cache holds packages
-  taken from a Linux build.
-- **`psicl` does one read.** The boot asks the chain one question through it. The vault module
-  it wants beside it for keys and sign-in (`vault.wasm`) is not built here.
-- **No pin of the compilers.** The Rust compiler is the one the tree names; the other tools are
-  whatever the machine has. `psinet.lock` names only the SDK: its tool, and the packs the Dev
-  Store is built with.
+- The live verifier exercises one node. It does not simulate a multi-producer
+  network or an upgrade of an existing database. A test image is local to one
+  machine and one chain at a time.
+- The standalone SDK build uses the macOS network sandbox. Some package
+  work has run on Linux, but `accounts.sh` refuses to run the SDK without
+  a supported sandbox.
+- The platform cache verifies a manifest. The current `psibase.lock` does
+  not record an official set of output hashes. Use a trusted base build and
+  review the provenance of imported artifacts. `psinet.lock` fixes the
+  downloaded SDK and packs, not every compiler on the build machine.
+- The platform app builder handles Rust services and static page folders.
+  The SDK builds its own apps' pages. Home and Fuel use the pinned
+  platform's page toolchain. A raw `out/accounts/fuel/` folder contains
+  neither the page nor its client modules. Use the complete package.
+- The Playground verifier checks stored and served bytes, service code,
+  selected queries, billing and listings. It does not provision external
+  models or test interactive sign-in and wallet operations. `psicl` can
+  read the key checkers without the separate Vault module required for
+  signed transactions.
+- A catalog entry is a build candidate. Its dependencies and live behavior
+  still need review before inclusion in `ProdDefault`. See
+  [coverage](PLAYGROUND.md#coverage).
