@@ -2,6 +2,7 @@
 # Builds what a boot needs from psibase into a cache.
 #
 #   tools/build.sh                            the pin: both parts
+#   tools/build.sh page-sources [local-psio]  only the pin and its PSIO checkout
 #   tools/build.sh programs                   the programs only
 #   tools/build.sh packages                   the packages only
 #   tools/build.sh --packages-from <folder>   the packages are TAKEN from a
@@ -242,6 +243,7 @@ stopped="an earlier run was stopped. Remove it and run again"
 
 usage="usage: build.sh [programs | packages] [--packages-from <folder>]
        build.sh programs --programs-from <folder> <commit>
+       build.sh page-sources [local-psio]
        build.sh --edited [programs | packages] [--packages-from-pin]
        build.sh [--edited] --target <name>"
 edited=0
@@ -252,6 +254,18 @@ programs_from=
 programs_at=
 from_pin=0
 one_target=
+page_sources=0
+local_psio=
+if [ "${1:-}" = page-sources ]; then
+    page_sources=1
+    case $# in
+        1) ;;
+        2) local_psio=$(CDPATH= cd "$2" && pwd -P) || refuse "$usage"
+           [ -e "$local_psio/.git" ] || refuse "$local_psio is not a local PSIO checkout" ;;
+        *) refuse "$usage" ;;
+    esac
+    shift "$#"
+fi
 while [ $# -gt 0 ]; do
     case $1 in
         --edited) edited=1 ;;
@@ -644,6 +658,8 @@ fetch_external() { # <name>
     fi
     [ ! -e "$dir" ] && [ ! -e "$dir.part" ] ||
         refuse "$dir or $dir.part is there and is no checkout: $stopped"
+    # An offline page seed supplies objects only. The commit is still the pin's.
+    [ -z "$local_psio" ] || repo=$local_psio
     say "fetching $1 $tag from $repo"
     fetch_commit "$dir.part" "$repo" "$tag"
     mv "$dir.part" "$dir" || refuse "could not make $dir"
@@ -1060,6 +1076,12 @@ packages() {
 }
 
 # ---- the run --------------------------------------------------------------
+
+if [ "$page_sources" = 1 ]; then
+    copy_source
+    fetch_external psio
+    exit 0
+fi
 
 summary() {
     if [ "$edited" = 1 ]; then

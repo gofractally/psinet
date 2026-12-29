@@ -4,7 +4,7 @@
 # compiles a page, WITH NOTHING FETCHED AND NOTHING INSTALLED.
 #
 #   tools/page-tree.sh --yarn-from <tree> --psio-js-from <folder>
-#   tools/page-tree.sh check
+#   tools/page-tree.sh check [<other page tree>]
 #
 # WHY A TREE. A page of psibase is a member of psibase's one yarn project:
 # its files reach the project's shared settings three folders up, and the
@@ -71,7 +71,7 @@ if have sha256sum; then
 else
     sum() { shasum -a 256 "$1" | cut -d' ' -f1; }
 fi
-usage="usage: page-tree.sh --yarn-from <tree> --psio-js-from <folder>   |   check"
+usage="usage: page-tree.sh --yarn-from <tree> --psio-js-from <folder>   |   check [<other page tree>]"
 
 pin=$(awk '/^\[/ { t = ($0 == "[pin]") }
     t && $1 == "commit" { split($0, a, "\""); print a[2]; exit }' "$lock")
@@ -96,6 +96,12 @@ fi
 check() {
     [ -f "$note" ] || refuse "there is no page tree of the pin ($tree). First: $usage"
     wrong=0
+    grep -qx "pin $pin" "$note" || refuse "$tree is not a page tree of $pin"
+    for file in pql-prepare.js pql-runtime.js; do
+        said=$(awk -v name="$file" '$1 == name { print $3 }' "$note")
+        [ -n "$said" ] && [ "$(sum "$tree/.psinet/psio-js/dist/$file")" = "$said" ] ||
+            refuse "$file differs from the prepared tree's record"
+    done
     for file in yarn.lock .pnp.cjs; do
         [ "$(sum "$tree/$file")" = "$(sum "$copy/$file")" ] ||
             { say "WRONG: $file is not the pin's"; wrong=1; }
@@ -118,7 +124,12 @@ check() {
     say "    preferences.js are there as the note says ($note)"
 }
 
-if [ $# -eq 1 ] && [ "$1" = check ]; then
+if [ "${1:-}" = check ]; then
+    [ "$#" -le 2 ] || refuse "$usage"
+    if [ "$#" = 2 ]; then
+        tree=$(CDPATH= cd "$2" && pwd -P) || refuse "$usage"
+        note=$tree/.psinet/FROM
+    fi
     check
     exit 0
 fi
@@ -169,8 +180,13 @@ making=$top/out/pages/making.$pin.$(date +%Y%m%d-%H%M%S).$$
 mkdir -p "$top/out/pages" || refuse "out/pages could not be made"
 copy_of "$copy" "$making" || refuse "the copy of the pin could not be copied (what was written" \
     "stays in $making)"
-copy_of "$yarn_from/.caches" "$making/.caches" || refuse "yarn's .caches could not be copied"
-copy_of "$yarn_from/.yarn" "$making/.yarn" || refuse "yarn's .yarn could not be copied"
+# A local base build ran yarn in the source copy. Its folders came with it.
+if [ "$yarn_from" != "$copy" ]; then
+    for part in .caches .yarn; do
+        [ ! -e "$making/$part" ] || refuse "the source already has $part; use --yarn-from $copy"
+        copy_of "$yarn_from/$part" "$making/$part" || refuse "could not copy $part"
+    done
+fi
 mkdir -p "$making/.psinet/psio-js" "$making/packages/psio-pql-runtime/dist" "$making/$common/dist" ||
     refuse "the tree's own folders could not be made"
 copy_of "$psio_from/dist" "$making/.psinet/psio-js/dist" || refuse "PSIO's dist could not be copied"

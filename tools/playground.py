@@ -175,7 +175,7 @@ def network_packages(pin, build):
         lines = note.read_text().splitlines() if note.is_file() else []
         tree = git("rev-parse", "HEAD:"+source)
         if build and (not path.is_file() or "tree "+tree not in lines or "against "+pin not in lines):
-            run("sh", "tools/page-tree.sh", "check")
+            run("sh", "tools/prepare-pages.sh")
             if kind == "account":
                 run("sh", "tools/accounts.sh", account)
                 run("sh", "tools/package.sh", account)
