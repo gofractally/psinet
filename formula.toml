@@ -315,3 +315,14 @@ new = "accounts"
 # Show both on the Store front page without adding either to personal grids.
 [store]
 featured = ["chat", "pside"]
+
+# Network client changes on top of the base's packaged Accounts and Tokens.
+# "since" is the reviewed starting tree in each app. The selected revision
+# is its gitlink in this repository. Never replace the system services.
+[[client]]
+source = "apps/accounts"
+since = "1c73b7fe4a3a206a5968ef8241043d6f75158463"
+
+[[client]]
+source = "apps/tokens"
+since = "20415788c5543aa29fcab7543fffbeb438af24cf"
