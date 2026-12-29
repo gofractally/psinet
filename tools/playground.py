@@ -97,6 +97,18 @@ def inputs(prepare):
     return apps, pin
 
 
+def store_previews(folder):
+    # Match the pinned App Store's shot_name, MAX_SHOTS and MAX_SHOT.
+    # It stops at the first missing number and serves only one file per slot.
+    shots = sorted(folder.glob("screenshot-*"))
+    for n, file in enumerate(shots, 1):
+        require(n <= 6 and re.fullmatch(rf"screenshot-{n}\.(png|webp|jpg)", file.name),
+                f"expected one screenshot per slot, numbered 1 to 6 without gaps at {file}")
+        require(file.is_file() and 0 < file.stat().st_size <= 256 * 1024,
+                f"Store previews must be nonempty and at most 256 KiB at {file}")
+    return shots
+
+
 def check_files(app):
     name = app["account"]
     folder = OUT/"accounts"/name
@@ -111,6 +123,8 @@ def check_files(app):
             actual[str(f.relative_to(folder))] = digest(f.read_bytes())
     require(actual and actual == expected, f"file inventory changed for {name}")
     require(read(folder/"psibase.json")["account"] == name, f"wrong account for {name}")
+    if app.get("lists") == "yes":
+        store_previews(folder/"appstore/img")
     return len(actual)
 
 
@@ -487,10 +501,8 @@ def check_catalog(apps):
         icon = request("appstore", f"/listing/{account}/icon")
         require(icon == path.read_bytes(), f"Store returned the wrong icon for {account}")
         icons[account] = digest(icon)
-        for file in path.parent.glob("screenshot-*"):
-            match = re.fullmatch(r"screenshot-([1-9][0-9]*)\.(png|webp|jpg)", file.name)
-            require(match is not None, f"invalid Store screenshot name at {file}")
-            route = f"/listing/{account}/shot/{match[1]}"
+        for n, file in enumerate(store_previews(path.parent), 1):
+            route = f"/listing/{account}/shot/{n}"
             require(request("appstore", route) == file.read_bytes(), f"wrong Store screenshot at {route}")
             screenshots += 1
     helpers = runpy.run_path(str(ROOT/"tools/set-folder.py"))["SITE_ASSETS"]["CommonApi"]

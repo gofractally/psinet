@@ -34,6 +34,27 @@ class TestNetwork(unittest.TestCase):
                     else:
                         self.assertEqual(row["storedPath"], name + ".br")
 
+    def test_store_preview_constraints_before_boot(self):
+        check = playground["store_previews"]
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            self.assertEqual(check(folder), [])
+            for n in range(1, 7):
+                (folder/f"screenshot-{n}.png").write_bytes(b"x" * (256 * 1024))
+            self.assertEqual(len(check(folder)), 6)
+            for invalid in ("screenshot-7.png", "screenshot-1.jpg", "screenshot-0.bmp"):
+                (folder/invalid).touch()
+                with self.assertRaises(SystemExit):
+                    check(folder)
+                (folder/invalid).unlink()
+            bad = folder/"screenshot-2.png"
+            bad.write_bytes(b"x" * (256 * 1024 + 1))
+            with self.assertRaises(SystemExit):
+                check(folder)
+            bad.unlink()
+            with self.assertRaises(SystemExit):
+                check(folder)
+
     def test_platform_artwork_only_augments_missing_paths(self):
         prepare = runpy.run_path(str(TOOLS/"set-folder.py"))
         additions = prepare["SITE_ASSETS"]["MultiAuth"]
