@@ -113,7 +113,7 @@ import { brand } from "./brand";
 import { networkIdentity } from "./network-identity";
 import { pwa } from "./pwa";
 // (The app store: what the dock makes of its answers. Who asks is below, "the store".)
-import { paintAvatar } from "./avatar";
+import { avatarPainter } from "./avatar";
 import { appPicture, candidateNames, startingApps } from "./psinet-apps";
 import { listingTarget, storeAdd, type Choice } from "./store-add";
 import { type DockApp, type StoreCard, STORE_APP, calledBy, categoryLabel, namedOf, searchOf, storePage } from "./store";
@@ -1201,6 +1201,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
 /** The icons the apps' own pages told the dock (desk.ts `isIcon`), kept for the next visit (by network: read in `filedBy`). */
 let icons = readIcons(null);
 let portrait = "";
+const paintAvatar = avatarPainter(hooks.pictures);
 let stopPortrait: (() => void) | undefined;
 
 /** An app's own icon where its page told one; otherwise the first letter of its name on a colour made from its account. */

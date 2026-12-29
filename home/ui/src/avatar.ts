@@ -11,42 +11,73 @@ export function portraitPath(viewer: string, picture: string, block: number): st
     return throughHome(viewer, PROFILE_APP, "/avatar/" + encodeURIComponent(name) + (block ? "?v=" + block : "")) ?? "";
 }
 
-type Art = { src: string; inset: number };
-const cache = new Map<string, Promise<Art>>();
-function artFor(account: string, large: boolean, photo: boolean): Promise<Art> {
-    const key = account + (large ? "/large" : "/row") + (photo ? "/rim" : "/robot");
-    let result = cache.get(key);
-    if (!result) {
-        result = import("./portrait/art").then(({ draw }) => draw(account, large, photo));
-        cache.set(key, result);
-        if (cache.size > 48) cache.delete(cache.keys().next().value!);
-        result.catch(() => cache.delete(key));
+type Read = (accounts: string[], size: number) => Promise<string[]>;
+
+// A render can create a whole account switcher synchronously. Group by
+// requested size, coalesce duplicate names and keep only recent results.
+export function pictureQueue(read: Read, size: number) {
+    const cache = new Map<string, Promise<string>>();
+    const loading = new Map<string, Promise<string>>();
+    let pending = new Map<string, (svg: string) => void>();
+    function flush() {
+        const waiting = pending;
+        pending = new Map();
+        const names = [...waiting.keys()];
+        for (let start = 0; start < names.length; start += 64) {
+            const group = names.slice(start, start + 64);
+            void read(group, size).catch(() => []).then((svgs) => {
+                group.forEach((name, index) => {
+                    const svg = svgs.length === group.length ? svgs[index] : "";
+                    loading.delete(name);
+                    if (svg) {
+                        cache.set(name, Promise.resolve(svg));
+                        if (cache.size > 128) cache.delete(cache.keys().next().value!);
+                    }
+                    waiting.get(name)!(svg);
+                });
+            });
+        }
     }
-    return result;
+    return (name: string) => {
+        let answer = cache.get(name) ?? loading.get(name);
+        if (!answer) {
+            if (!pending.size) queueMicrotask(flush);
+            answer = new Promise<string>((resolve) => pending.set(name, resolve));
+            loading.set(name, answer);
+        }
+        return answer;
+    };
 }
 
-export function paintAvatar(badge: HTMLElement, account: string, photo: string) {
-    // The panel compares markup synchronously, before the artwork loads.
-    // Include the account and photo version in that comparison.
-    badge.dataset.avatar = account + "|" + photo;
-    const large = badge.classList.contains("big");
-    const paint = (src: string) => {
-        void artFor(account, large, !!src).then(({ src: art, inset }) => {
-            if (!badge.isConnected) return;
-            const rim = new Image();
-            rim.alt = "";
-            rim.src = art;
+export function avatarPainter(read: Read) {
+    const row = pictureQueue(read, 24);
+    const large = pictureQueue(read, 48);
+    return (badge: HTMLElement, account: string, photo: string) => {
+        // The panel compares markup before the answer arrives. A recycled
+        // badge must never show a previous user's picture.
+        const key = account + "|" + photo;
+        badge.dataset.avatar = key;
+        const art = badge.classList.contains("big") ? large : row;
+        void art(account).then((svg) => {
+            if (!svg.startsWith("<svg ") || !badge.isConnected || badge.dataset.avatar !== key) return;
+            const robot = new Image();
+            robot.alt = "";
+            robot.src = "data:image/svg+xml," + encodeURIComponent(svg);
             badge.classList.add("coin");
-            badge.replaceChildren(rim);
-            if (!src) return;
+            badge.replaceChildren(robot);
+            if (!photo) return;
+            // Fit the photo inside the final field outline in the 100-unit viewBox.
+            const edge = /<circle cx="50" cy="50" r="([\d.]+)" fill="none" stroke="[^"]+" stroke-width="([\d.]+)"\/><\/svg>$/.exec(svg);
+            if (!edge) return;
+            const width = 2 * Number(edge[1]) - Number(edge[2]);
+            if (!(width > 0 && width <= 100)) return;
             const image = new Image();
             image.alt = "";
             image.className = "portrait";
-            image.style.width = image.style.height = (100 - 2 * inset) + "%";
-            image.addEventListener("error", () => paint(""), { once: true });
-            image.src = src;
+            image.style.width = image.style.height = width + "%";
+            image.addEventListener("error", () => image.remove(), { once: true });
+            image.src = photo;
             badge.append(image);
-        }).catch(() => { /* Keep the letter if the offline artwork is unavailable. */ });
+        });
     };
-    paint(photo);
 }

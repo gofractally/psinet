@@ -145,12 +145,13 @@ sign, change a public record or open arbitrary pages.
 
 ### 4. Account images
 
-Home draws the same account robot and rim as Contacts. The parts and
-credits come from CommonApi at `6afecc2e62b4407041487a98641a3f7696f3f13a`.
-The page uses Web Crypto and loads the artwork on demand. A current photo
-from Profiles replaces the robot inside the rim. Only the signed-in
-account's own versioned path through Home is accepted. No external image
-service receives account names.
+Home asks the Accounts client plugin for `pictures` through its dock hooks.
+One read covers the visible accounts at each size. The recipe, parts and
+MIT notice live in `apps/accounts/rust/accounts-client-plugin`. Accounts
+derives the images locally and also supplies the rim for generated token
+coins. The dock loads each result as an image. Profiles supplies a separate
+photo only for the active account at its own versioned proxy path. If that
+photo fails, the underlying account picture stays visible.
 
 ## Its tests
 

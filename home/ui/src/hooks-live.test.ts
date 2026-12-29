@@ -154,6 +154,7 @@ const WATCHED: [name: string, open: (hooks: HomeHooks) => Watch<unknown>, asks: 
 const PRESSED = ["adoptKey", "dismissKey", "writeSettings"];
 const CALLED: [name: string, call: (hooks: HomeHooks) => Promise<unknown>, asks: Asked][] = [
     ["claimants", (h) => h.claimants("files.example"), ["hosts", "claimants", { domain: "files.example" }]],
+    ["pictures", (h) => h.pictures(["alice1", "bob22"], 24), ["accounts", "pictures", { accounts: ["alice1", "bob22"], size: 24 }]],
     ["myHosts", (h) => h.myHosts(), ["hosts", "hosts_of", { account: "" }]],
     ["adoptKey", (h) => h.adoptKey({ ...KEY, was: "3f9a 11c0 7e52 a8d4", answer: true } as typeof KEY), ["key-roots", "adopt_key", KEY]],
     ["dismissKey", (h) => h.dismissKey({ ...KEY, was: "3f9a 11c0 7e52 a8d4", answer: true } as typeof KEY), ["key-roots", "dismiss_key", KEY]],
@@ -250,14 +251,14 @@ describe("the dock's hooks ask no app but the ones it names", () => {
         const { hooks } = made();
         expect(Object.keys(hooks).sort()).toEqual([...WATCHED, ...CALLED, ...LIVELY, ...OF_THE_FRAME].map(([name]) => name).concat(TOLD).sort());
     });
-    it("WITH EVERY ONE OF THEM USED, the plugins that were asked, pressed, listened to or opened a live query of are the dock's own, the store's, the app's that was handed in as the one that bills, the wallet's, profiles', the key directory's, the hosts registry's, the role registry's, and the auth service handed in; no other", async () => {
+    it("WITH EVERY ONE OF THEM USED, the plugins that were asked, pressed, listened to or opened a live query of are the dock's own, the store's, the app's that was handed in as the one that bills, the wallet's, accounts', profiles', the key directory's, the hosts registry's, the role registry's, and the auth service handed in; no other", async () => {
         const { hooks, asked, pressed, listened, lives, heard } = made();
         for (const [, open] of WATCHED) watching(open(hooks));
         for (const [, use] of [...LIVELY, ...OF_THE_FRAME]) void use(hooks);
         for (const [, call] of CALLED) await call(hooks);
         await turn();
         const apps = [...asked, ...pressed].map(([app]) => app).concat(listened, lives.map((one) => one.app), [...heard.keys()].map((key) => key.split(" ")[0]));
-        expect([...new Set(apps)].sort()).toEqual(["appstore", "auth-multi", "home", "hosts", "key-roots", "profiles", "roles", "tokens", "vserver"]);
+        expect([...new Set(apps)].sort()).toEqual(["accounts", "appstore", "auth-multi", "home", "hosts", "key-roots", "profiles", "roles", "tokens", "vserver"]);
     });
 });
 

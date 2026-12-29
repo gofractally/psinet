@@ -88,8 +88,8 @@ describe("which apps' plugins the dock's own questions may go to (`dockMayAsk`, 
     it("THE APP THE CHAIN NAMES AS THE ONE THAT BILLS, listed in the store or not, and whatever it is called", () => {
         for (const app of ["vserver", "fuel", "shop"]) expect(dockMayAsk(app, { ...unknown, bills: true }), app).toBe(true);
     });
-    it("LISTED OR NOT, the four of the network's own that the dock names: the hosts registry, the key directory, the role registry and profiles", () => {
-        for (const app of ["hosts", "key-roots", "roles", "profiles"]) expect(dockMayAsk(app, unknown), app).toBe(true);
+    it("LISTED OR NOT, the five of the network's own that the dock names: the hosts registry, the key directory, the role registry, profiles and accounts", () => {
+        for (const app of ["hosts", "key-roots", "roles", "profiles", "accounts"]) expect(dockMayAsk(app, unknown), app).toBe(true);
     });
     it("NO OTHER APP THAT THE STORE DOES NOT LIST, WHATEVER IT IS CALLED: `invite`, `contacts`, `favor` and `www` are refused as any app is, and so is a billing app's name where the chain does not name it", () => {
         for (const app of ["invite", "contacts", "favor", "www", "forum-hub2", "tokens", "vserver", ""]) expect(dockMayAsk(app, unknown), app).toBe(false);

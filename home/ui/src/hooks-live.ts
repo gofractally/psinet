@@ -30,7 +30,7 @@
 // host/erase-dock.ts). Nothing here runs on a clock.
 import type { PqlPrepared, PqlResponse } from "../../../../../external/psio/js/src/pql-prepared";
 import { accountNamePattern, appNamePattern } from "../../../../shared-ui/lib/account-form.ts";
-import { HOSTS_APP, KEY_ROOTS_APP, PROFILE_APP, REGISTRY_APP, WALLET_APP } from "./asks";
+import { ACCOUNTS_APP, HOSTS_APP, KEY_ROOTS_APP, PROFILE_APP, REGISTRY_APP, WALLET_APP } from "./asks";
 import { DOCK } from "./carry";
 import type { BackgroundActed, BackgroundAsked, BackgroundOver, BackgroundRow, ChangedKey, ChangedKeys, Door, Fuel, HomeHooks, Live, Money, Receipt, SignedAsked, SignedElsewhere, SignedLine, SignedMissed, SignedOver, Watch } from "./hooks";
 import { claimantsOf } from "./hosts-core";
@@ -537,6 +537,10 @@ export const hooksLive = (prepared: () => Promise<Queries> = PREPARED): HomeHook
         featured: fetched((queries) => lively(STORE_APP, queries.featured, {}, ofAll(["featured"], (data) => cardsOf(data.featured)))),
         // LIVE, AND IT IS: appstore's own view, `app` (queries/appstore/app.graphql). Null with no reason among the
         // answer's errors: the store does not list the account. Null with one: it failed, and nothing is concluded.
+        pictures: async (accounts, size) => {
+            const result = await ask(ACCOUNTS_APP, "pictures", { accounts, size });
+            return Array.isArray(result) && result.length === accounts.length && result.every((svg) => typeof svg === "string") ? result : [];
+        },
         portrait: fetched((queries) =>
             lively(PROFILE_APP, queries.portrait, {}, (answer): Said<string> => {
                 const me = answer.data?.me;
