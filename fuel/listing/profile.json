@@ -1,8 +1,8 @@
 {
-    "name": "Resources",
-    "summary": "Your fuel, and what the network charges for it.",
+    "name": "Fuel",
+    "summary": "Check your fuel balance, add fuel and track network costs.",
     "category": "network",
     "links": {
-        "source": "https://github.com/gofractally/psibase"
+        "source": "https://github.com/gofractally/psinet/tree/main/fuel"
     }
 }

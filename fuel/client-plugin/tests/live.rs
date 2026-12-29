@@ -1,4 +1,4 @@
-//! The Resources app's live queries (`live`, gofractally/psibase#2583): a
+//! The Fuel app's live queries (`live`, gofractally/psibase#2583): a
 //! query the app's own view opens is answered at once and again when its
 //! answer changes, with nothing asked by the view in between and nothing
 //! read because time passed.

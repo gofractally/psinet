@@ -1,4 +1,4 @@
-//! The Resources app's live schema: what its own view reads, as queries
+//! The Fuel app's live schema: what its own view reads, as queries
 //! that are answered again when their answer changes
 //! (gofractally/psibase#2583).
 //!
@@ -527,7 +527,7 @@ pub fn own_view() -> bool {
 pub async fn serve(query: Vec<u8>) -> Result<Live> {
     if !own_view() {
         return Err(pcp::Error::new(
-            "a live query is opened by the Resources app's own view",
+            "a live query is opened by the Fuel app's own view",
         ));
     }
     // OPENED (ANEW): a read that failed is made again. This is what a

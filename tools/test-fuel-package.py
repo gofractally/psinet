@@ -29,9 +29,8 @@
 #   two modules (the client plugin, the terminal view).
 #
 # A member is looked for under its name and under <name>.br (a file a
-# package carries compressed). The file's bytes are not written back out
-# of Brotli here: Python has no reader for it, so what a compressed
-# member holds is not read.
+# package carries compressed). Use the build's brotli command for the
+# three packaged assets checked against the UI and its source.
 #
 # WHAT IT DOES NOT SHOW: that the store, on a chain, lists the app. That
 # takes a chain.
@@ -39,6 +38,7 @@
 # Run with -I: nothing beside this file is loaded.
 import json
 import os
+import subprocess
 import sys
 import zipfile
 
@@ -71,6 +71,14 @@ def main(args):
 
     def carries(name):
         return name in names or name + ".br" in names
+
+    def content(name):
+        if name in names:
+            return package.read(name)
+        if name + ".br" in names:
+            return subprocess.run(["brotli", "-dc"], input=package.read(name + ".br"),
+                                  stdout=subprocess.PIPE, check=True).stdout
+        return b""
 
     def script(name):
         return json.loads(package.read(name)) if name in names else []
@@ -116,6 +124,15 @@ def main(args):
     for file in ("listing/profile.json", "listing/appstore/listing.md",
                  "listing/appstore/img/icon.svg"):
         hold(carries(site + file), "the package carries %s%s" % (site, file))
+    icon = "listing/appstore/img/icon.svg"
+    with open(os.path.join(TOP, ACCOUNT, icon), "rb") as f:
+        hold(content(site + icon) == f.read(), "the Store has Fuel's current pump artwork")
+    hold(profile["name"] == "Fuel" and json.loads(content(site + "listing/profile.json")) == profile,
+         "the published app is called Fuel and matches its source profile")
+    html = content(site + "index.html")
+    hold(b"<title>Fuel</title>" in html and b'rel="icon"' in html
+         and ('href="/' + icon + '"').encode() in html,
+         "the standalone Fuel page uses the Store icon as its favicon")
     for file in ("client/client-plugin.wasm", "cli/cli.wasm"):
         hold(carries(site + file), "the package carries %s%s" % (site, file))
     hold(carries(site + "index.html"), "the package carries the page's document, %sindex.html" % site)

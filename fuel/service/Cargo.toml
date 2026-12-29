@@ -66,10 +66,10 @@ flags = ["isPrivileged"]
 server = "fuel"
 postinstall = [
     { sender = "transact", service = "transact", method = "setBillingService", data = { service = "fuel" } },
-    { sender = "fuel", service = "appstore", method = "listIfReady", data = { folder = "/site/listing", name = "Resources", line = "Your fuel, and what the network charges for it.", category = "network" } },
+    { sender = "fuel", service = "appstore", method = "listIfReady", data = { folder = "/site/listing", name = "Fuel", line = "Check your fuel balance, add fuel and track network costs.", category = "network" } },
 ]
 postboot = [
-    { sender = "fuel", service = "appstore", method = "listIfReady", data = { folder = "/site/listing", name = "Resources", line = "Your fuel, and what the network charges for it.", category = "network" } },
+    { sender = "fuel", service = "appstore", method = "listIfReady", data = { folder = "/site/listing", name = "Fuel", line = "Check your fuel balance, add fuel and track network costs.", category = "network" } },
 ]
 
 # The source package's own list (packages/system/VirtualServer/Cargo.toml),

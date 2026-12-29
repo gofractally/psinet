@@ -574,7 +574,7 @@ fn percent(balance: u64, capacity: u64) -> u64 {
 /// A command is this app's own view's to give.
 fn own_view() -> Result<()> {
     if host::origin() != host::service() || !envelope::is_view(&host::sender()) {
-        return Err(Error::new("this is for the Resources app's own view"));
+        return Err(Error::new("this is for the Fuel app's own view"));
     }
     if host::user().is_empty() {
         return Err(Error::of(pcp::kind::NOT_SIGNED_IN, "sign in first"));
@@ -1138,7 +1138,7 @@ impl ApiHandler for Vserver {
 
     async fn read_again(&self) -> Result<()> {
         if !live::own_view() {
-            return Err(Error::new("this is for the Resources app's own view"));
+            return Err(Error::new("this is for the Fuel app's own view"));
         }
         HELD.with(|h| {
             let mut h = h.borrow_mut();
@@ -1224,7 +1224,7 @@ impl ApiHandler for Vserver {
 
     async fn card(&self) -> Result<pcp::card::Card> {
         let mut card = pcp::card::Card {
-            title: "Resources".to_string(),
+            title: "Fuel".to_string(),
             ..Default::default()
         };
         if host::user().is_empty() {

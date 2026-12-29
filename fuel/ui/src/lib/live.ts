@@ -52,8 +52,8 @@ type Entry = {
 /** How long a query nobody watches any more stays open before it is let go of (a timed CLOSE: nothing is read by it). */
 export const LINGER_MS = 5 * 60 * 1000;
 
-const UPDATED = "The Resources app was updated. Reload this page.";
-const ENDED = "The Resources app stopped answering.";
+const UPDATED = "The Fuel app was updated. Reload this page.";
+const ENDED = "The Fuel app stopped answering.";
 
 /** The open queries of one plugin, and those nobody watches with the timer that lets go of each. */
 type Open = { entries: Map<string, Entry>; lingering: Map<string, ReturnType<typeof setTimeout>> };

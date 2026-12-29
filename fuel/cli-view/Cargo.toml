@@ -4,7 +4,7 @@
 # folder up, says which lines are whose.
 [package]
 name = "fuel-cli-view"
-description = "Resources on a terminal (fuel's /cli/cli.wasm): the user's fuel, filling it, what the client keeps it at, and disk: its price, the user's reservation, reserving and giving back"
+description = "Fuel on a terminal (fuel's /cli/cli.wasm): the user's fuel, filling it, what the client keeps it at, and disk: its price, the user's reservation, reserving and giving back"
 version = "0.1.0"
 edition = "2021"
 publish = false

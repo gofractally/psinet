@@ -203,8 +203,7 @@ Line numbers are the source's (psibase's file).
 | `tests/live_host/mod.rs` | 14, 212, 237 | `vserver_client_plugin` is `fuel_client_plugin` | the crate's name |
 | `tests/schema.rs` | 15, 74 | `vserver_client_plugin` is `fuel_client_plugin` | the crate's name |
 
-Nothing else differs: no call was added to the source's, none taken out,
-no wording changed.
+The public call names are unchanged. Psinet displays Fuel in the card title and plugin messages.
 
 **Left as the source has it, though it names the source:**
 
@@ -215,8 +214,6 @@ no wording changed.
   file and not of this one: `src/lib.rs` 59-63 and 1685-1687 say that a
   test of psibase's browser host reads those lines (it reads psibase's);
   1726-1728 name the test of psibase's library the event's bytes are from.
-- The words a person is told: "the Resources app's own view", "the resource
-  service", the card's title "Resources".
 
 ### What the copy brings
 
@@ -378,20 +375,15 @@ those of `listing/profile.json`, the listing's three files in the package,
 commit before, and held the package made with these lines. NOT SHOWN: that
 the store of a chain then lists `fuel`. No chain was run.
 
-What this does not do, each read in the pin and not tried:
-
-- psibase's `vserver` stays listed beside it, under the same name
-  ("Resources", the listing's own word, brought across): the store's
-  package sends its listing wherever psinet's set holds VirtualServer.
-- `fuel` is not among the apps every account starts with. The store's
-  package names `vserver` there (the same file, 41: `initPreAdded`, kept
-  only where no list was ever set). A network's own list is
-  `appstore.setPreAdded`, sent as `appstore`; nothing of psinet sends it.
-  Until then an account has `fuel` on its desk by adding it in the store.
+Psinet's boot replaces the original `vserver` default with `fuel` and
+unlists the old service. The card, terminal title, page, postinstall and
+postboot actions all use **Fuel**. The standalone page's header and
+favicon share the pump artwork at `/listing/appstore/img/icon.svg` with
+the App Store. Inside Home, the page leaves the visible header to Home.
 
 ## The page's source
 
-`ui/` is the source of the Resources page: what each resource costs, the
+`ui/` is the source of the Fuel page: what each resource costs, the
 network's disk, the account's own fuel and disk, the auto-fill setting. It
 is a view of the client plugin and asks nothing else. Brought across from
 `packages/system/VirtualServer/ui` of psibase at commit

@@ -508,7 +508,7 @@ describe("inside the dock", () => {
         expect(plugin.asked("bars").at(-1)).toEqual({ days: 7 });
         expect(said("again")).toMatch(/^block \d+ · read again$/);
         // The page still has a first heading.
-        expect(document.querySelector("h1")?.textContent).toBe("Resources");
+        expect(document.querySelector("h1")?.textContent).toBe("Fuel");
     });
 
     it("offers a visitor sign-in in the page, not in a strip", async () => {
@@ -522,7 +522,8 @@ describe("inside the dock", () => {
 describe("at its own address", () => {
     it("keeps a header with the page's name and the account, and the controls are in the page all the same", async () => {
         await show(new FakePlugin("alice").holds(), true);
-        expect(said("own-header")).toBe("Resourcesalice");
+        expect(said("own-header")).toBe("Fuelalice");
+        expect(document.querySelector("header.rs-header img")?.getAttribute("src")).toBe("/listing/appstore/img/icon.svg");
         expect(find("own-header")?.contains(find("range-90") as Node)).toBe(false);
         expect(document.querySelector("main")!.contains(find("range-90"))).toBe(true);
     });

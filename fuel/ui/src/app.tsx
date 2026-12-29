@@ -1,4 +1,4 @@
-// The Resources page (gofractally/psibase#2445; the design book's
+// The Fuel page (gofractally/psibase#2445; the design book's
 // services/virtual-server-ui.md draws it): what each resource costs, how
 // the network's disk is allocated, the signed-in account's own disk, and
 // reserving disk and giving it back. Everything shown is an answer of the
@@ -549,7 +549,8 @@ export const App = ({ plugin, ownTab = true }: { plugin: ResourcesPlugin; ownTab
         <div className="rs-page bg-background text-foreground flex min-h-svh flex-col">
             {ownTab ? (
                 <header className="rs-header flex min-h-14 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2" data-testid="own-header">
-                    <h1 className="text-base font-semibold">Resources</h1>
+                    <img src="/listing/appstore/img/icon.svg" width="32" height="32" alt="" />
+                    <h1 className="text-base font-semibold">Fuel</h1>
                     <span className="ml-auto" />
                     {user ? (
                         <>
@@ -566,7 +567,7 @@ export const App = ({ plugin, ownTab = true }: { plugin: ResourcesPlugin; ownTab
                 </header>
             ) : (
                 // (The dock's bar names the app; the page still has a first heading for whoever reads it by its headings.)
-                <h1 className="sr-only">Resources</h1>
+                <h1 className="sr-only">Fuel</h1>
             )}
             <main className="flex min-h-0 flex-1 flex-col">{body()}</main>
         </div>

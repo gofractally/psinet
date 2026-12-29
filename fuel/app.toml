@@ -1,4 +1,4 @@
-# The fuel app, described for psibase's app build (rust/app-build of the
+# Fuel, described for psibase's app build (rust/app-build of the
 # pin; psibase/rust/app-reader says the form).
 account = "fuel"
 
@@ -10,6 +10,6 @@ account = "fuel"
 # THE TERMINAL VIEW (cli-view/) is not named here either (a `[cli]` part was
 # not tried with that build): it goes by the package, beside the plugin it
 # asks, and so do the site's settings and the store's listing.
-# THE PAGE'S SOURCE (ui/) is not named here: nothing of psinet builds it
-# (FROM.md, "What the page's build takes"), so there are no pages to name.
+# tools/package.sh builds the Fuel page from ui/ and packages it with the
+# listing and app icon. The account here also names the service artifact.
 [service]
