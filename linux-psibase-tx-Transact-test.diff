@@ -1,0 +1,55 @@
+diff --git a/packages/system/Transact/test/Transact-test.cpp b/packages/system/Transact/test/Transact-test.cpp
+index 6c5148f401..0c081d04d9 100644
+--- a/packages/system/Transact/test/Transact-test.cpp
++++ b/packages/system/Transact/test/Transact-test.cpp
+@@ -2044,6 +2044,50 @@ namespace
+    }
+ }  // namespace
+ 
++TEST_CASE("/tx_proof: what a browser is told before a page may ask (OPTIONS)")
++{
++   // A page asks with an Authorization header, so a browser asks first.
++   // "*" never covers Authorization for a browser (the Fetch standard: it
++   // is not a wildcard-safe header name): the answer must name it. Over
++   // https the node puts the asked names in the answer's place; over plain
++   // http under a name that is not localhost this answer is what the
++   // browser reads.
++   DefaultTestChain t;
++   auto options = [&](std::string origin)
++   {
++      return t
++          .asyncHttp(HttpRequest{
++              .host    = "transact.psibase.io",
++              .method  = "OPTIONS",
++              .target  = "/tx_proof",
++              .headers = {{"Origin", std::move(origin)},
++                          {"Access-Control-Request-Method", "POST"},
++                          {"Access-Control-Request-Headers", "authorization, content-type"}}})
++          .get();
++   };
++   auto header = [](const HttpReply& reply, std::string_view name)
++   {
++      return HttpHeader::get(reply.headers, name);
++   };
++   {
++      const auto reply = options("http://supervisor.psibase.io");
++      CHECK(reply.status == HttpStatus::ok);
++      CHECK(header(reply, "access-control-allow-origin") ==
++            std::optional<std::string_view>{"http://supervisor.psibase.io"});
++      CHECK(header(reply, "access-control-allow-headers") ==
++            std::optional<std::string_view>{"*, Authorization"});
++      const auto methods = header(reply, "access-control-allow-methods");
++      REQUIRE(!!methods);
++      CHECK(methods->find("POST") != std::string_view::npos);
++   }
++   {
++      // A page of another site is told nothing
++      const auto reply = options("http://evil.example");
++      CHECK(!header(reply, "access-control-allow-origin"));
++      CHECK(!header(reply, "access-control-allow-headers"));
++   }
++}
++
+ TEST_CASE("/tx_proof: a sender is given the proof; anyone else learns nothing")
+ {
+    DefaultTestChain t;
