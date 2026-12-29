@@ -193,6 +193,12 @@ the crate's one guard (`own_view`, the source's). The service takes the two
 acts from the account `fuel` alone; that rule is written in the service
 and nowhere in the plugin.
 
+The source has the same three in its older plugin, which is not here
+("What stands in the source and is not here yet"): `init-billing`,
+`enable-billing` and `get-billing-config` (`plugin/src/lib.rs` of the pin,
+60, 88 and 327), the two acts taken from the app `config` alone. psinet's
+three are not a copy of those.
+
 ### What does not work on a chain at this pin
 
 The refill is the wallet's transfer, and the wallet's plugin answers
@@ -387,7 +393,7 @@ Each is in `packages/system/VirtualServer` of psibase at the pin.
 |---|---|---|
 | the built page (`ui/dist`, which the source's build makes) | the page as a site: what `fuel.<network>/` would serve | "What the page's build takes", above |
 | 9 files of `ui/`: the page's tests, `e2e/page.mjs`, `DEMO.md` | "The page's source", above, names them | the page's build, to run them; a chain and a browser for `e2e/page.mjs` |
-| `plugin/` (8 files) | the older plugin, a component (`virtual-server:plugin`), built by `cargo component` in psibase's workspace of system packages and named in the source package's `plugins` line | its crate as a member of this workspace (it links the service's crate), bound against three interface files by their paths in psibase (Host's types and accounts, the wallet's older plugin); the workspace's lock made again with its crates; `plugins` and the dependency `Host` in `service/Cargo.toml`, for which the pin's `cargo-psibase package` runs `cargo component`. Its callers at the pin (the older plugins of Config and Explorer) ask for it by the source's name |
+| `plugin/` (8 files) | the older plugin, a component (`virtual-server:plugin`), built by `cargo component` in psibase's workspace of system packages and named in the source package's `plugins` line | its crate as a member of this workspace (it links the service's crate), bound against three interface files by their paths in psibase (Host's types and accounts, the wallet's older plugin); the workspace's lock made again with its crates; `plugins` and the dependency `Host` in `service/Cargo.toml`, for which the pin's `cargo-psibase package` runs `cargo component`; and a build of it that keeps the builder's folders out of the component, which `tools/package.sh` asks of every module it packs (the one in psibase's own package of the pin, as psinet takes it, holds 13 paths under its builder's home folder). Its callers at the pin (the older plugins of Config and Explorer) ask for it by the source's name, `virtual-server:plugin`; turned to `fuel`'s, nothing asks for it. None of this was tried |
 | `client-plugin/README.md`, `INTERFACE.md`, `DECISIONS-FOR-REVIEW.md` | the source's own papers | a copy; they speak of psibase's surroundings (its other packages by path, its issues) |
 | `service/src/tests` (28 files), `test-storage/` (4 files), `service/cpp` (3 files) | the service's tests with their test service, and its C++ header | psibase's chain tester in psinet's builds; the tests name psibase's package crates |
 
