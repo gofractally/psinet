@@ -7,9 +7,9 @@
 #   tools/build.sh --packages-from <folder>   the packages are TAKEN from a
 #                                             set built elsewhere (below)
 #   tools/build.sh programs --programs-from <folder> <commit>
-#                                             the node and the tool are TAKEN
-#                                             from a build made on this
-#                                             machine (below)
+#                                             the programs are TAKEN from a
+#                                             build made elsewhere for this
+#                                             kind of machine (below)
 #   tools/build.sh --edited [programs | packages] [--packages-from-pin]
 #                                             psibase/ AS IT STANDS (below)
 #   tools/build.sh [--edited] --target <name> one target of psibase's build,
@@ -110,25 +110,29 @@
 # What is taken: index.json, the packages it names, config.in. The manifest
 # records that the part was taken, not built here.
 #
-# A MACHINE THAT IS NOT TO COMPILE THE PROGRAMS AGAIN takes the two a boot
-# cannot do without, psinode-rs and psibase, from a build somebody made on
-# the same machine: --programs-from <folder> <commit>. The folder is laid
-# out as a cache is (rust/rust-node-target/release/psinode-rs,
-# rust/release/psibase) or holds the two in bin/; <commit> is the commit of
-# psibase the caller says that build was made at. WHAT A PROGRAM WAS BUILT
-# FROM CANNOT BE READ OFF IT: the commit is the caller's word, and the
-# manifest says so. Where the folder has notes of its own they are held to:
-# a BUILT-FROM that does not name the commit, or a SHA256SUMS that gives a
-# program another sha256, refuses the folder. What else is
-# checked is what git can say: the commit is the pin, or one the pin
-# descends from since which no file under rust/ changed but the terminal
-# client's own (rust/psicl/), nor external/, nor the file that names the
-# commit of external/psio. Each file of the pin that differs from that
-# commit is named; whether a program reads one of those outside rust/ when
-# it is built is the caller's to look into. The terminal client and the
-# two image programs are not taken: `build.sh programs` builds them later,
-# and until then a boot does not ask its third question and no image is
-# made. The copy of the pin (out/src/<commit>/) is made all the same:
+# A MACHINE THAT IS NOT TO COMPILE THE PROGRAMS takes them from a build
+# somebody made for the same kind of machine, on this one or on another:
+# --programs-from <folder> <commit>. The folder is laid out as a cache is
+# (rust/rust-node-target/release/psinode-rs, rust/release/psibase, ...) or
+# holds the programs in bin/; <commit> is the commit of psibase the caller
+# says that build was made at. The two a boot cannot do without,
+# psinode-rs and psibase, must be there. EACH OF THE OTHER THREE (the
+# terminal client and the two image programs) IS TAKEN WHERE THE FOLDER
+# HAS IT; one it lacks is named, `build.sh programs` builds it later, and
+# until then a boot does not ask its third question (no terminal client)
+# or no image is made (an image program lacking).
+# WHAT A PROGRAM WAS BUILT FROM, AND WHERE, CANNOT BE READ OFF IT: the
+# commit is the caller's word, and the manifest says so. Where the folder
+# has notes of its own they are held to: a BUILT-FROM that does not name
+# the commit, or a SHA256SUMS that gives a program another sha256, refuses
+# the folder. What else is checked is what git can say: the commit is the
+# pin, or one the pin descends from since which no file under rust/
+# changed, nor external/, nor the file that names the commit of
+# external/psio. (A change under rust/psicl/, the terminal client's own
+# sources, refuses only where the terminal client is taken.) Each file of
+# the pin that differs from that commit is named; whether a program reads
+# one of those outside rust/ when it is built is the caller's to look
+# into. The copy of the pin (out/src/<commit>/) is made all the same:
 # tools/accounts.sh builds from it.
 #
 # PSINET_CARGO names the cargo command for the programs. The default is
@@ -719,10 +723,18 @@ programs() {
     say "programs: built and put in the cache"
 }
 
-# The node and the tool, TAKEN from a build made on this machine at a commit
-# the caller names. The top of this file says what is checked and what is
-# the caller's word.
-taken_names="psinode-rs psibase"
+# The programs, TAKEN from a build made elsewhere at a commit the caller
+# names: the two a boot needs, and each of the others the folder has. The
+# top of this file says what is checked and what is the caller's word.
+needed_names="psinode-rs psibase"
+their_place() { # <program>: where the folder $from_dir has it, or nothing
+    for their_one in "$(program_place "$1")" "bin/$1"; do
+        if [ -f "$from_dir/$their_one" ] && [ -x "$from_dir/$their_one" ]; then
+            echo "$their_one"
+            return 0
+        fi
+    done
+}
 programs_taken() {
     if [ -n "$(part_line programs)" ]; then
         say "programs: in the cache ($(part_line programs))"
@@ -744,7 +756,28 @@ programs_taken() {
         differ=$(git -C "$tree" diff --name-only "$programs_at" "$pin") ||
             refuse "git did not compare $programs_at with the pin"
     fi
-    theirs=$(echo "$differ" | awk '/^rust\/psicl\// { next }
+    for n in $needed_names; do
+        [ -n "$(their_place "$n")" ] ||
+            refuse "$from_dir holds no program $(program_place "$n") or bin/$n"
+    done
+    taken_names=
+    left_names=
+    for n in $program_names; do
+        if [ -n "$(their_place "$n")" ]; then
+            taken_names="$taken_names $n"
+        else
+            left_names="$left_names $n"
+        fi
+    done
+    taken_names=${taken_names# }
+    left_names=${left_names# }
+    # (the terminal client's own sources count only where it is taken)
+    case " $taken_names " in
+        *" psicl "*) own_of_client=0 ;;
+        *) own_of_client=1 ;;
+    esac
+    theirs=$(echo "$differ" | awk -v skip="$own_of_client" '
+        skip == 1 && /^rust\/psicl\// { next }
         /^rust\// || /^external\// || $0 == "cmake/PsibaseDependencies.cmake"')
     if [ -n "$theirs" ]; then
         echo "$theirs" | sed 's/^/build:     /' >&2
@@ -757,17 +790,17 @@ programs_taken() {
             refuse "$from_dir/BUILT-FROM does not name $programs_at. Nothing was taken"
         noted="; the folder's own BUILT-FROM names that commit"
     fi
+    # (every file is held to the list before one is copied)
     for n in $taken_names; do
-        theirs=$(program_place "$n")
-        [ -f "$from_dir/$theirs" ] || theirs=bin/$n
-        [ -f "$from_dir/$theirs" ] && [ -x "$from_dir/$theirs" ] ||
-            refuse "$from_dir holds no program $(program_place "$n") or bin/$n"
-        if [ -f "$from_dir/SHA256SUMS" ]; then
-            want=$(listed "$from_dir/SHA256SUMS" "$theirs")
-            [ -n "$want" ] && [ "$want" = "$(sum "$from_dir/$theirs")" ] ||
-                refuse "$from_dir/$theirs is not the file the folder's SHA256SUMS lists" \
-                    "(it says '$want'). Nothing was taken"
-        fi
+        [ -f "$from_dir/SHA256SUMS" ] || break
+        theirs=$(their_place "$n")
+        want=$(listed "$from_dir/SHA256SUMS" "$theirs")
+        [ -n "$want" ] && [ "$want" = "$(sum "$from_dir/$theirs")" ] ||
+            refuse "$from_dir/$theirs is not the file the folder's SHA256SUMS lists" \
+                "(it says '$want'). Nothing was taken"
+    done
+    for n in $taken_names; do
+        theirs=$(their_place "$n")
         place=$(program_place "$n")
         mkdir -p "$(dirname "$cache/rust.part/${place#rust/}")" &&
             cp "$from_dir/$theirs" "$cache/rust.part/${place#rust/}" &&
@@ -780,13 +813,17 @@ programs_taken() {
     [ -z "$differ" ] || {
         count=$(echo "$differ" | wc -l | tr -d ' ')
         say "programs: $count files of the pin differ from $programs_at, none of them a" \
-            "source under rust/ of the two programs:"
+            "source of the programs taken:"
         echo "$differ" | sed 's/^/build:     /'
     }
-    record programs "TAKEN, not built here: $taken_names, from $from_dir, a build of" \
-        "this machine ($machine) made, BY THE CALLER'S WORD, at $programs_at$noted; $count" \
-        "files of the pin differ from that commit, none under rust/ but the terminal client's"
-    say "programs: taken from $from_dir and put in the cache"
+    none_under="none under rust/ or external/"
+    [ "$own_of_client" = 0 ] || none_under="none under rust/ but the terminal client's"
+    record programs "TAKEN, not built here: $taken_names, from $from_dir, a build for" \
+        "$machine made, BY THE CALLER'S WORD, at $programs_at$noted; $count" \
+        "files of the pin differ from that commit, $none_under"
+    say "programs: taken from $from_dir and put in the cache: $taken_names"
+    [ -z "$left_names" ] || say "programs: NOT IN THAT FOLDER, so not taken: $left_names." \
+        "To build: sh tools/build.sh programs"
     copy_source
     fetch_external psio
 }

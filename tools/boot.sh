@@ -69,10 +69,11 @@
 # (asked through the port, as psibase's boot script asks it); and which key
 # checkers does the chain name (asked through the cache's psicl, over the
 # socket). A question that gets no answer makes the exit status 1.
-# A cache whose programs were TAKEN from another build of this machine
-# (`build.sh programs --programs-from`) holds the node and the tool and no
-# psicl: the boot says where the programs are from, and that the third
-# question IS NOT ASKED.
+# A cache whose programs were TAKEN from a build made elsewhere (`build.sh
+# programs --programs-from`) holds the node and the tool, and the terminal
+# client only where that build had it: the boot says where the programs
+# are from, and, of a cache without psicl, that the third question IS NOT
+# ASKED.
 #
 # `stop` stops that node by its process id and removes the chain's folder,
 # the log, the two certificate files and the note of the chain's kind: each
