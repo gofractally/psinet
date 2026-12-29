@@ -100,6 +100,35 @@ await step(p, "Get more apps opens the Store with all catalog icons and both fea
     return icons.length + " decoded icons";
 });
 
+await step(p, "Every Store preview decodes on its listing", async () => {
+    const listings = { ai: 1, git: 3, github: 1, pside: 2, oply: 6 };
+    let total = 0;
+    for (const [app, count] of Object.entries(listings)) {
+        await card(app).click(bound);
+        const shots = store.getByTestId("shots").locator("img");
+        await shots.first().waitFor(bound);
+        check(await shots.count() === count, "Missing screenshots for @" + app);
+        for (let i = 0; i < count; i++) {
+            // App Store loads horizontally scrolling previews on demand.
+            const image = shots.nth(i);
+            await image.scrollIntoViewIfNeeded(bound);
+            const expected = "/listing/" + app + "/shot/" + (i + 1);
+            const decoded = await image.evaluate(async (img, path) => {
+                await img.decode().catch(() => {});
+                const src = new URL(img.src);
+                return src.origin === location.origin && src.pathname === path && img.naturalWidth > 0 && img.naturalHeight > 0;
+            }, expected);
+            check(decoded, "Broken preview at " + expected);
+            total++;
+        }
+        if (app === "ai" && process.env.SHOTS)
+            await page.screenshot({ path: process.env.SHOTS + "/ai.png", animations: "disabled" });
+        await store.getByTestId("back").click(bound);
+        await card(app).waitFor(bound);
+    }
+    return total + " decoded previews";
+});
+
 // Wait for application-specific content. A delivered HTML shell and a
 // handshake alone also happen when a client plugin cannot start.
 async function ready(app) {
