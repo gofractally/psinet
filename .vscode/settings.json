@@ -1,0 +1,11 @@
+{
+  "files.watcherExclude": {
+    "out/**": true,
+    "psibase/**": true
+  },
+  "git.detectSubmodulesLimit": 40,
+  "search.exclude": {
+    "out/**": true,
+    "psibase/**": true
+  }
+}
