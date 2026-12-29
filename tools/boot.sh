@@ -69,6 +69,10 @@
 # (asked through the port, as psibase's boot script asks it); and which key
 # checkers does the chain name (asked through the cache's psicl, over the
 # socket). A question that gets no answer makes the exit status 1.
+# A cache whose programs were TAKEN from another build of this machine
+# (`build.sh programs --programs-from`) holds the node and the tool and no
+# psicl: the boot says where the programs are from, and that the third
+# question IS NOT ASKED.
 #
 # `stop` stops that node by its process id and removes the chain's folder,
 # the log, the two certificate files and the note of the chain's kind: each
@@ -289,11 +293,20 @@ for part in programs packages; do
     awk -v p="$part" '$1 == p { found = 1 } END { exit !found }' "$manifest" ||
         refuse "the cache holds no $part. First: $build"
 done
-for program in rust/rust-node-target/release/psinode-rs rust/release/psibase \
-        rust/release/psicl; do
-    awk -v f="$program" '$1 == "sha256" && $3 == f { found = 1 } END { exit !found }' \
-        "$manifest" || refuse "the cache lacks the program $program. First: $build programs"
+in_manifest() { # <program's place>: the manifest lists it
+    awk -v f="$1" '$1 == "sha256" && $3 == f { found = 1 } END { exit !found }' "$manifest"
+}
+for program in rust/rust-node-target/release/psinode-rs rust/release/psibase; do
+    in_manifest "$program" ||
+        refuse "the cache lacks the program $program. First: $build programs"
 done
+programs_are=$(awk '$1 == "programs" { sub(/^[^ ]+ /, ""); print; exit }' "$manifest")
+has_psicl=1
+in_manifest rust/release/psicl || has_psicl=0
+case $has_psicl$programs_are in
+    1* | 0TAKEN*) ;;
+    *) refuse "the cache lacks the program rust/release/psicl. First: $build programs" ;;
+esac
 [ -f "$script" ] || refuse "no boot script at $script"
 if [ -e "$log" ] || [ -e "$cert" ] || [ -e "$key" ] || [ -e "$kind" ]; then
     up=$(cat "$kind" 2> /dev/null)
@@ -339,6 +352,9 @@ if [ "$edited" = 1 ]; then
 else
     of="the pin $pin"
 fi
+case $programs_are in
+    TAKEN*) say "THE PROGRAMS OF THIS CACHE WERE $programs_are" ;;
+esac
 say "boot script: ${script#"$top"/}"
 
 mkdir -p "$top/out/chain" "$top/out/tmp"
@@ -396,7 +412,10 @@ say "the sign-up service answers: $answer"
 # The third question, through the cache's own terminal client (always by its
 # path in the cache, never by its name): which key checkers the chain names.
 # It needs no sign-in and no vault, and keeps nothing.
-if checkers=$(PSICL_HOME="$top/out/tmp/psicl" "$cache/rust/release/psicl" \
+if [ "$has_psicl" = 0 ]; then
+    say "THE THIRD QUESTION IS NOT ASKED: this cache holds no psicl (its programs were" \
+        "taken, and the terminal client is not among them)"
+elif checkers=$(PSICL_HOME="$top/out/tmp/psicl" "$cache/rust/release/psicl" \
         -a "http://$host/" --proxy "unix:$chain/socket" checkers 2>> "$log"); then
     say "psicl reads the chain's key checkers:" $(echo "$checkers" | awk '{ print $1 }')
 else

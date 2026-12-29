@@ -6,6 +6,10 @@
 #   tools/build.sh packages                   the packages only
 #   tools/build.sh --packages-from <folder>   the packages are TAKEN from a
 #                                             set built elsewhere (below)
+#   tools/build.sh programs --programs-from <folder> <commit>
+#                                             the node and the tool are TAKEN
+#                                             from a build made on this
+#                                             machine (below)
 #   tools/build.sh --edited [programs | packages] [--packages-from-pin]
 #                                             psibase/ AS IT STANDS (below)
 #   tools/build.sh [--edited] --target <name> one target of psibase's build,
@@ -105,6 +109,27 @@
 # ever mixed) and every file that is taken has the sha256 the list gives.
 # What is taken: index.json, the packages it names, config.in. The manifest
 # records that the part was taken, not built here.
+#
+# A MACHINE THAT IS NOT TO COMPILE THE PROGRAMS AGAIN takes the two a boot
+# cannot do without, psinode-rs and psibase, from a build somebody made on
+# the same machine: --programs-from <folder> <commit>. The folder is laid
+# out as a cache is (rust/rust-node-target/release/psinode-rs,
+# rust/release/psibase) or holds the two in bin/; <commit> is the commit of
+# psibase the caller says that build was made at. WHAT A PROGRAM WAS BUILT
+# FROM CANNOT BE READ OFF IT: the commit is the caller's word, and the
+# manifest says so. Where the folder has notes of its own they are held to:
+# a BUILT-FROM that does not name the commit, or a SHA256SUMS that gives a
+# program another sha256, refuses the folder. What else is
+# checked is what git can say: the commit is the pin, or one the pin
+# descends from since which no file under rust/ changed but the terminal
+# client's own (rust/psicl/), nor external/, nor the file that names the
+# commit of external/psio. Each file of the pin that differs from that
+# commit is named; whether a program reads one of those outside rust/ when
+# it is built is the caller's to look into. The terminal client and the
+# two image programs are not taken: `build.sh programs` builds them later,
+# and until then a boot does not ask its third question and no image is
+# made. The copy of the pin (out/src/<commit>/) is made all the same:
+# tools/accounts.sh builds from it.
 #
 # PSINET_CARGO names the cargo command for the programs. The default is
 # `cargo +<channel>`, with the channel the tree names as its compiler of
@@ -212,12 +237,15 @@ need() { have "$1" || refuse "the tool '$1' is not on PATH ($2)"; }
 stopped="an earlier run was stopped. Remove it and run again"
 
 usage="usage: build.sh [programs | packages] [--packages-from <folder>]
+       build.sh programs --programs-from <folder> <commit>
        build.sh --edited [programs | packages] [--packages-from-pin]
        build.sh [--edited] --target <name>"
 edited=0
 do_programs=1
 do_packages=1
 set_from=
+programs_from=
+programs_at=
 from_pin=0
 one_target=
 while [ $# -gt 0 ]; do
@@ -230,6 +258,11 @@ while [ $# -gt 0 ]; do
             set_from=$2
             shift ;;
         --packages-from-pin) from_pin=1 ;;
+        --programs-from)
+            [ $# -ge 3 ] || refuse "$usage"
+            programs_from=$2
+            programs_at=$3
+            shift 2 ;;
         --target)
             [ $# -ge 2 ] || refuse "$usage"
             one_target=$2
@@ -247,8 +280,11 @@ done
     refuse "--packages-from takes a set built from the pin, for the pin's cache." \
         "With --edited: --packages-from-pin"
 [ "$from_pin" = 0 ] || [ "$edited" = 1 ] || refuse "--packages-from-pin goes with --edited"
+[ -z "$programs_from" ] || [ "$edited$do_programs$do_packages" = 010 ] ||
+    refuse "--programs-from takes the programs alone, for the pin's cache. $usage"
 if [ -n "$one_target" ]; then
-    [ -z "$set_from" ] && [ "$from_pin" = 0 ] && [ "$do_programs$do_packages" = 11 ] ||
+    [ -z "$set_from$programs_from" ] && [ "$from_pin" = 0 ] &&
+            [ "$do_programs$do_packages" = 11 ] ||
         refuse "--target builds one target and nothing else. $usage"
     do_programs=0
     do_packages=0
@@ -644,6 +680,10 @@ build_program() { # <program>: cargo leaves it in the target folder; its path is
     esac
 }
 programs() {
+    if [ -n "$programs_from" ]; then
+        programs_taken
+        return 0
+    fi
     missing=$(programs_missing)
     if [ -z "$missing" ]; then
         say "programs: in the cache ($(part_line programs))"
@@ -677,6 +717,78 @@ programs() {
         record programs "$how"
     fi
     say "programs: built and put in the cache"
+}
+
+# The node and the tool, TAKEN from a build made on this machine at a commit
+# the caller names. The top of this file says what is checked and what is
+# the caller's word.
+taken_names="psinode-rs psibase"
+programs_taken() {
+    if [ -n "$(part_line programs)" ]; then
+        say "programs: in the cache ($(part_line programs))"
+        say "programs: nothing was taken from $programs_from"
+        return 0
+    fi
+    fresh_folder programs
+    from_dir=$(cd "$programs_from" 2> /dev/null && pwd -P) || refuse "no folder at $programs_from"
+    case $programs_at in
+        "" | *[!0-9a-f]*) refuse "'$programs_at' is not a commit's whole name" ;;
+    esac
+    [ ${#programs_at} -eq 40 ] || refuse "'$programs_at' is not a commit's whole name"
+    git -C "$tree" cat-file -e "$programs_at^{commit}" 2> /dev/null ||
+        refuse "psibase/ has no commit $programs_at"
+    differ=
+    if [ "$programs_at" != "$pin" ]; then
+        git -C "$tree" merge-base --is-ancestor "$programs_at" "$pin" ||
+            refuse "$programs_at is not a commit the pin ($pin) descends from"
+        differ=$(git -C "$tree" diff --name-only "$programs_at" "$pin") ||
+            refuse "git did not compare $programs_at with the pin"
+    fi
+    theirs=$(echo "$differ" | awk '/^rust\/psicl\// { next }
+        /^rust\// || /^external\// || $0 == "cmake/PsibaseDependencies.cmake"')
+    if [ -n "$theirs" ]; then
+        echo "$theirs" | sed 's/^/build:     /' >&2
+        refuse "the pin differs from $programs_at in the files above: sources of the" \
+            "programs, or what names them. Nothing was taken"
+    fi
+    noted=
+    if [ -f "$from_dir/BUILT-FROM" ]; then
+        grep -q -F "$programs_at" "$from_dir/BUILT-FROM" ||
+            refuse "$from_dir/BUILT-FROM does not name $programs_at. Nothing was taken"
+        noted="; the folder's own BUILT-FROM names that commit"
+    fi
+    for n in $taken_names; do
+        theirs=$(program_place "$n")
+        [ -f "$from_dir/$theirs" ] || theirs=bin/$n
+        [ -f "$from_dir/$theirs" ] && [ -x "$from_dir/$theirs" ] ||
+            refuse "$from_dir holds no program $(program_place "$n") or bin/$n"
+        if [ -f "$from_dir/SHA256SUMS" ]; then
+            want=$(listed "$from_dir/SHA256SUMS" "$theirs")
+            [ -n "$want" ] && [ "$want" = "$(sum "$from_dir/$theirs")" ] ||
+                refuse "$from_dir/$theirs is not the file the folder's SHA256SUMS lists" \
+                    "(it says '$want'). Nothing was taken"
+        fi
+        place=$(program_place "$n")
+        mkdir -p "$(dirname "$cache/rust.part/${place#rust/}")" &&
+            cp "$from_dir/$theirs" "$cache/rust.part/${place#rust/}" &&
+            cmp -s "$from_dir/$theirs" "$cache/rust.part/${place#rust/}" ||
+            refuse "could not copy $n to $cache/rust.part"
+    done
+    [ ! -f "$from_dir/SHA256SUMS" ] || noted="$noted; each file held to the folder's SHA256SUMS"
+    mv "$cache/rust.part" "$cache/rust" || refuse "could not make $cache/rust"
+    count=0
+    [ -z "$differ" ] || {
+        count=$(echo "$differ" | wc -l | tr -d ' ')
+        say "programs: $count files of the pin differ from $programs_at, none of them a" \
+            "source under rust/ of the two programs:"
+        echo "$differ" | sed 's/^/build:     /'
+    }
+    record programs "TAKEN, not built here: $taken_names, from $from_dir, a build of" \
+        "this machine ($machine) made, BY THE CALLER'S WORD, at $programs_at$noted; $count" \
+        "files of the pin differ from that commit, none under rust/ but the terminal client's"
+    say "programs: taken from $from_dir and put in the cache"
+    copy_source
+    fetch_external psio
 }
 
 # ---- the packages ---------------------------------------------------------
@@ -930,7 +1042,9 @@ summary() {
         say "  $p: ${line:-NOT THERE}"
     done
     if [ "$whole" = 0 ]; then
-        say "the cache is NOT whole: a boot needs both parts, an image all the programs"
+        say "the cache is NOT whole: a boot needs both parts, with the node and the tool" \
+            "(without the terminal client it does not ask its third question); an image" \
+            "needs all the programs"
     elif [ "$edited" = 1 ]; then
         say "the cache is whole. To boot a chain from it: sh tools/boot.sh --edited <set>"
     else
