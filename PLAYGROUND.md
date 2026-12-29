@@ -132,7 +132,12 @@ export NODE_EXTRA_CA_CERTS="$PSIBASE_CA/ca.pem"
 node home/ui/e2e/psinet-account.mjs 8793
 node home/ui/e2e/psinet-store.mjs 8793
 node tools/test-catalog.mjs 8793
+node tools/test-lobby.mjs 8793
 ```
+
+The lobby check opens the public room from Coinopoly, reloads it at its direct
+address and checks Files before and after. It never posts or sets up a private
+Chat identity. The catalog check decodes every screenshot on its listing page.
 
 ## Coverage
 
