@@ -1,3 +1,4 @@
+import { publicBrand } from "./asks";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -94,4 +95,11 @@ describe("which apps' plugins the dock's own questions may go to (`dockMayAsk`, 
     it("NO OTHER APP THAT THE STORE DOES NOT LIST, WHATEVER IT IS CALLED: `invite`, `contacts`, `favor` and `www` are refused as any app is, and so is a billing app's name where the chain does not name it", () => {
         for (const app of ["invite", "contacts", "favor", "www", "forum-hub2", "tokens", "vserver", ""]) expect(dockMayAsk(app, unknown), app).toBe(false);
     });
+});
+
+it("limits unsigned branding reads to the network profile and raw content ids", () => {
+    const id = "bafkrei" + "a".repeat(52);
+    expect(publicBrand()).toBe("/proxy/branding/graphql");
+    expect(publicBrand(id)).toBe("/proxy/ipfs/ipfs/" + id);
+    for (const wrong of ["", "/", id + "a", "../accounts", id + "?x", "B" + id.slice(1)]) expect(publicBrand(wrong)).toBeUndefined();
 });

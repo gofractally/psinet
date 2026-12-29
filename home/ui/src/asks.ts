@@ -66,3 +66,9 @@ export const whoOf = (answer: unknown): Who => {
     if (said === null || said === "") return null;
     return typeof said === "string" && NAME.test(said) ? said : undefined;
 };
+
+/** A public network profile or a single raw chunk referenced by it.
+ * Only used with credentials omitted. All app and user queries still go through throughHome. */
+export const publicBrand = (cid?: string): string | undefined => cid === undefined
+    ? DOOR + "branding/graphql"
+    : /^bafkrei[a-z2-7]{52}$/.test(cid) ? DOOR + "ipfs/ipfs/" + cid : undefined;

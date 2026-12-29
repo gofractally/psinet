@@ -14,7 +14,7 @@
 // THE RECORD IS HELD TO THE CHAIN IT WAS READ ON (brand-core.ts `brandKeeper`): the first picture is the record's,
 // and once this load's id is in (`brand.network`) a record of another chain, or of none, is dropped.
 import { type Brand, BRAND_KEY, MAX_LOGO, MAX_PROFILE, brandKeeper, byId, digestOf, imageType, names, readProfile } from "./brand-core";
-import { type Who, throughHome } from "./asks";
+import { type Who, publicBrand, throughHome } from "./asks";
 import { readPjson } from "./pjson";
 
 const listeners = new Set<() => void>();
@@ -50,7 +50,7 @@ const keeper = brandKeeper(
 /** The bytes an id names, checked; undefined: they did not come, are too many, or are not the id's. */
 const checked = async (who: Who, id: string, most: number): Promise<Uint8Array | undefined> => {
     if (!digestOf(id)) return undefined;
-    const address = who ? byId(who, id) : `/proxy/ipfs/ipfs/${id}`;
+    const address = who ? byId(who, id) : publicBrand(id);
     if (!address) return undefined;
     const reply = await fetch(address, { credentials: who ? "same-origin" : "omit", redirect: "error", signal: AbortSignal.timeout(10000) });
     if (!reply.ok) return undefined;
@@ -70,7 +70,7 @@ let generation = 0;
 let confirmed = false;
 const read = async (who: Who): Promise<boolean> => {
     const mine = ++generation;
-    const address = who ? throughHome(who, "branding", "/graphql") : "/proxy/branding/graphql";
+    const address = who ? throughHome(who, "branding", "/graphql") : publicBrand();
     if (!address || who === undefined) return false;
     const reply = await fetch(address, {
         method: "POST", credentials: who ? "same-origin" : "omit", redirect: "error",
