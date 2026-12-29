@@ -97,6 +97,191 @@ bills = "yes"
 package = "Fuel"
 page = "packages/system/VirtualServer/ui"
 
+# THE COUNT CHAIN: the apps of their own repositories (submodules under
+# apps/), in the order in which each finds what it needs. Not here:
+# accounts, ipfs, profiles, tokens and appstore, which keep the base's
+# copies on this chain. The key `new`, by the rules at the top of this
+# file: "accounts" for a name of under 8 letters, "yes" for a longer one,
+# and no `new` where the chain has the name from its boot (contacts,
+# psi, mail).
+
+# contacts: the chain has the name from its boot (the package ReservedNames).
+[[account]]
+account = "contacts"
+source = "apps/contacts"
+pin = "7ed7bd9de2ed775eba96eb214862b7f278344184"
+
+# psi: the chain has the account from its boot (psinet's ProdDefault names it).
+[[account]]
+account = "psi"
+source = "apps/psi"
+pin = "322fa881fe00170f597a1527938fb37faaf0e788"
+
+# relay, from the repository relay.
+[[account]]
+account = "relay"
+source = "apps/relay"
+pin = "0155558b9b14ba7e285a9c1e1cc635964379d746"
+
+# btcrelay, from the repository btc-relay.
+[[account]]
+account = "btcrelay"
+source = "apps/btc-relay"
+pin = "e00ed2c86f92d348a401e72d11605b0460d922dc"
+new = "yes"
+
+# ethrelay, from the repository eth-relay.
+[[account]]
+account = "ethrelay"
+source = "apps/eth-relay"
+pin = "5ad040c15605b5aeae3b7397f892c56f52b35b6b"
+new = "yes"
+
+# signhash, from the repository signing.
+[[account]]
+account = "signhash"
+source = "apps/signing"
+pin = "c9dfa8f07b14ffac198b172c09cb61c253aca233"
+new = "yes"
+
+# civility, from the repository civility.
+[[account]]
+account = "civility"
+source = "apps/civility"
+pin = "8e1cd8aa973f4f9d69bed93d8cb4670b3f23ff01"
+new = "yes"
+
+# veil, from the repository veil.
+[[account]]
+account = "veil"
+source = "apps/veil"
+pin = "075df4d20481c01395d7d3dc20b6869d133da565"
+new = "accounts"
+
+# ai, from the repository ai.
+[[account]]
+account = "ai"
+source = "apps/ai"
+pin = "be82d89ca4bfb0677de1c933174e9c8e464d39f0"
+new = "accounts"
+
+# ex, from the repository exchange.
+[[account]]
+account = "ex"
+source = "apps/exchange"
+pin = "90dfbccc3dbf14ea04a1752b580e5b8274fcdfc2"
+new = "accounts"
+
+# pwp, from the repository powerplay.
+[[account]]
+account = "pwp"
+source = "apps/powerplay"
+pin = "9872399c17193b243edb9037079c63901ce36f25"
+new = "accounts"
+
+# bridge, from the repository bridge.
+[[account]]
+account = "bridge"
+source = "apps/bridge"
+pin = "c12198568fc9ffc6385e013c807e07888ec89760"
+
+# btc, from the repository bitcoin.
+[[account]]
+account = "btc"
+source = "apps/bitcoin"
+pin = "024f992814bf5fbfcb2d219459999fe5c21091a4"
+new = "accounts"
+
+# eth, from the repository ethereum.
+[[account]]
+account = "eth"
+source = "apps/ethereum"
+pin = "39cab8a008d0e1e365c31216f584ddbbd331c702"
+new = "accounts"
+
+# favor, from the repository favor.
+[[account]]
+account = "favor"
+source = "apps/favor"
+pin = "3e97a18127a8bca8b5fe6e4cfe78f3e43e63a033"
+new = "accounts"
+
+# forum, from the repository forum.
+[[account]]
+account = "forum"
+source = "apps/forum"
+pin = "20359c9faa7e5f04a418c579338b8258027dfe93"
+new = "accounts"
+
+# chat, from the repository chat.
+[[account]]
+account = "chat"
+source = "apps/chat"
+pin = "78fb388b09c780865b3235d62fe822edcad337f1"
+new = "accounts"
+
+# mail: the chain has the name from its boot (the package ReservedNames).
+[[account]]
+account = "mail"
+source = "apps/mail"
+pin = "14706f8c453d3da845600555eaad9582fdd95fc6"
+
+# tickets, from the repository tickets.
+[[account]]
+account = "tickets"
+source = "apps/tickets"
+pin = "761e346ae51bcd6f3360cd80129ebc970bf1ea55"
+new = "accounts"
+
+# oply, from the repository coinopoly.
+[[account]]
+account = "oply"
+source = "apps/coinopoly"
+pin = "d66cccb6e02ecfa2c728c4a23f7e8e746115a816"
+new = "accounts"
+
+# wiki, from the repository wiki.
+[[account]]
+account = "wiki"
+source = "apps/wiki"
+pin = "8cb22a560c96c931a1686cf0b9627ce99e312a15"
+new = "accounts"
+
+# dns, from the repository dns.
+[[account]]
+account = "dns"
+source = "apps/dns"
+pin = "e5b7bc31e6f3280d2d0e5d98979a2ce734377550"
+new = "accounts"
+
+# git, from the repository git.
+[[account]]
+account = "git"
+source = "apps/git"
+pin = "ee8c54138efc44fae1821067205368d741f60bf2"
+new = "accounts"
+
+# github, from the repository github.
+[[account]]
+account = "github"
+source = "apps/github"
+pin = "29a8496da2a370af5ff5d6738965fcf6bf40d98f"
+new = "accounts"
+
+# pside, from the repository pside.
+[[account]]
+account = "pside"
+source = "apps/pside"
+pin = "1e3e6fce79eb1b64c1ee342475f2fca277cf9aa2"
+new = "accounts"
+
+# teamlab, from the repository teams.
+[[account]]
+account = "teamlab"
+source = "apps/teams"
+pin = "a3b8e41bda1ca105c9bb232d9389c2dcb84710cd"
+new = "accounts"
+
 # The dock: psibase's own (the account home, package Home), copied into
 # psinet's tree, with psinet's own changes laid on the copy (home/FROM.md
 # lists them): what the dock shows of psinet's apps is psinet's to hold.
