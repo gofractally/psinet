@@ -37,6 +37,10 @@ def require(ok, message):
 
 
 def run(*args, **kw):
+    # Source checks and nested example suites must see the exact compiler
+    # selected by the recipe, even if the shell has another SDK installed.
+    if args[0] == SDK:
+        kw["env"] = dict(os.environ, PSIDK_HOME=str(SDK.parent))
     kw.setdefault("check", True)
     return subprocess.run(args, **kw)
 
