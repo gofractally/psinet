@@ -479,6 +479,8 @@ export interface HomeSettings {
      * `listWithout`); arranging the home screen writes `launcher`, never this.
      */
     apps?: string[];
+    /** Personal permission for confirmed additions in the foreground App Store. */
+    storeAdds?: boolean;
     favourites?: string[];
     /**
      * "MAY REACH ME WHEN CLOSED", app by app, where the account said so: whether another account's page of that app
@@ -672,6 +674,7 @@ export const cleanSettings = (values: Record<string, unknown>): Partial<HomeSett
     // (The account's list: app names, each once, in their order. What is not a list is no list: the key is left out.)
     ...(Array.isArray(values.apps) ? { apps: [...new Set(values.apps.filter(isApp))].slice(0, MAX_APPS) } : {}),
     ...(Array.isArray(values.favourites) ? { favourites: [...new Set(values.favourites.filter(isApp))].slice(0, MAX_FAVS) } : {}),
+    ...(typeof values.storeAdds === "boolean" ? { storeAdds: values.storeAdds } : {}),
     ...(cleanReach(values.reach) ? { reach: cleanReach(values.reach) } : {}),
     ...(cleanReach(values.media) ? { media: cleanReach(values.media) } : {}),
     ...(cleanReach(values.asks) ? { asks: cleanReach(values.asks) } : {}),

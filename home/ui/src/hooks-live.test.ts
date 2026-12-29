@@ -220,6 +220,7 @@ describe("the dock's hooks ask no app but the ones it names", () => {
         ["apps", (h) => watching(h.apps("", ""))],
         ["featured", (h) => watching(h.featured)],
         ["app", (h) => watching(h.app("chat"))],
+        ["membership", (h) => watching(h.membership("chat"))],
         ["categories", (h) => void h.categories()],
         ["provider", (h) => watching(h.provider("bob22"))],
         // (The auth service is the one handed in: the registry's rows name it, the dock does not.)
@@ -313,7 +314,7 @@ describe("what the live hooks make of a plugin's answer", () => {
         hooks.began("alice1");
         const keys = watching(hooks.changedKeys);
         await turn();
-        expect([keys.items, fetched, plugins.lives.length, Object.keys(PREPARED).sort()]).toEqual([[answered({ keys: [], more: true, full: [] })], 0, 0, ["app", "apps", "categories", "featured", "fuel", "money", "provider"]]);
+        expect([keys.items, fetched, plugins.lives.length, Object.keys(PREPARED).sort()]).toEqual([[answered({ keys: [], more: true, full: [] })], 0, 0, ["app", "apps", "categories", "featured", "fuel", "membership", "money", "provider"]]);
     });
     it("what is read once: the accounts of a host's registry", async () => {
         const { hooks, answers } = made();
@@ -905,6 +906,19 @@ describe("the store: ANSWERED LIVE by the App Store's plugin, as that app's own 
     };
     const card = (account: string, name: string) => ({ account, name, line: `${name}'s line`, icon: `/listing/${account}/icon?v=b1` });
     const read = (account: string, name: string) => ({ ...card(account, name), category: "", preAdded: false });
+    it("checks both the signed-in user and exact listing before accepting membership", async () => {
+        const { hooks, lives, answer } = store();
+        const watch = watching(hooks.membership("chat"));
+        await turn();
+        expect(lives[0].query).toEqual(preparedHere("appstore", "query($account: String!) { user app(account: $account) { mine card { account } } }").request({ account: "chat" }));
+        const item = (user: string, account: string, mine: unknown) => lives[0].onItem(answer({ data: { user, app: { mine, card: { account } } } }));
+        item("bob22", "chat", true);
+        item("alice1", "contacts", true);
+        item("alice1", "chat", "true");
+        item("alice1", "chat", false);
+        item("alice1", "chat", true);
+        expect(watch.items.map((it) => it.data)).toEqual([undefined, undefined, undefined, false, true]);
+    });
     const said = <T>(now: Live<T>) => [now.pending, now.followed, now.data, now.error?.reason];
     const failure = (key: string, message: string) => ({ errors: [{ message, path: [key] }] });
 

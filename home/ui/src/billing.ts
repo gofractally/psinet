@@ -104,3 +104,9 @@ export const keyWords = (said: Billing | undefined) => {
         removing: `Removing… One transaction of your account's${paid}.`,
     };
 };
+
+// Psibase includes its default resource provider in the starting grid.
+// Substitute the network's provider before checking who controls the
+// accounts. A saved personal grid never goes through this function.
+export const resourceCandidates = (names: readonly string[], provider: Billing | undefined) =>
+    [...new Set(names.flatMap((name) => name === "vserver" ? (provider ? [provider] : []) : [name]))];

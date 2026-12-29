@@ -62,6 +62,7 @@ export type Queries = {
     featured: Prepared<object, { featured: unknown[] | null }>;
     categories: Prepared<object, { categories: unknown[] | null }>;
     apps: Prepared<{ first: number; category: string; search: string }, { apps: { edges: ({ node?: unknown } | null)[]; hasNextPage: boolean } | null }>;
+    membership: Prepared<{ account: string }, { user: string; app: { mine: boolean; card: { account: string } } | null }>;
     app: Prepared<{ account: string }, { app: { card?: unknown } | null }>;
 };
 export type FuelAnswer = { user: string; fuel: { enabled: boolean; token: number; balance: string; capacity: string } | null };
@@ -534,6 +535,15 @@ export const hooksLive = (prepared: () => Promise<Queries> = PREPARED): HomeHook
         featured: fetched((queries) => lively(STORE_APP, queries.featured, {}, ofAll(["featured"], (data) => cardsOf(data.featured)))),
         // LIVE, AND IT IS: appstore's own view, `app` (queries/appstore/app.graphql). Null with no reason among the
         // answer's errors: the store does not list the account. Null with one: it failed, and nothing is concluded.
+        membership: (of) =>
+            fetched((queries) =>
+                lively(STORE_APP, queries.membership, { account: of }, (answer): Said<boolean> | typeof ON_ITS_WAY => {
+                    const page = answer.data?.app;
+                    if (!account || answer.data?.user !== account) return { reason: OF_ANOTHER };
+                    if (answer.errors?.length || page?.card?.account !== of || typeof page.mine !== "boolean") return { reason: UNREAD };
+                    return { data: page.mine };
+                }),
+            ),
         app: (of) =>
             fetched((queries) =>
                 lively(STORE_APP, queries.app, { account: of }, (answer): Said<StoreCard | null> => {

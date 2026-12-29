@@ -112,6 +112,8 @@ import { allowStep, domainOf, hasLine, hostOf, linesKept, linesOf, ownHosts, pre
 import { brand } from "./brand";
 import { pwa } from "./pwa";
 // (The app store: what the dock makes of its answers. Who asks is below, "the store".)
+import { resourceCandidates } from "./billing";
+import { listingTarget, storeAdd, type Choice } from "./store-add";
 import { type DockApp, type StoreCard, STORE_APP, calledBy, categoryLabel, namedOf, searchOf, storePage } from "./store";
 // (The apps on the account's home screen: one of its own settings. What the dock makes of that list.)
 import { type FileReading, CANT_APPS, added, arranged, fileSeen, frontAfter, gridList, gridOf, knownAtOnce, mayChange, removed, startCopy, watchedFile } from "./grid";
@@ -1029,7 +1031,9 @@ const show = (app: string, path: string | undefined, push: boolean, asker?: stri
             // (An address that named the app: this entry of the tab's history becomes the store's page of it, so
             // that a reload or Back never asks for the app again by itself.)
             if (!push) history.replaceState(null, "", address(STORE_APP, storePage(app)));
-            return show(STORE_APP, storePage(app), push);
+            show(STORE_APP, storePage(app), push);
+            if (asker === STORE_APP) storeInstalls.open(app);
+            return;
         }
         // NOT IN THE STORE AT ALL (or listed, and asked about first: above). WHERE THE ACCOUNT STANDS is asked of the
         // chain, once per account (a few times where it cannot be asked): ONE OF THE NETWORK'S OWN PAGES (the
@@ -1263,6 +1267,7 @@ const settingsRows = (section: SectionId | "role"): (Node | string)[] => {
         const lines = signedSwitches.now();
         const named = (app: string) => ({ name: backgroundApp(app).name, mark: mark(app, appOf(app)?.name ?? app) });
         const rows = [
+            ...storeTrustRows(),
             ...reachRows(),
             ...mediaRows(),
             ...askRows(),
@@ -1390,6 +1395,7 @@ const draw = () => {
     drawCarried();
     drawOpened();
 
+    storeInstalls.sync();
     const known = active ? appOf(active) : undefined;
     const title = active ? titles.get(active) : undefined;
     document.title = active ? `${known?.name ?? active}${title ? `: ${title}` : ""}` : settingsPage.up ? "Settings" : "Home";
@@ -1824,7 +1830,11 @@ const askStart = () => {
     list.asking();
     let asks = 0;
     void askTillAnswered(
-        () => (asks++, roles.startingGrid(CANDIDATES.map((named) => named.app))),
+        async () => {
+            asks++;
+            const provider = await billed.read();
+            return roles.startingGrid(resourceCandidates(CANDIDATES.map((named) => named.app), provider));
+        },
         () => who === as && asks < STORE_ASKS,
         (asked) => new Promise((go) => window.setTimeout(go, nextWait(asked - 1))),
     ).then((said) => {
@@ -3900,6 +3910,68 @@ const introPanel = (): (Node | string)[] => [
     ),
 ];
 
+// Only the listing in the authenticated Store frame gets a watch. Home
+// checks the Store plugin's account and app rather than trusting messages
+// from an app. Personal grants never act while using a delegated role.
+const storeInstalls = storeAdd({
+    view() {
+        if (active !== STORE_APP || !who || !settings || rolePath.length || apart !== undefined || document.hidden) return;
+        const frame = frames.get(STORE_APP);
+        const target = listingTarget(desk.routes[STORE_APP] ?? "");
+        if (frame && target) return { user: who, settings, frame, target };
+    },
+    watch: (app) => hooks.membership(app),
+    read: () => ({
+        apps: list.names(),
+        trusted: settingsNow()?.storeAdds === true,
+        ready: mayAddRemove() && !panel && !asking && !hostWanted && !wanted && !roleLeft && !link.dark(STORE_APP),
+    }),
+    write: (change) => putSettings(change),
+    prompt(target, answer) {
+        const button = (id: Choice, label: string) => {
+            const b = el("button", { id: "store-add-" + id, class: id === "once" ? "press" : "press quiet", type: "button" }, label);
+            b.addEventListener("click", (e) => {
+                if (e.isTrusted && !b.disabled) answer(id);
+            });
+            return b;
+        };
+        const once = button("once", "Allow once");
+        const always = button("always", "Always allow");
+        const cancel = button("cancel", "Not now");
+        const dialog = el("dialog", { id: "store-add", "aria-labelledby": "store-add-title", "aria-describedby": "store-add-detail" },
+            el("h2", { id: "store-add-title" }, "Allow App Store to add @" + target + " to Home?"),
+            el("p", { id: "store-add-detail" }, "Always allow adds an icon when you add an app in @appstore. You can turn this off in Settings → Apps."),
+            once, always, cancel);
+        dialog.addEventListener("cancel", (e) => {
+            e.preventDefault();
+            answer("cancel");
+        });
+        // A press intended for the Store must not also answer the prompt.
+        once.disabled = always.disabled = true;
+        document.body.append(dialog);
+        dialog.showModal();
+        const hold = window.setTimeout(() => { once.disabled = always.disabled = false; }, ASK_HOLD_MS);
+        return () => {
+            clearTimeout(hold);
+            dialog.close();
+            dialog.remove();
+        };
+    },
+});
+document.addEventListener("visibilitychange", storeInstalls.sync);
+
+const storeTrustRows = (): Node[] => {
+    if (rolePath.length) return [];
+    const on = settingsNow()?.storeAdds === true;
+    return [
+        el("div", { class: "head" }, el("span", {}, "App Store")),
+        el("button", { class: "item switch-row", type: "button", role: "switch", "aria-checked": String(on), "data-do": "store-add-trust" },
+            mark(STORE_APP, "App Store"),
+            el("div", {}, "Allow App Store to add to Home", el("small", {}, on ? "Apps you add in @appstore appear on Home automatically" : "Ask each time you add an app in @appstore")),
+            el("span", { class: on ? "switch on" : "switch", "aria-hidden": "true" })),
+    ];
+};
+
 /** "MAY REACH ME WHEN CLOSED", for each app that could: those the account decided and those whose page asked to be present (no app is on by default). */
 const reachRows = (): Node[] => {
     const now = settingsNow();
@@ -4155,6 +4227,10 @@ document.addEventListener("click", (event) => {
     if (t.dataset.changedKey !== undefined) return adoptChangedKey(t.dataset.changedKey, event.isTrusted === true);
     if (t.dataset.dismissKey !== undefined) return dismissChangedKey(t.dataset.dismissKey, event.isTrusted === true);
     switch (t.dataset.do) {
+        case "store-add-trust":
+            if (!event.isTrusted || !who || !settings || rolePath.length || !settingsPage.up || !t.closest("#settings")) return;
+            putSettings({ storeAdds: settingsNow()?.storeAdds !== true });
+            return void document.querySelector<HTMLElement>('#settings [data-do="store-add-trust"]')?.focus();
         case "store-back":
             return leaveStore();
         case "desktop":

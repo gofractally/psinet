@@ -5,6 +5,7 @@
 // page a person waits for carries neither the queries nor psio's reader.
 import { loadPrepared } from "../../../../../external/psio/js/src/pql-prepared";
 import type { Queries } from "./hooks-live";
+import membershipQuery from "./queries/appstore/membership.graphql";
 import appQuery from "./queries/appstore/app.graphql";
 import appsQuery from "./queries/appstore/apps.graphql";
 import categoriesQuery from "./queries/appstore/categories.graphql";
@@ -21,4 +22,5 @@ export const PREPARED: Queries = {
     categories: loadPrepared(categoriesQuery),
     apps: loadPrepared(appsQuery),
     app: loadPrepared(appQuery),
+    membership: loadPrepared(membershipQuery),
 };

@@ -1,0 +1,1 @@
+query($account: String!) { user app(account: $account) { mine card { account } } }

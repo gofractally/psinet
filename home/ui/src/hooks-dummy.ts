@@ -231,6 +231,7 @@ export const hooksDummy = () => {
                 return { cards: fit.slice(0, 24), more: fit.length > 24 };
             }),
         featured: watch("featured", () => cards(data.featured)),
+        membership: () => watch("app", () => false),
         app: (account) => watch("app", () => data.listing.find((c) => c.account === account) ?? null),
         categories: () => once("categories", () => [...data.categories]),
         settingsFile: watch("settingsFile", () => data.settingsFile),
