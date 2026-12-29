@@ -54,8 +54,10 @@ def digest(data):
 
 
 def recipe():
+    # Validation, documentation and host configuration changes do not
+    # invalidate the app compiler cache. Tests and provider checks run again.
     return {f: digest(Path(f).read_bytes()) for f in (
-        "psinet.lock", "tools/accounts.sh", "tools/app_package.py", "tools/playground.py")}
+        "psinet.lock", "tools/accounts.sh", "tools/app_package.py")}
 
 
 def inputs(prepare):
@@ -428,8 +430,9 @@ def main():
     started = time.monotonic()
     os.chdir(ROOT)
     os.umask(0o077)
-    require(re.fullmatch("[a-z0-9-]+[.]localhost", HOST), "use a local development host")
-    require(PORT.isdigit() and 1024 <= int(PORT) <= 65535, "invalid port")
+    require(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.localhost", HOST),
+            "use a local development host")
+    require(PORT.isascii() and PORT.isdigit() and 1024 <= int(PORT) <= 65535, "invalid port")
     os.environ.update(PSINET_HOST=HOST, PSINET_PORT=PORT)
     for var in ("PSIDK_HOME", "PSINODE_ARGS", "BOOT_KEY", "PSIBASE_TOKEN", "PSINODE_URL"):
         os.environ.pop(var, None)
@@ -438,8 +441,13 @@ def main():
     require(build or not args.rebuild, "--rebuild needs build or run")
     if start:
         require(len(os.fsencode(SOCKET)) < 104, "clone in a shorter path for the macOS Unix socket")
-        require(not SOCKET.parent.exists() and not (OUT/"boot.log").exists(), "a chain already exists here. Use verify or a fresh checkout")
+        require(not SOCKET.parent.exists() and not (OUT/"boot.log").exists(),
+                "a chain already exists here. Use verify or a fresh checkout")
     apps, pin = inputs(build)
+    if not build:
+        require(BUILD.is_file(), "run the build and tests first")
+        require(all(p.is_file() and not p.is_symlink() for a in apps for p in artifacts(a["account"])),
+                "missing or invalid build artifact")
     if build:
         run("sh", "tools/fetch.sh")
         run("sh", "tools/build.sh")
@@ -457,7 +465,6 @@ def main():
         inputs(False)
         BUILD.write_text(json.dumps(receipt, indent=2)+"\n")
     else:
-        require(BUILD.exists(), "run the build and tests first")
         previous = read(BUILD)
         require(previous["recipe"] == recipe() and previous["psibase"] == pin,
                 "the build inputs changed; run build")
