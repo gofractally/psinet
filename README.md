@@ -58,6 +58,7 @@ and which `sh tools/test-safe-remove.sh` tries on made-up folders.
 | `psibase/` | psibase at the pinned commit (a submodule) |
 | `apps/devstore/` | the Dev Store at its pinned commit (a submodule; another keeper's) |
 | `fuel/` | the billing service as the account `fuel`: psibase's own, copied, the name turned |
+| `home/` | the dock (the account `home`): psibase's own, copied, with psinet's own changes laid on it |
 | `psibase.lock` | the pin; later also the sha256 of each file of an official package set |
 | `formula.toml` | the accounts of the network, in order: account, source, pin, special acts |
 | `psinet.lock` | the files psinet fetches and never builds, each with its sha256 |
@@ -72,8 +73,9 @@ and which `sh tools/test-safe-remove.sh` tries on made-up folders.
 | `tools/image.sh` | makes an image of a test chain, and starts a chain from an image |
 | `tools/check-lock.sh` | holds a `Cargo.lock` within others: no outside crate they do not name |
 | `tools/package.sh` | makes an account of psinet's own tree into a package, for a boot: its service and, where it has one, its client plugin |
-| `tools/set-folder.py` | makes psinet's set folder: the base's packages, `Fuel`, a set of its own |
+| `tools/set-folder.py` | makes psinet's set folder: the base's packages, `Fuel`, psinet's `Home` in the place of the base's, a set of its own |
 | `tools/page-tree.sh` | makes the tree psinet's pages are compiled in: a copy of the pin with what psibase's page build has first, nothing fetched |
+| `tools/site-package.sh` | makes the package of a site psinet holds a copy of (the dock): its page compiled, every other part the pin's own package's |
 | `tools/test-fuel-package.py` | holds the package `Fuel` to what a chain needs of it, without a chain: the listing action, the page, the modules |
 | `tools/demo-fuel.sh` | shows `fuel` billing on the chain from an image, and keeps the record |
 | `tools/test-safe-remove.sh` | tries the one removal the scripts have, on made-up folders |

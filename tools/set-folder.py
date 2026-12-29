@@ -23,6 +23,14 @@
 #   - THE PACKAGES OF PSINET'S OWN TREE: each account of formula.toml that
 #     says `package = "<Name>"`, from out/packages/<Name>.psi (which
 #     tools/package.sh makes), and whatever of the base those need.
+#   - THE SITES OF PSINET'S OWN TREE, EACH IN THE PLACE OF THE BASE'S
+#     PACKAGE OF THE SAME NAME: each table `[[site]]` of formula.toml,
+#     from out/packages/<Name>.psi (which tools/site-package.sh makes).
+#     The base's package of that name is NOT copied; psinet's stands at
+#     its place in the index. It is taken only while it says of itself
+#     exactly what the base's says (the same meta.json, byte for byte:
+#     name, version, what it needs, its accounts), so that nothing else
+#     of the set changes, and only where the set needs that package.
 #   - ProdDefault.psi, MADE HERE: a package that holds only meta.json, as
 #     the base's ProdDefault does. It needs what the base's needs, and
 #     psinet's own packages besides; and it names the account `psi`. A boot
@@ -49,7 +57,10 @@
 # the handle <psibase> gives it); when the base's ProdDefault holds more
 # than meta.json; when the folder is a set folder of psinet's already; or
 # when a package of psinet's own is not of the tree psinet's commit holds
-# (its note, out/packages/<Name>.from, names the tree).
+# (its note, out/packages/<Name>.from, names the tree); or when a site of
+# psinet's own has no package of that name in the base to take the place
+# of, says something else of itself than the base's does, or is of a
+# package the set does not need.
 # Which packages a package needs is read by name. Whether the versions
 # agree is the boot's to say.
 #
@@ -80,6 +91,7 @@ SET = "ProdDefault"
 ACCOUNTS_NAMED = ["psi"]
 DESCRIPTION = ("psinet's set: the packages of psibase's ProdDefault, the package Fuel (whose "
                "account fuel bills in place of vserver), and the account psi.")
+DESCRIPTION_SITES = (" In the place of psibase's own package of the same name: psinet's %s.")
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 TOP = os.path.dirname(HERE)
@@ -206,16 +218,21 @@ def one_member_zip(name, data):
     return local + data + central + end
 
 
-def formula_packages():
-    """The accounts of formula.toml that are also made into a package:
-    (the package's name, the account, its source folder)."""
+def formula_packages(kind="account"):
+    """The tables of formula.toml of one kind that are also made into a
+    package: (the package's name, the account, its source folder).
+    `account`: an account whose service psinet builds. `site`: a site
+    psinet holds a copy of, whose package stands in the place of the
+    base's package of the same name."""
     tables, table = [], None
     with open(os.path.join(TOP, "formula.toml"), encoding="utf-8") as f:
         for line in f:
             line = line.strip()
-            if line == "[[account]]":
-                table = {}
-                tables.append(table)
+            if line.startswith("["):
+                table = None
+                if line == "[[%s]]" % kind:
+                    table = {}
+                    tables.append(table)
                 continue
             m = re.fullmatch(r'([a-z_]+)\s*=\s*"([^"]*)"', line)
             if m and table is not None:
@@ -244,12 +261,18 @@ def pinned_commit():
     refuse("psibase.lock names no pinned commit")
 
 
-def own_package(name, account, source, by_name):
-    """A package of psinet's own tree, looked at: (file, sha256, meta, tree)."""
+def own_package(name, account, source, by_name, in_place=False):
+    """A package of psinet's own tree, looked at: (file, sha256, meta, tree).
+    `in_place`: it stands in the place of the base's package of its name."""
     file = os.path.join(OUT, "packages", name + ".psi")
     note = os.path.join(OUT, "packages", name + ".from")
     first = "First: sh tools/accounts.sh %s; sh tools/package.sh %s" % (account, account)
-    if name in by_name:
+    if in_place:
+        first = "First: sh tools/site-package.sh %s" % account
+        if name not in by_name:
+            refuse("the base's folder holds no package %s: psinet's site %s has nothing to "
+                   "take the place of" % (name, account))
+    elif name in by_name:
         refuse("the base's folder holds a package %s already: it is a set folder of psinet's, "
                "not the base's" % name)
     if not os.path.isfile(file) or not os.path.isfile(note):
@@ -295,6 +318,21 @@ def make(source_given, tool):
                "to put in the set")
     own_names = {o[0]: o for o in own}
     of_set, missing = all_needed([SET], by_name)
+    # The sites of psinet's own, each in the place of the base's package.
+    placed = [(name, account) + own_package(name, account, src, by_name, in_place=True)
+              for name, account, src in formula_packages("site")]
+    for name, account, file, _, meta, _ in placed:
+        if name in own_names or name == SET:
+            refuse("formula.toml names the package %s twice" % name)
+        base_meta_of, _ = meta_text(os.path.join(source, name + ".psi"))
+        if meta != base_meta_of:
+            refuse("%s says something else of itself than the base's %s.psi does: in the place "
+                   "of the base's it would change what the set needs or makes" % (short(file), name),
+                   ["psinet's: %s" % meta, "the base's: %s" % base_meta_of])
+        if name not in of_set:
+            refuse("the base's %s does not need the package %s: psinet's would stand in the "
+                   "place of nothing in this set" % (SET, name))
+    placed_names = {p[0]: p for p in placed}
     local_roots = [e["name"] for e in entries if e.get("scope") == "local"]
     of_node, lacking = all_needed(local_roots, by_name)
     missing += lacking
@@ -313,7 +351,8 @@ def make(source_given, tool):
                % (source_given, len(by_whom)),
                ["%s (needed by %s)" % (n, ", ".join(by)) for n, by in by_whom.items()])
     taken = [e["name"] for e in entries
-             if e["name"] != SET and e["name"] in set(of_set + of_node + own_needs)]
+             if e["name"] != SET and e["name"] not in placed_names
+             and e["name"] in set(of_set + of_node + own_needs)]
 
     base_file = os.path.join(source, SET + ".psi")
     base_meta_text, members = meta_text(base_file)
@@ -352,7 +391,8 @@ def make(source_given, tool):
 
     # ---- the set's own package ----
     meta = dict(base_meta)
-    meta["description"] = DESCRIPTION
+    meta["description"] = DESCRIPTION + (
+        DESCRIPTION_SITES % ", ".join(p[0] for p in placed) if placed else "")
     meta["depends"] = list(base_meta["depends"]) + [{"name": o[0], "version": "*"} for o in own]
     meta["accounts"] = list(ACCOUNTS_NAMED)
     set_meta = json.dumps(meta, separators=(",", ":"), ensure_ascii=False)
@@ -364,7 +404,7 @@ def make(source_given, tool):
     folder = os.path.join(work, INSIDE)
     os.makedirs(folder)
     copies = [(os.path.join(source, n + ".psi"), n, by_name[n]["sha256"]) for n in taken]
-    copies += [(file, name, digest) for name, _, file, digest, _, _ in own]
+    copies += [(file, name, digest) for name, _, file, digest, _, _ in own + placed]
     for file, name, digest in copies:
         to = os.path.join(folder, name + ".psi")
         shutil.copyfile(file, to)
@@ -377,18 +417,22 @@ def make(source_given, tool):
     if meta_text(set_file) != (set_meta, ["meta.json"]):
         refuse("%s does not read back as it was written" % short(set_file))
     set_digest = sha256_of(set_file)
-    new_paths = [set_file] + [os.path.join(folder, o[0] + ".psi") for o in own]
+    new_paths = [set_file] + [os.path.join(folder, o[0] + ".psi") for o in own + placed]
     handle = handles(tool, new_paths)
     texts = []
     for e in entries:  # in the order of the base's index, the set's own package in its place
         if e["name"] == SET:
             texts.append(entry_text(set_meta, SET + ".psi", set_digest, handle[set_file]))
+        elif e["name"] in placed_names:  # psinet's, at the place of the base's
+            _, _, _, digest, placed_meta, _ = placed_names[e["name"]]
+            texts.append(entry_text(placed_meta, e["file"], digest,
+                                    handle[os.path.join(folder, e["file"])]))
         elif e["name"] in taken:
             texts.append(by_name[e["name"]]["_text"])
     for (name, _, _, digest, own_meta, _), path in zip(own, new_paths[1:]):
         texts.append(entry_text(own_meta, name + ".psi", digest, handle[path]))
     index = "[" + ",".join(texts) + "]"
-    if len(json.loads(index)) != len(taken) + len(own) + 1:
+    if len(json.loads(index)) != len(taken) + len(own) + len(placed) + 1:
         refuse("the index written does not read back as it was written")
     with open(os.path.join(folder, "index.json"), "w", encoding="utf-8") as f:
         f.write(index)
@@ -407,6 +451,9 @@ def make(source_given, tool):
                                                 len(extra))]
     note += ["own %s.psi sha256 %s (account %s, tree %s)" % (name, digest, account, tree)
              for name, account, _, digest, _, tree in own]
+    note += ["in-place %s.psi sha256 %s (account %s, tree %s), where the base has sha256 %s"
+             % (name, digest, account, tree, by_name[name]["sha256"])
+             for name, account, _, digest, _, tree in placed]
     note += ["made %s.psi sha256 %s, handle %s" % (SET, set_digest, handle[set_file]),
              "made-meta %s" % set_meta,
              "index %d entries, sha256 %s"
@@ -430,6 +477,10 @@ def make(source_given, tool):
         % (same_bytes, len(taken)))
     for name, account, _, digest, _, tree in own:
         say("psinet's own: %s.psi (the account %s, tree %s)" % (name, account, tree[:12]))
+    for name, account, _, digest, _, tree in placed:
+        say("psinet's own, IN THE PLACE OF THE BASE'S: %s.psi (the account %s, tree %s); it says "
+            "of itself what the base's says, and the base's file is not in the folder"
+            % (name, account, tree[:12]))
     say("made: %s.psi, %d bytes: the base's %d packages and %s; the account(s) %s"
         % (SET, len(set_bytes), len(base_meta["depends"]),
            ", ".join(o[0] for o in own), ", ".join(ACCOUNTS_NAMED)))

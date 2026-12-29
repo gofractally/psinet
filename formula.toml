@@ -41,6 +41,20 @@
 # tools/deploy-lines.sh makes the lines that deploy them, in this order;
 # tools/run-lines.sh runs them.
 #
+# A SITE PSINET HOLDS A COPY OF is not an account of this list: psinet
+# builds no service for it and sends no line for it. It has a table
+# `[[site]]`, at the end of this file:
+#   account  the account whose site it is (the chain has the account from
+#            its boot, made by the package)
+#   source   the folder of psinet's own tree that holds the copy
+#   package  the name of psibase's package, which psinet's keeps: in
+#            psinet's set it stands IN THE PLACE of the base's package of
+#            that name (tools/set-folder.py)
+#   place    the folder of the pinned psibase tree the copy was made from.
+#            tools/site-package.sh compiles the copy's page in the place
+#            of that folder, inside the page tree, and takes every other
+#            part of the package from the pin's own package.
+#
 # Not in this list: verify-k1, the checker of secp256k1 signatures. The
 # chain has it from its boot, put there by psibase's base package, and
 # nothing here builds another. A claim names its checker by the hash of
@@ -82,3 +96,12 @@ flags = "isPrivileged"
 bills = "yes"
 package = "Fuel"
 page = "packages/system/VirtualServer/ui"
+
+# The dock: psibase's own (the account home, package Home), copied into
+# psinet's tree, with psinet's own changes laid on the copy (home/FROM.md
+# lists them): what the dock shows of psinet's apps is psinet's to hold.
+[[site]]
+account = "home"
+source = "home"
+package = "Home"
+place = "packages/user/Home"
