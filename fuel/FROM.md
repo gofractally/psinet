@@ -167,10 +167,12 @@ no wording changed.
 
 ### What the copy brings
 
-Every call of the source's plugin: `live`, `read_again`, `fuel`, `card`,
-`statement`, `prices`, `fill`, `auto_fill`, `set_auto_fill`, `disk_cost`,
-`overview`, `bars`, `params`, `holding`, `quote`, `history`, `own_bars`,
-`keep_history`, `reserve`, `give_back`, `top_up`; its three events
+Every call of the source's plugin: `login` (the host's word of who is
+signed in; psinet's plugin had one that did nothing), and the 21 it did
+not have: `live`, `read_again`, `fuel`, `card`, `statement`, `prices`,
+`fill`, `auto_fill`, `set_auto_fill`, `disk_cost`, `overview`, `bars`,
+`params`, `holding`, `quote`, `history`, `own_bars`, `keep_history`,
+`reserve`, `give_back`, `top_up`; its three events
 (`disk_changed`, `billed`, `network`); and its two tables on the device
 (`Charge`, `AutoFill`). Above all:
 
@@ -353,9 +355,10 @@ with what serves only them (`src/test/fake-plugin.ts`,
 browser against a chain (`e2e/page.mjs`), and `DEMO.md`, a paper of a run
 on a chain of psibase's. No test of the page can be run here (the tests
 need what the build needs), and psinet takes no test it has not seen
-fail. They name the account on 11 lines (`src/lib/live.test.ts` 33,
-`src/live-page.test.tsx` 92 and 94, `src/test/fake-plugin.ts` 237,
-`e2e/page.mjs` 1, 50, 53, 97, 104, 136, 366).
+fail. Beside `DEMO.md` they name the account on 11 lines
+(`src/lib/live.test.ts` 33, `src/live-page.test.tsx` 92 and 94,
+`src/test/fake-plugin.ts` 237, `e2e/page.mjs` 1, 50, 53, 97, 104, 136,
+366).
 
 ### What the page's build takes
 
