@@ -6064,16 +6064,16 @@ const start = (account_: string | null) => {
         dropped: (why) => console.warn(`dock: ${why}`),
     });
     if (!who) {
+        // A VISITOR AT AN APP'S ADDRESS: the app's page, framed (`showVisitor`).
+        const at = parse(location.pathname, location.search, location.hash);
+        // (Kept in this tab as where they were going: if they come back with an account, new or theirs, it is here.)
+        if (at) placeForRound();
         // A visitor only follows public revisions after a credential-free profile read.
         void brand.read(null).then((accessible) => {
             if (!accessible || who) return;
             carry ??= connect();
             carry.watchSites(true);
         });
-        // A VISITOR AT AN APP'S ADDRESS: the app's page, framed (`showVisitor`).
-        const at = parse(location.pathname, location.search, location.hash);
-        // (Kept in this tab as where they were going: if they come back with an account, new or theirs, it is here.)
-        if (at) placeForRound();
         if (at) show(at.app, at.path, false);
         return;
     }
