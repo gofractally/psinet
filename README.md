@@ -74,6 +74,7 @@ and which `sh tools/test-safe-remove.sh` tries on made-up folders.
 | `tools/package.sh` | makes an account of psinet's own tree into a package, for a boot: its service and, where it has one, its client plugin |
 | `tools/set-folder.py` | makes psinet's set folder: the base's packages, `Fuel`, a set of its own |
 | `tools/page-tree.sh` | makes the tree psinet's pages are compiled in: a copy of the pin with what psibase's page build has first, nothing fetched |
+| `tools/test-fuel-package.py` | holds the package `Fuel` to what a chain needs of it, without a chain: the listing action, the page, the modules |
 | `tools/demo-fuel.sh` | shows `fuel` billing on the chain from an image, and keeps the record |
 | `tools/test-safe-remove.sh` | tries the one removal the scripts have, on made-up folders |
 | `out/` | not tracked: the caches, copies, build folders, accounts, images and the chain |
