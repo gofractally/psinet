@@ -436,7 +436,8 @@ def network_archive(meta, store, home, featured=()):
 def fingerprint(source):
     """Ignore unrelated source commits. Bind the set to its actual inputs."""
     parts = [os.path.join(TOP, file) for file in ("formula.toml", "psibase.lock", "tools/set-folder.py", APP_NAMES)]
-    parts += [os.path.join(source, "index.json")]
+    parts += [os.path.join(source, "index.json"), os.path.join(HERE, "client-sites.py"),
+              os.path.join(OUT, "client-sites", "receipt.json")]
     parts.extend(os.path.join(TOP, path) for group in SITE_ASSETS.values() for path in group.values())
     return hashlib.sha256("".join(map(sha256_of, parts)).encode()).hexdigest()
 
@@ -654,7 +655,15 @@ def make(source_given, tool):
     work = os.path.join(OUT, "tmp", "set-folder." + stamp)
     folder = os.path.join(work, INSIDE)
     os.makedirs(folder)
-    copies = [(os.path.join(source, n + ".psi"), n, by_name[n]["sha256"]) for n in taken]
+    # Replace client files only, before updating the index and package handles.
+    clients = runpy.run_path(os.path.join(HERE, "client-sites.py"))["clients"]()
+    copies = [(os.path.join(source, n + ".psi"), n, by_name[n]["sha256"]) for n in taken
+              if n + ".psi" not in clients]
+    for filename, checksum in clients.items():
+        name = filename.removesuffix(".psi")
+        if name not in taken:
+            refuse(f"missing client package {name} in the pinned base")
+        copies.append((os.path.join(OUT, "client-sites", filename), name, checksum))
     copies += [(file, name, digest) for name, _, file, digest, _, _ in own + placed]
     for file, name, digest in copies:
         to = os.path.join(folder, name + ".psi")
@@ -663,13 +672,13 @@ def make(source_given, tool):
             refuse("the copy %s is not the file it was copied from (what was written stays "
                    "in %s)" % (short(to), short(work)))
     augmented = {}
-    for name in [*SITE_ASSETS, "Tokens", "AppStore"]:
+    for name in [*SITE_ASSETS, "Tokens", "AppStore", "Accounts"]:
         if name not in taken:
             refuse(f"cannot attach assets to absent base package {name}")
         path = os.path.join(folder, name + ".psi")
         if name in SITE_ASSETS:
             add_site_assets(path, SITE_ASSETS[name])
-        else:
+        elif name in ("Tokens", "AppStore"):
             tokens_metadata(path, name)
         meta, _ = meta_text(path)
         augmented[name] = entry_text(meta, name + ".psi", sha256_of(path), handles(tool, [path])[path])
@@ -724,6 +733,7 @@ def make(source_given, tool):
              for name, account, _, digest, _, tree in placed]
     note += [f"added to {name}.psi: {', '.join(sorted(assets))}"
              for name, assets in SITE_ASSETS.items()]
+    note += [f"Client inputs {name} sha256 {checksum}" for name, checksum in clients.items()]
     note += [f"Tokens display name from {APP_NAMES}: Tokens.psi listing and AppStore.psi defaults"]
     note += ["made %s.psi sha256 %s, handle %s" % (SET, set_digest, handle[set_file]),
              "made-meta %s" % set_meta,
@@ -790,6 +800,7 @@ def check():
     index_digest = sha256_of(os.path.join(folder, "index.json"))
     if f"index {len(entries)} entries, sha256 {index_digest}" not in lines:
         wrong.append("the index differs from its build receipt")
+    runpy.run_path(os.path.join(HERE, "client-sites.py"))["clients"]()
     base = read_index(source)[2]
     expected = sdk_packages(base)
     for kind in ("account", "site", "page"):

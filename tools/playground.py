@@ -80,6 +80,10 @@ def inputs(prepare):
     require(apps, "empty Playground profile")
     pin = tomllib.loads(Path("psibase.lock").read_text())["pin"]["commit"]
     modules = {"psibase": pin}
+    for client in formula["client"]:
+        src = client["source"]
+        require(src in links, f"missing client source {src}")
+        modules[src] = links[src]
     for a in apps:
         name, src = a["account"], a["source"]
         require(re.fullmatch("[a-z][a-z0-9-]*", name) and re.fullmatch("apps/[a-z0-9-]+", src),
@@ -675,13 +679,15 @@ def main():
         run("sh", "tools/build.sh")
     run("sh", "tools/check-outputs.sh")
     packages = network_packages(pin, build)
+    # Use the app clients with the base's system services and current interfaces.
+    clients = runpy.run_path(str(ROOT/"tools/client-sites.py"))["clients"](build)
     if build:
         build_apps(apps, args.jobs, args.rebuild)
     require(SDK.is_file() and digest(SDK.read_bytes()) == digest(
             (OUT/"sdk/psidk-0.2.0-preview-macos-arm64/psidk").read_bytes()), "SDK version mismatch")
     report = validate(apps, pin, packages)
     receipt = {"psinet": git("rev-parse", "HEAD"), "psibase": pin, "recipe": recipe(),
-               "apps": report, "packages": packages}
+               "apps": report, "packages": packages, "clients": clients}
     if build:
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
             for name, count in pool.map(suite, apps):
@@ -690,7 +696,7 @@ def main():
         BUILD.write_text(json.dumps(receipt, indent=2)+"\n")
     else:
         previous = read(BUILD)
-        require(previous["recipe"] == recipe() and previous["psibase"] == pin,
+        require(previous["recipe"] == recipe() and previous["psibase"] == pin and previous.get("clients") == clients,
                 "the build inputs changed; run build")
         for name, item in report.items():
             item["passed"] = previous["apps"][name]["passed"]

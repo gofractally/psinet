@@ -173,3 +173,21 @@ python3 -I tools/test-playground.py
 python3 -I tools/test-restore-app.py
 sh tools/test-safe-remove.sh
 ```
+
+## Accounts and Tokens clients
+
+The app gitlinks select the clients for account pictures and token images.
+The pinned base has additional account publication and fuel billing methods.
+To keep them, the build applies just the app changes since each reviewed
+`[[client]]` revision in `formula.toml` to a disposable build tree. It builds
+both client plugins and the Tokens UI. The node, services, CLI modules and
+the Psibase checkout stay unchanged. A shallow clone may need one initial
+fetch of the two starting revisions. Run `python3 -I tools/client-sites.py`
+after preparing the page tree and building Fuel if assembling by hand.
+`tools/playground.py build` already includes that step. A changed base or
+app revision invalidates the cached packages. Resolve any patch conflicts
+in the relevant app and review the two base interfaces before advancing pins.
+
+Only Accounts contains the drawing and robot artwork. The Tokens client
+chooses registered icons first and asks Accounts to draw missing faces in
+batches. The publisher cannot force a fetch of an unaccepted token's icon.
