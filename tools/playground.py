@@ -341,7 +341,7 @@ def verify(apps, report, pin):
     public = run("curl", "-q", "-fsS", "--max-time", "10", "--noproxy", "*",
                  "--cacert", authority/"ca.pem", "--resolve", f"home.{HOST}:{PORT}:127.0.0.1",
                  f"https://home.{HOST}:{PORT}/common/chainid", stdout=subprocess.PIPE)
-    require(json.loads(public).lower() == network, "HTTPS and local socket refer to different chains")
+    require(json.loads(public.stdout).lower() == network, "HTTPS and local socket refer to different chains")
     require(json.loads(request("x-signup", "/status"))["open"], "local signup closed")
     for app in apps:
         name = app["account"]
