@@ -248,7 +248,7 @@ const PARTS = [
 
 await step("the landing page shows every part with its heading, each arriving as it is scrolled to", async () => {
     const bar = await words("#landing nav");
-    for (const entry of [root.replace(/:\d+$/, ""), "Why Psinet", "Signing", "Competitors", "How it works", "Log in", "Sign up"])
+    for (const entry of ["Psinet", "Why Psinet", "Signing", "Competitors", "How it works", "Log in", "Sign up"])
         check(bar.includes(entry), `the bar lacks "${entry}": ${bar}`);
     check((await words("#landing h1")) === "Psinet: the whole app on every node", `the page's heading is "${await words("#landing h1")}"`);
     const order = await page.evaluate(() => [...document.querySelectorAll("#landing main > section")].map((s) => (s.id ? `#${s.id}` : `.${s.className}`)));

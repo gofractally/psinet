@@ -129,6 +129,31 @@ class TestNetwork(unittest.TestCase):
                             else:
                                 self.assertEqual(raw.splitlines()[0], b"# Tokens")
 
+    def test_front_page_is_deterministic_public_and_has_no_services(self):
+        build = runpy.run_path(str(TOOLS/"landing.py"))["package"]
+        with tempfile.TemporaryDirectory() as tmp:
+            site = Path(tmp)/"dist"
+            site.mkdir()
+            for f in ("index.html", "signing.html", "psinet.png", "robots.txt", "_csp"):
+                (site/f).write_bytes((f+"\n").encode()*100)
+            dest = Path(tmp)/"Www.psi"
+            build(site, dest)
+            original = dest.read_bytes()
+            build(site, dest)
+            self.assertEqual(original, dest.read_bytes())
+            with ZipFile(dest) as z:
+                meta = json.loads(z.read("meta.json"))
+                self.assertEqual(meta["accounts"], ["www"])
+                self.assertEqual(meta["services"], [])
+                self.assertEqual(json.loads(z.read("script/postinstall.json")),
+                                 [dict(sender="www", service="http", method="setPublic", data={"isPublic": True})])
+                self.assertEqual(z.read("site/www/_csp"), (site/"_csp").read_bytes())
+                self.assertEqual(z.read("site/www/robots.txt"), (site/"robots.txt").read_bytes())
+                self.assertIn("site/www/index.html.br", z.namelist())
+            (site/"_csp").unlink()
+            with self.assertRaisesRegex(SystemExit, "_csp"):
+                build(site, dest)
+
     def test_network_sets_resources_at_boot(self):
         make = runpy.run_path(str(TOOLS/"set-folder.py"))["network_archive"]
         with tempfile.TemporaryDirectory() as tmp:
