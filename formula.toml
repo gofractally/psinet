@@ -22,6 +22,11 @@
 #   bills    (only where it is so) "yes": the lines tell Transact that this
 #            account is the billing service (transact.setBillingService,
 #            sent as `transact`). One account at most.
+#   lists    (only where it is so) "yes": the account's last line lists
+#            the app in the store (`psibase files list`, sent by the
+#            account itself: appstore.list with the folder it deployed and
+#            the words of the folder's profile.json). Left out, no such
+#            line is made unless tools/deploy-lines.sh is run with --list.
 #   package  (only where it is so) the name of the package the account's
 #            service is also made into, for a boot (tools/package.sh):
 #            out/packages/<Name>.psi. Only for a folder of psinet's own

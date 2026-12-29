@@ -4,6 +4,8 @@
 #
 #   tools/deploy-lines.sh                every account of formula.toml
 #   tools/deploy-lines.sh <account>...   those accounts, in the order of the formula
+#   tools/deploy-lines.sh --list ...     and, for each, the line that lists the
+#                                        app in the store (below)
 #
 # A LINE is a program and its arguments with one space between them, and
 # nothing else: no quote, no variable, no word of a shell. A person can read
@@ -35,6 +37,19 @@
 #       The line goes when the deploy registers the schema itself. The
 #       action is a file because a line holds no quote: this script writes
 #       it, from the folder, when it makes the lines.
+#
+# ONE LINE MORE, THE ACCOUNT'S OWN, OFF UNLESS IT IS ASKED FOR: by the
+# account's table in the formula (lists = "yes") or, for every account of
+# the run, by --list. It is the account's last line:
+#
+#   psibase files list out/accounts/<account> --sender <account> ...
+#       THE APP LISTS ITSELF IN THE STORE: the action appstore.list, sent by
+#       the app's own account, with the folder it has deployed as its site
+#       and the three words of the folder's profile.json (name, summary,
+#       category). The tool refuses a folder that is not what the account
+#       has deployed, so the line comes after the deploy. An account whose
+#       folder holds no profile.json gets no such line: asked for, it is
+#       refused here, and no line is written.
 #
 # THREE ACTS THAT ARE NOT THE ACCOUNT'S OWN, each only where the formula
 # says so, each an action in a file of out/deploy.actions/ as the schema's
@@ -105,14 +120,14 @@ tool=out/cache/$pin/rust/release/psibase
 node="--api http://$host/ --proxy unix:out/chain/psinet-first/socket"
 
 # The tables of the formula, a line each: account, new, pin, source, flags,
-# bills ("-" for what a table does not say).
+# bills, lists ("-" for what a table does not say).
 tables() {
     awk '
         function word(text) { return text == "" ? "-" : text }
         function out() {
             if (seen) print word(account), word(new), word(pin), word(source), word(flags),
-                word(bills)
-            account = new = pin = source = flags = bills = ""
+                word(bills), word(lists)
+            account = new = pin = source = flags = bills = lists = ""
         }
         /^\[\[account\]\]/ { out(); seen = 1; next }
         /^\[/ { out(); seen = 0; next }
@@ -127,6 +142,7 @@ tables() {
             if (key == "source") source = value
             if (key == "flags") flags = value
             if (key == "bills") bills = value
+            if (key == "lists") lists = value
         }
         END { out() }' "$formula"
 }
@@ -145,6 +161,11 @@ act() { # <the service, which is the sender too> <method> <the members of its da
     printf '[{"sender":"%s","service":"%s","method":"%s","data":{%s}}]\n' "$1" "$1" "$2" "$3"
 }
 
+list_all=0
+if [ "${1:-}" = --list ]; then
+    list_all=1
+    shift
+fi
 asked="$*"
 found=0
 mkdir -p "$top/out" || refuse "could not make $top/out"
@@ -154,7 +175,7 @@ mkdir -p "$top/out" || refuse "could not make $top/out"
 [ ! -e "$lines" ] || mv "$lines" "$lines.before" ||
     refuse "could not move the lines of the run before aside ($lines.before)"
 : > "$lines.part" || refuse "could not write $lines.part"
-while read -r account new at_pin source flags bills; do
+while read -r account new at_pin source flags bills lists; do
     [ -n "$account" ] || continue
     wanted "$account" || continue
     found=$((found + 1))
@@ -243,6 +264,17 @@ while read -r account new at_pin source flags bills; do
         -) ;;
         *) refuse "formula.toml: bills = \"$bills\" for $account; it is \"yes\" or left out" ;;
     esac
+    # The app lists itself in the store: only where it is asked for.
+    case $lists in
+        yes | -) ;;
+        *) refuse "formula.toml: lists = \"$lists\" for $account; it is \"yes\" or left out" ;;
+    esac
+    if [ "$lists" = yes ] || [ "$list_all" = 1 ]; then
+        [ -f "$top/out/accounts/$account/profile.json" ] ||
+            refuse "out/accounts/$account holds no profile.json (the name, the summary and" \
+                "the category the store lists an app by): no line lists $account"
+        echo "$tool files list out/accounts/$account --sender $account $node"
+    fi
 done >> "$lines.part" << END_OF_TABLES
 $(tables)
 END_OF_TABLES
