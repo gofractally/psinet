@@ -8,6 +8,8 @@
 #   tools/boot.sh --with <file> <set> ...         the set, and one package
 #                                                 more IN THE BOOT
 #   tools/boot.sh --set-folder <set> ...          from PSINET'S SET FOLDER
+#   tools/boot.sh --set-folder --signup <set> ... the same, and SIGN-UP
+#                                                 OPENED at the end
 #   tools/boot.sh stop                            either kind
 #
 #   <set>      the package set the chain is booted with (Minimal, ...)
@@ -44,6 +46,17 @@
 # package as a file (`--with <the cache's AuthAny.psi>`) it boots, as a
 # test chain whose accounts are anybody's. (The other way is a key,
 # BOOT_KEY, which psibase's script describes.)
+#
+# SIGN-UP OPENED (--signup, after --set-folder and before the set). psinet's
+# chain is billed by `fuel`, which names no token at the boot, so psibase's
+# boot script leaves sign-up closed there. With --signup the boot ends with
+# psinet's own order, tools/signup.sh: the token psi, fuel for the accounts
+# that send, billing switched on, and sign-up opened by psibase's own
+# script with its development provider (`--dev-provider`: anybody who asks
+# is given an account; for a chain on this machine). PSINET_SIGNUP, where
+# it is set, is more arguments for that script, split at spaces (a
+# provider's settings, the limits). ONE COMMAND THEN ENDS WITH SIGN-UP
+# OPEN ON A TEST CHAIN. tools/signup.sh says every step.
 #
 # THE EDITED TREE (--edited). The cache is out/cache/edited/, which
 # `tools/build.sh --edited` fills from psibase/ as it stood; it is used only
@@ -210,7 +223,8 @@ if [ "${1:-}" = stop ]; then
     exit 0
 fi
 
-usage="usage: boot.sh [--edited] [--with <file>]... [--set-folder] <set> [<package>...]"
+usage="usage: boot.sh [--edited] [--with <file>]... [--set-folder [--signup]] <set>"
+usage="$usage [<package>...]"
 usage="$usage   |   boot.sh stop"
 edited=0
 if [ "${1:-}" = --edited ]; then
@@ -241,6 +255,13 @@ if [ "${1:-}" = --set-folder ]; then
     own_set=1
     shift
     [ "$edited" = 0 ] || refuse "--set-folder is not for a chain of the edited tree"
+fi
+open_signup=0
+if [ "${1:-}" = --signup ]; then
+    open_signup=1
+    shift
+    [ "$own_set" = 1 ] || refuse "--signup goes with --set-folder, before it: on a chain of" \
+        "psibase's own sets psibase's boot script opens sign-up itself"
 fi
 set_name=${1:?$usage}
 shift
@@ -422,6 +443,13 @@ elif checkers=$(PSICL_HOME="$top/out/tmp/psicl" "$cache/rust/release/psicl" \
 else
     say "psicl DID NOT READ the chain's key checkers (out/boot.log says why)"
     failed=$((failed + 1))
+fi
+# psinet's own order of opening sign-up, where it was asked for.
+if [ "$open_signup" = 1 ]; then
+    sh "$here/signup.sh" --dev-provider ${PSINET_SIGNUP:-} || {
+        say "SIGN-UP WAS NOT OPENED (tools/signup.sh said why)"
+        failed=$((failed + 1))
+    }
 fi
 say "node $pid, a chain of $of, in $chain. To stop and remove it: sh tools/boot.sh stop"
 [ "$failed" -eq 0 ] || exit 1
