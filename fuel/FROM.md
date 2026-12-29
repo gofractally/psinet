@@ -21,8 +21,8 @@ is and what bringing it across takes.
   the service (`packages/system/Cargo.lock`) does not differ either. So
   nothing was brought over, and the copy is the source of the pin as much
   as of the commit above.
-- **The pin now:** `667421352818a4148d87aa33d0eacd1963769065` (28 Dec
-  2026). Between `8c1d08e9fd` and it NOTHING under
+- **The pin after it:** `667421352818a4148d87aa33d0eacd1963769065` (28
+  Dec 2026). Between `8c1d08e9fd` and it NOTHING under
   `packages/system/VirtualServer` differs: not a file of `service`,
   `client-plugin`, `cli-view`, `listing`, `site-settings`, `ui` or
   `plugin` (`git -C psibase diff --stat 8c1d08e9fd 6674213528 --
@@ -30,21 +30,38 @@ is and what bringing it across takes.
   its services, the crates the copies link (`rust/psibase`,
   `rust/psibase_client_plugin`, `rust/psibase_service`,
   `rust/psibase_macros`), `rust/cargo-psibase` and `external` do not
-  differ either. So nothing was brought across for this move, and every
-  copy told below is the source of this pin as much as of the commit its
-  own section names. Run again at this pin: the three lock checks, the
+  differ either. So nothing was brought across for that move, and every
+  copy told below is the source of that pin as much as of the commit its
+  own section names. Run again at that pin: the three lock checks, the
   plugin's 46 tests and the view's 19.
-- **Followed since, one commit of the source:** psibase's
+- **The pin now:** `7c5cb13a14bc1841c935dbe57b0d503233a7c828` (28 Dec
+  2026). Between `6674213528` and it `packages/system/VirtualServer`
+  differs in five files (`git -C psibase diff --stat 6674213528
+  7c5cb13a14 -- packages/system/VirtualServer`): two that are copied,
+  `service/src/lib.rs` and `service/src/tx_cache/balance_cache.rs`; and
+  three that are not, two of the service's tests (`tests/chain.rs`,
+  `tests/credit.rs`) and its C++ header. Nothing of `client-plugin`,
+  `cli-view`, `listing`, `site-settings` or `ui` differs, nor of
+  `rust/psibase_service`, `rust/psibase_macros`, `rust/cargo-psibase`,
+  `rust/app-build` or `external`. What does differ beside the service:
+  psibase's two locks for its services (one line more in the one, 35 in
+  the other), `rust/psibase` (a file for the service `invite`, new, and
+  its line in `services/mod.rs`) and `rust/psibase_client_plugin` (one
+  app more in its list). Run again at this pin: the three lock checks
+  (each lock of the copies within psibase's own at the pin), the
+  plugin's 46 tests and the view's 19.
+- **Brought across for this move, one commit of the source:** psibase's
   `231f3989aa960e941042826dda448b4b39b0152a` ("Billing: a reserve pays for
-  the bytes of the transaction billed to it"), which comes after the pin
-  above. WHY: with the charge as the copy had it, the size of a
-  transaction was charged to the payer's own fuel whatever reserve the
-  transaction was billed to; a transaction a credential signs is billed
-  to a reserve of `cred-sys`, which holds no fuel of its own, so on a
-  chain `fuel` bills it was refused at its end ("cred-sys has insufficient
-  resource balance") and no invite could be used. WHAT WAS TAKEN: that
-  commit's change to two files, applied to the copy as the commit has it
-  (its patch for the two, by `git apply`):
+  the bytes of the transaction billed to it"), which the pin holds: the
+  whole of what differs in `lib.rs` between the two pins is that
+  commit's change to it. WHY: with the charge as the copy had it, the
+  size of a transaction was charged to the payer's own fuel whatever
+  reserve the transaction was billed to; a transaction a credential
+  signs is billed to a reserve of `cred-sys`, which holds no fuel of its
+  own, so on a chain `fuel` bills it was refused at its end ("cred-sys
+  has insufficient resource balance") and no invite could be used. WHAT
+  WAS TAKEN: that commit's change to two files, applied to the copy as
+  the commit has it (its patch for the two, by `git apply`):
   - `lib.rs`, `endTransaction`: the size is charged where the time and
     the disk are, `bill_rate_limited(Net, user, sub.clone(), ...)` where
     it was `None`, and the comment above the charge is that commit's;
@@ -54,14 +71,14 @@ is and what bringing it across takes.
   The commit's other two files are tests of the service
   (`tests/credit.rs`, `tests/chain.rs`); the tests are not copied and
   stand in the source. The commit adds 13 lines to `lib.rs` above the one
-  place the table below names after them: what the table has at
-  1634-1635 is at 1647-1648 of that commit's file, and the other lines of
-  the table stand where they stood.
+  place the table below names after them (1647-1648 of the pin's file,
+  which were 1634-1635); the other lines of the table stand where they
+  stood.
 - **Not copied with the service:** `src/tests` (the service's tests) and
   `service/cpp`. The package's other folders are told below.
 
 To compare the copy with its source, from the top of psinet, with
-`psibase/` at either commit:
+`psibase/` at the pin:
 
     diff -r psibase/packages/system/VirtualServer/service/src fuel/service/src
 
@@ -69,12 +86,12 @@ It prints the changes listed below and `Only in ...: tests`, nothing else.
 
 ## Every change in the sources
 
-Line numbers are the source's (psibase's file).
+Line numbers are the source's (psibase's file at the pin).
 
 | file | lines | change |
 |---|---|---|
 | `lib.rs` | 277 | the service macro: `name = "vserver"` is `name = "fuel"` |
-| `lib.rs` | 1634-1635 | `#[cfg(test)] mod tests;` is gone: the tests were not copied |
+| `lib.rs` | 1647-1648 | `#[cfg(test)] mod tests;` is gone: the tests were not copied |
 | `lib.rs` | 66, 510, 692 | comments: the escrow `vserver.<account>.fuel` is `fuel.<account>.fuel` |
 | `lib.rs` | 517, 693 | comments: the library's `fees_address` and `fuel_address` are named as this crate's own (`crate::fuel::...`) |
 | `fuel.rs` | 20-21 | the import from `psibase::services::virtual_server` no longer takes `commission_address`, `fees_address`, `fuel_address`; it takes `res_sub_tag` and the four kinds |
@@ -237,19 +254,26 @@ The source has the same three in its older plugin, which is not here
 60, 88 and 327), the two acts taken from the app `config` alone. psinet's
 three are not a copy of those.
 
-### What does not work on a chain at this pin
+### The refill on a chain at this pin
 
 The refill is the wallet's transfer, and the wallet's plugin answers
-`refuel` and `first_fuel` to one app only, which it names itself
-(`packages/user/Tokens/client-plugin/src/plugin.rs` of the pin, 5677-5750:
-"fuel is refilled by the network's resource app only"). That app is
-`vserver`. So on a chain of this pin, asked by `fuel`: `first_fuel` is
-refused and the level starts at nothing unless one is chosen on the device;
-`refuel` is refused, so `top_up` adds nothing and `fill` and a `reserve`
-that needs more fuel fail in the wallet's words. And the terminal client
-asks `top_up` of the app `PSICL_FUEL_APP` names, which is `vserver` where
-the variable is not set (`rust/psicl/src/driver.rs` of the pin, 2423-2427).
-Neither is psinet's to change. No chain was run with this plugin's refill.
+`refuel` and `first_fuel` to one app only: the service the chain names
+as billing. It names no account itself: it asks the chain at each call
+(`packages/user/Tokens/client-plugin/src/plugin.rs` of the pin, 853-881
+`billing_app_only`; `refuel` 5748-5758, `first_fuel` 5802-5810: "fuel is
+refilled by the service that bills on this network only"). At the pins
+before, that plugin named `vserver` and refused `fuel`; at this pin, on
+a chain Transact says `fuel` bills, `fuel` is the app it answers. READ,
+not run: no chain was run with this plugin's refill, and no browser
+opened it.
+
+The terminal client is as it was (`rust/psicl` does not differ between
+the two pins): it asks `top_up` of the app `PSICL_FUEL_APP` names, which
+is `vserver` where the variable is not set and nobody where it is empty
+(`rust/psicl/src/driver.rs` of the pin, 2422-2428); it does not ask the
+chain. The browser's side does: there the broker asks its host who bills
+(`rust/psibase_broker/src/broker.rs` of the pin, 193-202, `who_bills`).
+Neither is psinet's to change.
 
 ### Its lock
 

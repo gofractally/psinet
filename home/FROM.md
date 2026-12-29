@@ -12,6 +12,13 @@ network wants its dock to show of its own apps is the network's to hold.
   was made, 28 Dec 2026): the whole folder, 291 files, each at the same
   path under `home/`, byte for byte, the one file that may be run
   (`ui/downloads/publish.sh`) with its mode.
+- **The pin now:** `7c5cb13a14bc1841c935dbe57b0d503233a7c828` (28 Dec
+  2026). Between the two commits NOTHING under `packages/user/Home`
+  differs (`git -C psibase diff --stat 6674213528 7c5cb13a14 --
+  packages/user/Home` prints nothing), nor under `packages/user/CommonApi`,
+  whose library the page is compiled with. So nothing was brought across
+  for this move, and the copy is the source of this pin as much as of the
+  commit above.
 - **Not copied:** nothing of that folder.
 - **psinet's own file here:** this one.
 - **Why here:** psibase gives the base's dock, and a network may put its
