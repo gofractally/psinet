@@ -529,8 +529,14 @@ def check_catalog(apps):
             tomllib.loads(Path("formula.toml").read_text())["store"]["featured"], "wrong featured apps")
     for account, title in (("ex", "Exchange"), ("fuel", "Fuel"), ("tokens", "Tokens"),
                            ("activity", "Activity"), ("relay", "Psibase Relay"),
-                           ("git", "Git"), ("github", "GitHub")):
+                           ("git", "Git"), ("github", "GitHub"), ("teams", "Teams")):
         require(cards.get(account, {}).get("name") == title, f"unexpected Store name for {account}")
+    # A legacy build can have the right Store title and an incompatible wire format.
+    schema = (ROOT/"apps/teams/site/message-schema").read_bytes()
+    require(len(schema) >= 25 and int.from_bytes(schema[8:12], "little") == 3
+            and schema[20:25] == b"teams", "expected TeamsWire v3 for @teams")
+    require(request("teams", "/message-schema") == schema,
+            "served TeamsWire does not match the pinned Teams source")
     icons = {}
     screenshots = 0
     for account, path in expected.items():
@@ -545,7 +551,7 @@ def check_catalog(apps):
     helpers = runpy.run_path(str(ROOT/"tools/set-folder.py"))["SITE_ASSETS"]["CommonApi"]
     for item, path in helpers.items():
         url = item.removeprefix("site/common-api")
-        for name in ("forum", "teamlab", "chat"):
+        for name in ("forum", "teams", "chat"):
             require(request(name, url) == (ROOT/path).read_bytes(), f"wrong resource at {name}{url}")
     print(f"Store: {len(cards)} listings, {len(icons)} icons and {screenshots} screenshots matched and shared helpers verified")
     return icons

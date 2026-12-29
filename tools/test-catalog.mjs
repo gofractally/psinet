@@ -11,7 +11,7 @@ await needsNewAccounts("psinet-catalog");
 const p = await person();
 const { page } = p;
 const name = "ps" + rand();
-const apps = ["activity", "relay", "btcrelay", "ethrelay", "git", "github", "chat", "ex", "forum", "teamlab", "pside"];
+const apps = ["activity", "relay", "btcrelay", "ethrelay", "git", "github", "chat", "ex", "forum", "teams", "pside"];
 const icons = [
     "ai", "appstore", "auth-multi", "civility", "config", "contacts", "devstore",
     "fuel", "invite", "ipfs", "oply", "tokens", "verify-384", ...apps,
@@ -166,7 +166,7 @@ async function ready(app) {
                 case "ex": return has("#firstmarket")?.textContent === "New market" || !!has("#app[data-ntab]");
                 case "chat": return !!has('[data-testid="gate-setup"]');
                 case "forum": return !!has("a[href='/new']") && (!!has('[data-testid="community-card"]') || document.body.innerText.includes("No communities yet."));
-                case "teamlab": return !!has("#app:not([aria-busy])") && !!has("#have-invitation");
+                case "teams": return !!has("#app:not([aria-busy])") && !!has("#have-invitation");
                 case "git": return !!has("#status:not(.error)") && has("#status").textContent.includes("No repositories yet");
                 case "github": return !!has("#content #connection #heading");
                 case "activity": return !!has("#app .list") && has("h1")?.textContent === "Sent from this browser";

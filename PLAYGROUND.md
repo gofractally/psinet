@@ -175,7 +175,7 @@ psibase install --reinstall -z 11 -a "$PSINET_URL" "$package"
 ## Coverage
 
 The sixteen SDK apps are Dev Store, AI, Civility, Veil, Contacts, Chat, Coinopoly,
-Exchange (`@ex`), Forum, Teams Lab (`@teamlab`), Git, GitHub, PsiDE, Activity,
+Exchange (`@ex`), Forum, Teams (`@teams`), Git, GitHub, PsiDE, Activity,
 Bitcoin Relay and Ethereum Relay. The Store features
 Chat and PsiDE. Exchange installs its transaction, query and index services.
 A new chain has no markets. Verification reads the public configuration and

@@ -290,7 +290,7 @@ many files of the cache are the official ones, and refuses the others only with 
 | `[[catalog.account]]` | Allow explicit trial builds outside the boot set. |
 
 The SDK apps are Dev Store, AI, Civility, Veil, Contacts, Chat, Coinopoly,
-Exchange (`@ex`), Forum, Teams Lab (`@teamlab`), Git, GitHub, PsiDE, Activity,
+Exchange (`@ex`), Forum, Teams (`@teams`), Git, GitHub, PsiDE, Activity,
 Bitcoin Relay and Ethereum Relay. The `[store]` entry
 selects Chat and PsiDE as featured apps from the listings installed at boot.
 Home ships the Psinet mark for first paint. The same mark and the network
