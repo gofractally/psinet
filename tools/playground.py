@@ -63,11 +63,15 @@ def inputs(prepare):
             "start with a clean checkout, including submodules")
     formula = tomllib.loads(Path("formula.toml").read_text())
     apps = formula["playground"]["account"]
-    for app in formula["account"] + apps + formula["catalog"]["account"]:
+    declared = formula["account"] + apps + formula["catalog"]["account"]
+    require(len(set(a["account"] for a in declared)) == len(declared), "duplicate profile account")
+    links = {p: info.split()[2] for row in git("ls-tree", "-r", "HEAD", "apps").splitlines()
+             for info, p in [row.split("\t", 1)] if info.startswith("160000 ")}
+    for app in declared:
         src = app["source"]
         if src.startswith("apps/"):
-            require(git("rev-parse", "HEAD:" + src) == app["pin"], f"stale pin for {src}")
-    require(apps and len({a["account"] for a in apps}) == len(apps), "empty or duplicate accounts")
+            require(links.get(src) == app["pin"], f"stale pin for {src}")
+    require(apps, "empty Playground profile")
     pin = tomllib.loads(Path("psibase.lock").read_text())["pin"]["commit"]
     modules = {"psibase": pin}
     for a in apps:
@@ -243,6 +247,91 @@ def binary(pin):
     return OUT / "cache" / pin / "rust/release/psibase"
 
 
+def published_folder(name):
+    """A path of someone's files and the folder the account serves can differ."""
+    conn = LocalHTTP(name+"."+HOST)
+    try:
+        conn.request("GET", "/psibase.json", headers={"Accept-Encoding": "br"})
+        reply = conn.getresponse()
+        reply.read()
+        cid = reply.getheader("Psibase-Site-Version")
+        require(reply.status == 200 and cid, f"{name}: missing published folder id")
+        return cid
+    finally:
+        conn.close()
+
+
+def verify_files(name, package, psibase):
+    """Match each physical site member of a prepared .psi to the published Files tree."""
+    prefix = f"site/{name}/"
+    expected = {}
+    folders = {}
+    with zipfile.ZipFile(package) as archive, tempfile.TemporaryDirectory(dir=OUT, prefix="files-") as tmp:
+        files = []
+        for entry in archive.infolist():
+            if not entry.filename.startswith(prefix) or entry.is_dir():
+                continue
+            physical = entry.filename[len(prefix):]
+            logical = physical.removesuffix(".br")
+            parts = logical.split("/")
+            require(not set(parts).intersection({"", ".", ".."}) and logical not in expected,
+                    f"{name}: invalid or duplicate file {logical}")
+            for i, part in enumerate(parts):
+                folders.setdefault("/".join(parts[:i]), set()).add(part)
+            expected[logical] = {"size": entry.file_size, "encoding": "br" if logical != physical else ""}
+            # Keep the stored bytes, including Brotli wrapping. Never extract an archive path.
+            path = Path(tmp) / str(len(files))
+            path.write_bytes(archive.read(entry))
+            files.append(path)
+        require("psibase.json" in expected, f"{name}: no packaged site manifest")
+        # The stock CLI computes the correct UnixFS id for both single and multi-chunk files.
+        names = list(expected)
+        for start in range(0, len(files), 256):
+            batch = files[start:start+256]
+            lines = run(psibase, "files", "id", *batch, stdout=subprocess.PIPE, text=True).stdout.splitlines()
+            require(len(lines) == len(batch), f"{name}: incomplete file IDs")
+            for path, line in zip(batch, lines):
+                cid, _, printed = line.partition("  ")
+                require(printed == str(path) and cid, f"{name}: invalid file ID result")
+                expected[names[int(path.name)]]["handle"] = cid
+
+    def walk(path, cid):
+        remaining = folders.get(path, set()).copy()
+        cursor = ""
+        while True:
+            here = json.dumps("/site/" + path if path else "/site")
+            query = ('{folder(account:' + json.dumps(name) + ',path:' + here +
+                     ',first:100,after:' + json.dumps(cursor) + ')'
+                     '{id count entries{name kind size handle encoding} hasNextPage endCursor}}')
+            response = json.loads(request("ipfs", "/graphql", query.encode()))
+            page = (response.get("data") or {}).get("folder") if not response.get("errors") else None
+            require(page and page["id"] == cid and page["count"] == len(folders[path]),
+                    f"{name}: wrong or missing Files folder {path!r}")
+            for row in page["entries"]:
+                child = row["name"]
+                full = path + "/" + child if path else child
+                require(child in remaining, f"{name}: extra or repeated entry {full}")
+                remaining.remove(child)
+                if row["kind"] == "folder":
+                    require(full in folders and full not in expected, f"{name}: unexpected folder {full}")
+                    walk(full, row["handle"])
+                else:
+                    actual = {k: row[k] for k in ("size", "encoding", "handle")}
+                    require(row["kind"] == "file" and actual == expected.get(full),
+                            f"{name}: file mismatch {full} {actual} vs {expected.get(full)}")
+            if not page["hasNextPage"]:
+                require(not remaining, f"{name}: missing {path}: {sorted(remaining)}")
+                return
+            require(page["entries"] and page["endCursor"] == page["entries"][-1]["name"],
+                    f"{name}: bad cursor at {path}")
+            cursor = page["endCursor"]
+
+    root = published_folder(name)
+    walk("", root)
+    require(root == published_folder(name), f"{name}: publication changed during verification")
+    return {"root": root, "files": expected}
+
+
 def verify(apps, report, pin):
     network = json.loads(request("home", "/common/chainid")).lower()
     require(re.fullmatch("[a-f0-9]{64}", network) and int(network, 16), "invalid chain ID")
@@ -256,7 +345,12 @@ def verify(apps, report, pin):
         name = app["account"]
         folder = OUT/"accounts"/name
         deployed = {}
-        remote = query("ipfs", f'{{folder(account:"{name}",path:"/site"){{id}}}}')["folder"]["id"]
+        tree = verify_files(name, PACKAGES/(name+".psi"), binary(pin))
+        remote = tree["root"]
+        physical = tree["files"]
+        require(len(physical) == report[name]["files"], f"incomplete site for {name}")
+        report[name]["stored"] = sum(f["size"] for f in physical.values())
+        report[name]["compressed"] = sum(f["encoding"] == "br" for f in physical.values())
         report[name]["site"] = remote
         if app.get("lists") == "yes":
             listing = query("appstore", f'{{app(account:"{name}"){{card{{version}}}}}}')["app"]
@@ -282,7 +376,7 @@ def verify(apps, report, pin):
                 f"wrong live manifest for {name}")
         require(request("home", "/@"+name+"/"), f"Home failed for {name}")
         report[name]["served"] = deployed
-        print(f"@{name}: {len(deployed)} served files matched", flush=True)
+        print(f"@{name}: {len(physical)} stored files and {len(deployed)} served files matched", flush=True)
     for name in ("contacts", "chat", "oply"):
         require(request(name, "/pql-schema"), f"empty query schema for {name}")
     response = json.loads(request("oply", "/graphql", b'{inspect(session:"")}'))
