@@ -269,6 +269,38 @@ class TestNetwork(unittest.TestCase):
                     verify("pin", {"Fuel": {}, "Home": {}})
 
 
+
+class TestClientPackages(unittest.TestCase):
+    def test_only_ui_and_client_are_replaced(self):
+        package = runpy.run_path(str(TOOLS/"client-sites.py"))["package"]
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)/"base.psi"
+            out = Path(tmp)/"result.psi"
+            kept = {"service/tokens.wasm": b"service", "site/tokens/cli/cli.wasm.br": b"cli",
+                    "site/tokens/_csp": b"policy", "script/postinstall.json": b"[]"}
+            with ZipFile(base, "w") as z:
+                for path, body in kept.items():
+                    z.writestr(path, body)
+                z.writestr("site/tokens/client/client-plugin.wasm.br", b"old")
+                z.writestr("site/tokens/assets/old.js.br", b"old")
+                z.writestr("site/tokens/index.html", b"old")
+            files = {"client/client-plugin.wasm": b"module" * 100, "index.html": b"ok",
+                     "assets/new.js": b"let x", "_immutable.txt": b"assets/new.js"}
+            package(base, out, "tokens", files)
+            with ZipFile(out) as z:
+                for path, body in kept.items():
+                    self.assertEqual(z.read(path), body)
+                self.assertEqual(z.read("site/tokens/index.html"), b"ok")
+                self.assertNotIn("site/tokens/assets/old.js.br", z.namelist())
+                self.assertEqual(z.read("site/tokens/_immutable.txt"), b"assets/new.js")
+                self.assertEqual(z.read("site/tokens/assets/new.js"), b"let x")
+                module = z.read("site/tokens/client/client-plugin.wasm.br")
+                self.assertEqual(subprocess.check_output(["brotli", "-dc"], input=module),
+                                 files["client/client-plugin.wasm"])
+            with self.assertRaisesRegex(SystemExit, "unexpected"):
+                package(base, out, "tokens", {**files, "_csp": b"wrong"})
+
+
 class TestPackage(unittest.TestCase):
     def setUp(self):
         wd = tempfile.TemporaryDirectory()
