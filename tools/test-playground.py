@@ -330,6 +330,15 @@ class TestPackage(unittest.TestCase):
             receipt.append("sha256 "+hashlib.sha256(data).hexdigest()+"  "+name)
         self.folder.with_suffix(".from").write_text("\n".join(receipt)+"\n")
 
+    def test_package_precedence_is_separate_from_git_metadata(self):
+        identity = runpy.run_path(str(TOOLS/"app_package.py"))["identity"]
+        self.assertEqual(identity(self.app), ("PsinetExample", "0.1.0+" + self.app["pin"]))
+        self.assertEqual(identity(dict(self.app, packageVersion="0.1.1")),
+                         ("PsinetExample", "0.1.1+" + self.app["pin"]))
+        for value in ("0.1", "0.01.1", "0.1.1+abc", "0.1.0-beta", "", 1):
+            with self.assertRaises(ValueError):
+                identity(dict(self.app, packageVersion=value))
+
     def test_reproducible_package_and_restore(self):
         rows = build(self.app, self.folder, self.out)
         original = self.out.read_bytes()

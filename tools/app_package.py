@@ -63,7 +63,12 @@ def stored_file(root, file):
 def identity(app):
     """The account identifies the package. The full Git revision identifies its sources."""
     require(re.fullmatch("[0-9a-f]{40}", app["pin"]), "expected a Git commit id")
-    return "Psinet" + app["account"].title().replace("-", ""), "0.1.0+" + app["pin"]
+    # Equal precedence for two different +commits leaves the upgrade
+    # solver switching between them. Keep the commit for exact provenance.
+    version = app.get("packageVersion", "0.1.0")
+    require(isinstance(version, str) and re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", version),
+            "expected major.minor.patch for packageVersion")
+    return "Psinet" + app["account"].title().replace("-", ""), version + "+" + app["pin"]
 
 
 def build_package(app, root, dest):

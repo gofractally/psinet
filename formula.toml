@@ -157,15 +157,19 @@ pin = "6833bf7331bc84f1f7be35191f1bc4cf34a17e51"
 new = "accounts"
 lists = "yes"
 
+# Bump packageVersion on a published upgrade. The installer compares
+# major.minor.patch and ignores the +commit suffix when choosing versions.
 [[account]]
 account = "veil"
 source = "apps/veil"
+packageVersion = "0.1.1"
 pin = "e726dc7894f273ec2fee90adee8b91838460c421"
 new = "accounts"
 
 [[account]]
 account = "contacts"
 source = "apps/contacts"
+packageVersion = "0.1.1"
 pin = "0b8c9fa7c3e060a3d5a259663a408913ddbefe64"
 http = "self"
 lists = "yes"
@@ -173,6 +177,7 @@ lists = "yes"
 [[account]]
 account = "chat"
 source = "apps/chat"
+packageVersion = "0.1.1"
 pin = "05bd94f61efae98f7a816f40a1049474ac5434fd"
 new = "accounts"
 lists = "yes"
@@ -180,6 +185,7 @@ lists = "yes"
 [[account]]
 account = "oply"
 source = "apps/coinopoly"
+packageVersion = "0.1.1"
 pin = "06f253acd009088235e5460002e543de92662200"
 new = "accounts"
 lists = "yes"
