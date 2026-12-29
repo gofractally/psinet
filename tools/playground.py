@@ -191,13 +191,13 @@ def suite(app):
 
 
 def network_packages(pin, build):
-    """Use the same two local packages and provenance checks as psinet's set folder."""
+    """Use the same local packages and provenance checks as psinet's set folder."""
     packages = runpy.run_path(str(ROOT/"tools/set-folder.py"))
     base = OUT/"cache"/pin/"share/psibase/packages"
     _, _, index = packages["read_index"](base)
     result = {}
     # If building both from source, accounts.sh also prepares cargo-psibase for Home.
-    for kind, name in (("account", "Fuel"), ("site", "Home"), ("site", "Supervisor")):
+    for kind, name in (("account", "Fuel"), ("site", "Home"), ("site", "Supervisor"), ("page", "Www")):
         options = [p for p in packages["formula_packages"](kind) if p[0] == name]
         require(len(options) == 1, f"expected one {name} package in formula.toml")
         _, account, source = options[0]
@@ -206,11 +206,14 @@ def network_packages(pin, build):
         require(not note.is_symlink() and not path.is_symlink(), f"unexpected link for {name}")
         lines = note.read_text().splitlines() if note.is_file() else []
         tree = git("rev-parse", "HEAD:"+source)
-        if build and (not path.is_file() or "tree "+tree not in lines or "against "+pin not in lines):
+        stale_page = kind == "page" and "inputs " + runpy.run_path(str(ROOT/"tools/landing.py"))["inputs"]() not in lines
+        if build and (stale_page or not path.is_file() or "tree "+tree not in lines or "against "+pin not in lines):
             run("sh", "tools/prepare-pages.sh")
             if kind == "account":
                 run("sh", "tools/accounts.sh", account)
                 run("sh", "tools/package.sh", account)
+            elif kind == "page":
+                run(sys.executable, "-I", "tools/landing.py")
             else:
                 run("sh", "tools/site-package.sh", account)
         _, checksum, meta, tree = packages["own_package"](name, account, source, index, kind == "site")
@@ -222,7 +225,7 @@ def network_packages(pin, build):
             require(packages["meta_text"](original)[0] == meta and any(
                 line.startswith(f"in-place-of the base's {name}.psi, sha256 {index[name]['sha256']} ")
                 for line in lines), f"{name} does not match the base package")
-        else:
+        elif kind == "account":
             run(sys.executable, "-I", "tools/test-fuel-package.py", path, stdout=subprocess.PIPE)
         result[name] = {"sha256": checksum, "tree": tree}
     return result
@@ -538,6 +541,20 @@ def store_choices():
     return query("appstore", '{preAdded app(account:"vserver"){card{version}}}')
 
 
+def verify_front_page():
+    from urllib.parse import urlsplit
+    conn = LocalHTTP(HOST)
+    try:
+        conn.request("GET", "/")
+        response = conn.getresponse()
+        response.read()
+        target = urlsplit(response.getheader("Location", ""))
+        require(response.status == 307 and target.hostname == "www."+HOST and target.path in ("", "/"),
+                "the network root does not redirect to www")
+    finally:
+        conn.close()
+
+
 def check_network(pin, packages):
     """Read back the real boot choices. Never change an existing chain during verify."""
     service = query("transact", "{billingService}")["billingService"]
@@ -563,6 +580,9 @@ def check_network(pin, packages):
         record.update(site=tree["root"], files=len(tree["files"]))
         with zipfile.ZipFile(path) as archive:
             module = "supervisor.wasm" if name == "Supervisor" else "client/client-plugin.wasm"
+            if name == "Www":
+                verify_front_page()
+                module = "signing.html"
             for asset in ("index.html", module):
                 site_file = f"site/{account}/{asset}"
                 data = request(account, "/"+asset)
@@ -580,7 +600,7 @@ def check_network(pin, packages):
                 code = query("setcode", '{code(account:"fuel"){codeHash}}')["code"]
                 require(code and code["codeHash"].lower() == expected.hex(), "wrong Fuel service")
                 record["code"] = expected.hex()
-        print(f"@{account}: {record['files']} stored files, page and plugin matched", flush=True)
+        print(f"@{account}: {record['files']} stored files, entry points matched", flush=True)
     print(f"Transact bills through @fuel in token {config['token']}, signup gives {signup['fuel']} fuel")
     return {"service": service, **config, "signupFuel": signup["fuel"]}
 

@@ -1,0 +1,1 @@
+default-src 'self';script-src 'self' 'sha256-wujyKKYtJUjoKVsTYm7JYOZLyTqMIzeJ3inTeOahlkE=' 'sha256-klxjhNWN7DlvKd969rGfVGBUcDXN+AuGoHWg3N389q0=';style-src 'self' 'unsafe-inline';img-src 'self' data:;font-src 'self';connect-src 'self';frame-src 'none';frame-ancestors 'self';base-uri 'none';form-action 'none';object-src 'none';

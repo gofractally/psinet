@@ -286,15 +286,19 @@ def network_brand(home):
     return name, logo, profile
 
 
-def branding_actions(home):
+def branding_actions(home, *, initial=True):
     name, logo, profile = network_brand(home)
     # Short names require approval by Accounts in the same transaction.
     # Branding.setLogo stores the logo in Files. The pinned Config and
     # Tokens clients also ask Branding.logo, which still reads Sites.
     # Byte vectors in a package's script are hex in the installer only.
-    return [
+    reserve = [
         dict(sender="accounts", service="accounts", method="preapproveAcc", data={"name": name}),
         dict(sender="branding", service="branding", method="setNetworkName", data={"name": name}),
+    ] if initial else []
+    # A revision on a running chain needs no new account or network name.
+    # Signal the checked logo/profile pair on the same block via Sites.
+    return reserve + [
         dict(sender="branding", service="branding", method="setLogo", data={"content": logo.hex()}),
         dict(sender="branding", service="branding", method="setProfile", data={"document": profile.hex()}),
         dict(sender="branding", service="sites", method="storeSys",
@@ -401,6 +405,7 @@ def network_archive(meta, store, home, featured=()):
         dict(sender="vserver", service="appstore", method="unlist", data={}),
     ]
     actions += branding_actions(home)
+    actions.append(dict(sender="http", service="http", method="setFrontPage", data={"app": "www"}))
     if featured:
         actions.append(dict(sender="appstore", service="appstore", method="setFeatured",
                             data={"apps": list(featured)}))
@@ -452,6 +457,8 @@ def own_package(name, account, source, by_name, in_place=False):
     file = os.path.join(OUT, "packages", name + ".psi")
     note = os.path.join(OUT, "packages", name + ".from")
     first = "First: sh tools/accounts.sh %s; sh tools/package.sh %s" % (account, account)
+    if name == "Www":
+        first = "First: python3 -I tools/landing.py"
     if in_place:
         first = "First: sh tools/site-package.sh %s" % account
         if name not in by_name:
@@ -467,6 +474,8 @@ def own_package(name, account, source, by_name, in_place=False):
         for line in f:
             key, _, value = line.rstrip("\n").partition(" ")
             said[key] = value
+    if name == "Www" and said.get("inputs") != runpy.run_path(os.path.join(HERE, "landing.py"))["inputs"]():
+        refuse("The landing page kit or Home branding changed. " + first)
     digest = sha256_of(file)
     if (said.get("package") != name or said.get("account") != account
             or said.get("source") != source or said.get("against") != pinned_commit()
@@ -517,6 +526,10 @@ def make(source_given, tool):
     if not own:
         refuse("formula.toml names no account with a package: there is nothing of psinet's "
                "to put in the set")
+    if formula_packages("page") != [("Www", "www", "www")]:
+        refuse("Psinet needs the www landing page")
+    own += [(name, account) + own_package(name, account, src, by_name)
+            for name, account, src in formula_packages("page")]
     sdk = sdk_packages(by_name)
     own += sdk
     own_names = {o[0]: o for o in own}
@@ -763,7 +776,7 @@ def check():
         wrong.append("the index differs from its build receipt")
     base = read_index(source)[2]
     expected = sdk_packages(base)
-    for kind in ("account", "site"):
+    for kind in ("account", "site", "page"):
         for name, account, src in formula_packages(kind):
             expected.append((name, account) + own_package(name, account, src, base, kind == "site"))
     for name, account, _, digest, _, tree in expected:
@@ -782,9 +795,11 @@ def check():
 
 def main(args):
     usage = ("usage: python3 -I tools/set-folder.py <folder of the base's packages> "
-             "[<psibase>]   |   check")
+             "[<psibase>]   |   check   |   branding-update Home.psi")
     if len(args) == 1 and args[0] == "check":
         check()
+    elif len(args) == 2 and args[0] == "branding-update":
+        print(json.dumps(branding_actions(args[1], initial=False), separators=(",", ":")))
     elif 1 <= len(args) <= 2 and not args[0].startswith("-"):
         tool = os.path.realpath(args[1]) if len(args) == 2 else os.path.join(
             OUT, "cache", pinned_commit(), "rust", "release", "psibase")

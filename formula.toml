@@ -106,6 +106,13 @@ bills = "yes"
 package = "Fuel"
 page = "packages/system/VirtualServer/ui"
 
+# The public landing page is a static Files site on the reserved www
+# account. Only Psinet selects it as the front page at the end of boot.
+[[page]]
+account = "www"
+package = "Www"
+source = "www"
+
 # The dock: psibase's own (the account home, package Home), copied into
 # psinet's tree, with psinet's own changes laid on the copy (home/FROM.md
 # lists them): what the dock shows of psinet's apps is psinet's to hold.

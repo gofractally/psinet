@@ -168,6 +168,7 @@ class TestNetwork(unittest.TestCase):
                 ("branding", "branding", "setLogo"),
                 ("branding", "branding", "setProfile"),
                 ("branding", "sites", "storeSys"),
+                ("http", "http", "setFrontPage"),
             ])
             self.assertEqual(actions[2]["data"], {"name": "psinet"})
             self.assertEqual(actions[3]["data"], actions[2]["data"])
@@ -175,6 +176,9 @@ class TestNetwork(unittest.TestCase):
             self.assertEqual(bytes.fromhex(actions[5]["data"]["document"]), profile)
             self.assertEqual(actions[6]["data"], dict(path="/network_logo", contentType="image/png",
                              contentEncoding=None, content=logo.hex()))
+            self.assertEqual(actions[7]["data"], {"app": "www"})
+            update = runpy.run_path(str(TOOLS/"set-folder.py"))["branding_actions"]
+            self.assertEqual(update(home, initial=False), actions[4:7])
             for bad in (b"", b"<html>", logo + bytes(32768)):
                 brand(bad)
                 with self.assertRaises(SystemExit):
