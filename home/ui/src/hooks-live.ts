@@ -541,6 +541,12 @@ export const hooksLive = (prepared: () => Promise<Queries> = PREPARED): HomeHook
             const result = await ask(ACCOUNTS_APP, "pictures", { accounts, size });
             return Array.isArray(result) && result.length === accounts.length && result.every((svg) => typeof svg === "string") ? result : [];
         },
+        rings: async (accounts, size) => {
+            const rows = await ask(ACCOUNTS_APP, "rings", { accounts, size });
+            return Array.isArray(rows) && rows.length === accounts.length && rows.every(
+                (row) => typeof row?.svg === "string" && Number.isInteger(row.inside) && row.inside >= 0 && row.inside <= 10000,
+            ) ? rows : [];
+        },
         portrait: fetched((queries) =>
             lively(PROFILE_APP, queries.portrait, {}, (answer): Said<string> => {
                 const me = answer.data?.me;

@@ -253,6 +253,7 @@ export interface HomeHooks extends BackgroundHooks, SignedHooks, EraseHooks {
     membership(account: string): Watch<boolean>;
     /** Public images, derived locally by Accounts in the order requested. */
     pictures(accounts: string[], size: number): Promise<string[]>;
+    rings(accounts: string[], size: number): Promise<{ svg: string; inside: number }[]>;
     portrait: Watch<string>;
     /** The store's categories: the same for everybody, read once. */
     categories(): Promise<string[]>;

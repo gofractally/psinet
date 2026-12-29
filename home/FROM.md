@@ -145,13 +145,13 @@ sign, change a public record or open arbitrary pages.
 
 ### 4. Account images
 
-Home asks the Accounts client plugin for `pictures` through its dock hooks.
-One read covers the visible accounts at each size. The recipe, parts and
-MIT notice live in `apps/accounts/rust/accounts-client-plugin`. Accounts
-derives the images locally and also supplies the rim for generated token
-coins. The dock loads each result as an image. Profiles supplies a separate
-photo only for the active account at its own versioned proxy path. If that
-photo fails, the underlying account picture stays visible.
+Home asks Accounts for `pictures` through its dock hooks, or `rings` for
+a photo. Requests are batched by size. The recipe, parts and MIT notice
+live in `apps/accounts/rust/accounts-client-plugin`. Only the signed-in
+account’s own versioned Profiles path is accepted. A separate photo image
+sits on the blank metal disc, centred at the diameter Accounts supplies
+in hundredths of a percent. A failed photo falls back to the robot.
+Tokens uses the same ring for an issuer’s registered artwork.
 
 ## Its tests
 
@@ -173,7 +173,7 @@ And seen to fail: with one word of `ui/src/billing.ts` 18 changed (the
 read's name, `billingService`, misspelt) 1 test of `ui/src/billing.test.ts`
 failed and 2701 passed; with the word back, 2702.
 
-With launcher permissions and account pictures, 2,724 unit tests pass
+With launcher permissions and account pictures, 2,736 unit tests pass
 and 10 are skipped. For the two integration checks use a disposable
 signup-enabled local chain. Both create test accounts and require
 Chromium, playwright-core and a local development CA. See the comments

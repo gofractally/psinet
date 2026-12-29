@@ -1,3 +1,4 @@
+import type { HomeHooks } from "./hooks";
 import { accountName, accountNumberFromString } from "../../../CommonApi/common/packages/common-lib/src/account-number";
 import { PROFILE_APP, throughHome } from "./asks";
 
@@ -11,14 +12,12 @@ export function portraitPath(viewer: string, picture: string, block: number): st
     return throughHome(viewer, PROFILE_APP, "/avatar/" + encodeURIComponent(name) + (block ? "?v=" + block : "")) ?? "";
 }
 
-type Read = (accounts: string[], size: number) => Promise<string[]>;
-
 // A render can create a whole account switcher synchronously. Group by
 // requested size, coalesce duplicate names and keep only recent results.
-export function pictureQueue(read: Read, size: number) {
-    const cache = new Map<string, Promise<string>>();
-    const loading = new Map<string, Promise<string>>();
-    let pending = new Map<string, (svg: string) => void>();
+export function pictureQueue<T>(read: (accounts: string[], size: number) => Promise<T[]>, size: number) {
+    const cache = new Map<string, Promise<T | undefined>>();
+    const loading = new Map<string, Promise<T | undefined>>();
+    let pending = new Map<string, (value: T | undefined) => void>();
     function flush() {
         const waiting = pending;
         pending = new Map();
@@ -27,7 +26,7 @@ export function pictureQueue(read: Read, size: number) {
             const group = names.slice(start, start + 64);
             void read(group, size).catch(() => []).then((svgs) => {
                 group.forEach((name, index) => {
-                    const svg = svgs.length === group.length ? svgs[index] : "";
+                    const svg = svgs.length === group.length ? svgs[index] : undefined;
                     loading.delete(name);
                     if (svg) {
                         cache.set(name, Promise.resolve(svg));
@@ -42,40 +41,54 @@ export function pictureQueue(read: Read, size: number) {
         let answer = cache.get(name) ?? loading.get(name);
         if (!answer) {
             if (!pending.size) queueMicrotask(flush);
-            answer = new Promise<string>((resolve) => pending.set(name, resolve));
+            answer = new Promise<T | undefined>((resolve) => pending.set(name, resolve));
             loading.set(name, answer);
         }
         return answer;
     };
 }
 
-export function avatarPainter(read: Read) {
-    const row = pictureQueue(read, 24);
-    const large = pictureQueue(read, 48);
+export function avatarPainter(hooks: Pick<HomeHooks, "pictures" | "rings">) {
+    const queues = (size: number) => ({
+        picture: pictureQueue(hooks.pictures, size),
+        ring: pictureQueue(hooks.rings, size),
+    });
+    const row = queues(24);
+    const large = queues(48);
     return (badge: HTMLElement, account: string, photo: string) => {
-        // The panel compares markup before the answer arrives. A recycled
-        // badge must never show a previous user's picture.
         const key = account + "|" + photo;
         badge.dataset.avatar = key;
+        const current = () => badge.isConnected && badge.dataset.avatar === key;
         const art = badge.classList.contains("big") ? large : row;
-        void art(account).then((svg) => {
-            if (!svg.startsWith("<svg ") || !badge.isConnected || badge.dataset.avatar !== key) return;
-            const robot = new Image();
-            robot.alt = "";
-            robot.src = "data:image/svg+xml," + encodeURIComponent(svg);
+        const show = (svg?: string) => {
+            if (!current() || !svg?.startsWith("<svg ")) return;
+            const base = new Image();
+            base.alt = "";
+            base.src = "data:image/svg+xml," + encodeURIComponent(svg);
             badge.classList.add("coin");
-            badge.replaceChildren(robot);
-            if (!photo) return;
-            // Fit the photo inside the final field outline in the 100-unit viewBox.
-            const edge = /<circle cx="50" cy="50" r="([\d.]+)" fill="none" stroke="[^"]+" stroke-width="([\d.]+)"\/><\/svg>$/.exec(svg);
-            if (!edge) return;
-            const width = 2 * Number(edge[1]) - Number(edge[2]);
-            if (!(width > 0 && width <= 100)) return;
+            badge.replaceChildren(base);
+        };
+        const fallback = () => {
+            if (current()) void art.picture(account).then(show);
+        };
+        if (!photo) {
+            // The badge may not be in the document until this render completes.
+            void art.picture(account).then(show);
+            return;
+        }
+        void art.ring(account).then((ring) => {
+            if (!current()) return;
+            if (!ring?.svg.startsWith("<svg ") || !Number.isInteger(ring.inside) || ring.inside <= 0 || ring.inside > 10000) return fallback();
+            show(ring.svg);
             const image = new Image();
             image.alt = "";
             image.className = "portrait";
-            image.style.width = image.style.height = width + "%";
-            image.addEventListener("error", () => image.remove(), { once: true });
+            image.style.width = image.style.height = ring.inside / 100 + "%";
+            image.addEventListener("error", () => {
+                if (!current() || image.parentElement !== badge) return;
+                image.remove();
+                fallback();
+            }, { once: true });
             image.src = photo;
             badge.append(image);
         });

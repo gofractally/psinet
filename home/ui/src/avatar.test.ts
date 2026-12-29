@@ -29,14 +29,26 @@ describe("account picture requests", () => {
         expect(await get("alice")).toBe("image for alice");
         expect(calls).toEqual([["bob", "alice"]]);
     });
+    it("batches ring metrics independently of pictures", async () => {
+        const calls: string[][] = [];
+        const ring = pictureQueue(async (names) => {
+            calls.push(names);
+            return names.map((name, i) => ({ svg: name, inside: 5500 + i }));
+        }, 48);
+        const [a, b, again] = await Promise.all(["alice", "bob", "alice"].map(ring));
+        expect(again).toBe(a);
+        expect(b?.inside).toBe(5501);
+        expect(await ring("alice")).toBe(a);
+        expect(calls).toEqual([["alice", "bob"]]);
+    });
     it("retries failed reads and never associates a partial answer with a different account", async () => {
         let n = 0;
         const get = pictureQueue(async (names) => {
             if (++n === 1) throw new Error("offline");
             return n === 2 ? ["partial"] : names;
         }, 48);
-        expect(await get("alice")).toBe("");
-        expect(await Promise.all(["alice", "bob"].map(get))).toEqual(["", ""]);
+        expect(await get("alice")).toBeUndefined();
+        expect(await Promise.all(["alice", "bob"].map(get))).toEqual([undefined, undefined]);
         expect(await get("bob")).toBe("bob");
     });
 });

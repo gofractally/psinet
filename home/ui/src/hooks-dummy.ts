@@ -232,6 +232,7 @@ export const hooksDummy = () => {
             }),
         featured: watch("featured", () => cards(data.featured)),
         pictures: async (names) => names.map(() => ""),
+        rings: async (names) => names.map(() => ({ svg: "", inside: 0 })),
         portrait: watch("app", () => ""),
         membership: () => watch("app", () => false),
         app: (account) => watch("app", () => data.listing.find((c) => c.account === account) ?? null),

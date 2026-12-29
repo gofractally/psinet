@@ -1201,7 +1201,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
 /** The icons the apps' own pages told the dock (desk.ts `isIcon`), kept for the next visit (by network: read in `filedBy`). */
 let icons = readIcons(null);
 let portrait = "";
-const paintAvatar = avatarPainter(hooks.pictures);
+const paintAvatar = avatarPainter(hooks);
 let stopPortrait: (() => void) | undefined;
 
 /** An app's own icon where its page told one; otherwise the first letter of its name on a colour made from its account. */

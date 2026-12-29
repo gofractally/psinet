@@ -155,6 +155,7 @@ const PRESSED = ["adoptKey", "dismissKey", "writeSettings"];
 const CALLED: [name: string, call: (hooks: HomeHooks) => Promise<unknown>, asks: Asked][] = [
     ["claimants", (h) => h.claimants("files.example"), ["hosts", "claimants", { domain: "files.example" }]],
     ["pictures", (h) => h.pictures(["alice1", "bob22"], 24), ["accounts", "pictures", { accounts: ["alice1", "bob22"], size: 24 }]],
+    ["rings", (h) => h.rings(["alice1", "bob22"], 48), ["accounts", "rings", { accounts: ["alice1", "bob22"], size: 48 }]],
     ["myHosts", (h) => h.myHosts(), ["hosts", "hosts_of", { account: "" }]],
     ["adoptKey", (h) => h.adoptKey({ ...KEY, was: "3f9a 11c0 7e52 a8d4", answer: true } as typeof KEY), ["key-roots", "adopt_key", KEY]],
     ["dismissKey", (h) => h.dismissKey({ ...KEY, was: "3f9a 11c0 7e52 a8d4", answer: true } as typeof KEY), ["key-roots", "dismiss_key", KEY]],
