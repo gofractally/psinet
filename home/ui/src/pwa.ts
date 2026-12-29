@@ -26,7 +26,8 @@
 // the same host name that app's name may be another service.
 import { account, preferences } from "@psibase/common-lib/account";
 
-import { brand } from "./brand";
+import { networkIdentity, type NetworkIdentity } from "./network-identity";
+import { installIdentity } from "./install-identity";
 import type { Kept } from "./by-network";
 import { kept } from "./kept";
 import { downloadBlock, downloads } from "./downloads";
@@ -89,6 +90,7 @@ window.addEventListener("pagehide", putAway);
 // ---------------------------------------------------------------------
 // What the dock told (main.ts `draw`), and who is told when something here changes.
 
+let identity = networkIdentity(undefined, {});
 let at: { who: string | null; active: string | undefined; network: string } = { who: null, active: undefined, network: location.hostname.slice(location.hostname.indexOf(".") + 1) };
 const listeners = new Set<() => void>();
 const changed = () => {
@@ -231,10 +233,10 @@ const drawSheet = () => {
     /** Who the provider is: the network's root host, as the dock knows it. */
     const host = networkOf(location.hostname);
     // (Drawn again only when it would read differently: the example goes on from where it is.)
-    const says = JSON.stringify([now, computer, gains, example, installing.why(at.network) ?? null, downloads.said(), at.network, brand.logo ?? null]);
+    const says = JSON.stringify([now, computer, gains, example, installing.why(at.network) ?? null, downloads.said(), at.network, identity.logo ?? null]);
     if (says === sheetSaid) return;
     sheetSaid = says;
-    const logo = brand.logo ? [el("img", { class: "up-logo", src: brand.logo, alt: "" })] : [];
+    const logo = identity.logo ? [el("img", { class: "up-logo", src: identity.logo, alt: "" })] : [];
     // (THE KEYBOARD STAYS WHERE IT IS when the sheet is drawn again under it: on the same thing by its id, else on Done.)
     const held = sheet.contains(document.activeElement) ? (document.activeElement as HTMLElement) : undefined;
     queueMicrotask(() => {
@@ -389,11 +391,6 @@ void account.ready.then((answer) => {
 // status bar of a phone) is the bar's, in the scheme in use; and the worker
 // is told the network's name and the scheme, for the manifest it sends.
 
-// (NOT FILED BY NETWORK: the name and the scheme the worker was last told, so that it is not told the same twice. It
-// holds nothing of an account, and it is compared with what the bar shows at every draw: on another chain the bar's
-// name is another, and the worker is told.)
-const META_KEY = "home.pwa.meta";
-const metaOf = (name: string) => document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
 const syncLook = () => {
     const colour = getComputedStyle(document.body).backgroundColor;
     if (colour && colour !== "rgba(0, 0, 0, 0)") {
@@ -405,12 +402,7 @@ const syncLook = () => {
             if (meta.content !== colour) meta.content = colour;
         });
     }
-    const title = metaOf("apple-mobile-web-app-title");
-    if (title && title.content !== at.network) title.content = at.network;
-    const meta = JSON.stringify({ name: at.network, scheme: preferences.scheme });
-    if (meta === store.get(META_KEY) || !navigator.serviceWorker?.controller) return;
-    store.set(META_KEY, meta);
-    navigator.serviceWorker.controller.postMessage({ type: "meta", meta: JSON.parse(meta) });
+    installIdentity(identity, preferences.scheme);
 };
 preferences.subscribe(() => requestAnimationFrame(syncLook));
 
@@ -616,8 +608,9 @@ export const pwa = {
     /** This load's chain id is in, or is not had: what was kept by network can be read (main.ts `filedBy`). Once for a load. */
     filed: () => resume(),
     /** The dock drew itself: who is signed in, which app is in front, the network's name as the bar has it. */
-    seen(now: { who: string | null; active: string | undefined; network: string }) {
-        at = now;
+    seen(now: { who: string | null; active: string | undefined; network: NetworkIdentity }) {
+        identity = now.network;
+        at = { ...now, network: identity.name };
         // (The downloads are listed for the account that is signed in, and asked for by nobody else: downloads.ts.)
         downloads.openAs(now.who);
         yieldSheet();

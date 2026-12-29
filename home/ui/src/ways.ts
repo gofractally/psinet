@@ -7,7 +7,9 @@
 // for every page (`/common/preferences.js`, the first script of ways.html).
 import { whoOf } from "./asks";
 import { brand } from "./brand";
-import defaults from "./network-brand.json";
+import { askNode, chainAsker } from "./by-network";
+import { networkIdentity } from "./network-identity";
+import { installIdentity } from "./install-identity";
 import { downloadBlock, downloads } from "./downloads";
 import { deviceNow, howTo, installing, shellKept } from "./how";
 import { type Level, type LevelSeen, installedGains, keepsOf, levelOf, nextLevel } from "./pwa-core";
@@ -38,7 +40,9 @@ const again: { installed?: () => void; download?: () => void } = {};
 const draw = (seen: LevelSeen) => {
     seenNow = seen;
     // (The network by its own name, where its profile says one: brand.ts.)
-    const network = brand.name ?? defaults.name;
+    const identity = networkIdentity(undefined, brand);
+    const network = identity.name;
+    installIdentity(identity, matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     const device = deviceNow();
     const using = levelOf(seen);
     const above = nextLevel(using);
@@ -140,6 +144,16 @@ downloads.onChange(() => {
     again.download?.();
 });
 brand.onChange(() => draw(seenNow));
+const chain = chainAsker(askNode((input, init) => fetch(input, init)));
+void chain.beside(Promise.resolve()).then(() => {
+    brand.network(chain.id);
+    if (chain.id) void brand.read(null);
+});
+navigator.serviceWorker?.addEventListener("message", (event) => {
+    if (event.data?.type !== "meta-kept") return;
+    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    if (link) link.href = `/manifest.webmanifest?m=${Date.now().toString(36)}`;
+});
 // WHO THIS PAGE IS OPEN AS: the node's word at this host (`/common/whoami`, Home's own). The downloads are listed
 // for an account; for a visitor, or where the node does not say, they are not asked for.
 fetch("/common/whoami", { cache: "no-store" })

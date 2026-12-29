@@ -93,7 +93,7 @@ worker.addEventListener("message", (event) => {
         event.waitUntil(
             (async () => {
                 if (!(await caches.has(SHELL_CACHE))) return;
-                const meta = { ...(await readMeta()), ...cleanMeta(said.meta) };
+                const meta = cleanMeta(said.meta);
                 await (await caches.open(META_CACHE)).put(META_KEY, new Response(JSON.stringify(meta), { headers: { "Content-Type": "application/json" } }));
                 // (The page then has the browser read the manifest again.)
                 event.source?.postMessage({ type: "meta-kept" });

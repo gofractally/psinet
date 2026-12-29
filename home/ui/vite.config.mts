@@ -11,18 +11,25 @@ import {
 } from "../../../vite.shared";
 import { PjsonObject, pjsonEncodeChecked } from "../../../../external/psio/js/src/pjson";
 import { cidText, rawCid } from "../../CommonApi/common/packages/common-lib/src/cid";
+import { identityDefines } from "./identity-build.mts";
 import { pqlPrepared } from "./pql-prepared.vite";
 
 const appDirectory = path.resolve(__dirname);
 verifyViteCache(appDirectory);
+const identity = JSON.parse(fs.readFileSync(path.resolve(appDirectory, "src/network-brand.json"), "utf8")) as { name: string; description: string };
 
 // Build the document once from the same name and picture used by the
 // visitor's Home. ProdDefault takes the bytes directly from Home.psi.
 const networkProfile = (): Plugin => ({
     name: "psinet-profile",
-    apply: "build",
+    transformIndexHtml(html) {
+        const title = identity.name.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
+        return html.replaceAll("__NETWORK_TITLE__", () => title);
+    },
     async generateBundle() {
-        const { name, description } = JSON.parse(fs.readFileSync(path.resolve(appDirectory, "src/network-brand.json"), "utf8"));
+        const { name, description } = identity;
+        const template = JSON.parse(fs.readFileSync(path.resolve(appDirectory, "public/manifest.webmanifest"), "utf8"));
+        this.emitFile({ type: "asset", fileName: "manifest.webmanifest", source: JSON.stringify({ ...template, name, short_name: name }) });
         const logo = fs.readFileSync(path.resolve(appDirectory, "public/psinet.png"));
         const icon = cidText(await rawCid(logo));
         const source = pjsonEncodeChecked(new PjsonObject([["name", name], ["description", description], ["icon", icon]]));
@@ -59,13 +66,13 @@ const homeWorker = (): Plugin => ({
             if (item === worker) continue;
             files.push({ url: `/${item.fileName}`, revision: hash(item.type === "chunk" ? item.code : item.source) });
         }
-        // (What `public/` holds is copied beside the bundle: the manifest and the icons.)
+        // The generated manifest replaces the public template and is already listed above.
         const open = path.resolve(appDirectory, "public");
         const walk = (dir: string) => {
             for (const entry of fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }) : []) {
                 const at = path.join(dir, entry.name);
                 if (entry.isDirectory()) walk(at);
-                else if (!entry.name.startsWith(".")) files.push({ url: `/${path.relative(open, at).split(path.sep).join("/")}`, revision: hash(fs.readFileSync(at)) });
+                else if (!entry.name.startsWith(".") && at !== path.join(open, "manifest.webmanifest")) files.push({ url: `/${path.relative(open, at).split(path.sep).join("/")}`, revision: hash(fs.readFileSync(at)) });
             }
         };
         walk(open);
@@ -86,7 +93,10 @@ const homeWorker = (): Plugin => ({
 // one supervisor). Nothing in the page asks which (src/hooks.ts). THE LIVE QUERIES ARE PREPARED HERE
 // (pql-prepared.vite.ts): a `*.graphql` file is imported as the prepared query.
 export default defineConfig((config) => ({
-    define: { __HOME_WORKER__: JSON.stringify(!WORKER_OFF) },
+    define: {
+        __HOME_WORKER__: JSON.stringify(!WORKER_OFF),
+        ...identityDefines(appDirectory),
+    },
     resolve: {
         alias: [{ find: "#hooks", replacement: path.resolve(appDirectory, "src/hooks-live.ts") }],
     },

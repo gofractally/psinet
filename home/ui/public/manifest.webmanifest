@@ -1,7 +1,7 @@
 {
     "id": "/",
-    "name": "Psinet",
-    "short_name": "Psinet",
+    "name": "Home",
+    "short_name": "Home",
     "lang": "en",
     "dir": "ltr",
     "start_url": "/",

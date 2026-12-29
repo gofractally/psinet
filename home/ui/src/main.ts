@@ -110,7 +110,7 @@ import { ENTER_ACCOUNT, enterAsked, enterHeard, listedRow, makeLoadNotes } from 
 import { allowStep, domainOf, hasLine, hostOf, linesKept, linesOf, ownHosts, pressedNow, questionStep, isHostDomain, underRoot, withApproval, withoutApproval } from "./hosts-core";
 // (The dock as an installed app: the worker, the install, no network. All of it is in that file; it is called in `draw`, in the two panels, and once below them.)
 import { brand } from "./brand";
-import defaults from "./network-brand.json";
+import { networkIdentity } from "./network-identity";
 import { pwa } from "./pwa";
 // (The app store: what the dock makes of its answers. Who asks is below, "the store".)
 import { paintAvatar } from "./avatar";
@@ -1360,7 +1360,7 @@ const draw = () => {
     document.body.dataset.signed = who ? "in" : "out";
     document.body.dataset.view = active ? "app" : "desktop";
     document.body.dataset.device = who && apart !== undefined ? "apart" : "";
-    pwa.seen({ who, active, network: networkLabel() });
+    pwa.seen({ who, active, network: identity() });
     // SETTINGS (settings.ts): up while the dock's own address says so, for somebody signed in with no app in front.
     if (settingsWanted() && !settingsPage.up) {
         settingsPage.put(settingsUi.mount);
@@ -2815,11 +2815,9 @@ const placeForRound = () => roundPlace(tabKeeper(), hereNow(), Date.now());
     const back = location.hash.length < 2 ? takeFragment(tabKeeper(), `${location.pathname}${location.search}`, Date.now()) : "";
     if (back) history.replaceState(history.state, "", `${location.pathname}${location.search}${back}`);
 }
-// The public shell and the boot package share a name and logo. Keep the
-// device's verified profile authoritative. A renamed network never inherits
-// this fallback merely because its browser is displaying our page.
-const originalNetwork = () => !networkName || networkName === defaults.network;
-const networkLabel = () => brand.name ?? (originalNetwork() ? defaults.name : networkName ?? NETWORK);
+// This Home is bundled for Psinet. A verified chain profile can replace its identity.
+const identity = () => networkIdentity(networkName, brand);
+const networkLabel = () => identity().name;
 // (The network's profile was read, or is another: the bar, the landing page and what pwa.ts says are drawn again.)
 brand.onChange(() => {
     drawDesktop();
@@ -2841,10 +2839,9 @@ const fuelLine = () => {
 const only = <T>(...nodes: (T | undefined | false)[]) => nodes.filter((n): n is T => !!n);
 
 const fillTop = () => {
-    const net = networkLabel();
+    const { name: net, logo: picture, wordmark: psinet } = identity();
     const netButton = $("net");
     // (The network's own logo where it has one; else a letter, as for an app with no picture.)
-    const picture = brand.logo ?? (!brand.name && originalNetwork() ? "/psinet.png" : undefined);
     const welcomeLogo = $("welcome-logo") as HTMLImageElement;
     welcomeLogo.hidden = !picture;
     if (picture && welcomeLogo.getAttribute("src") !== picture) welcomeLogo.src = picture;
@@ -2853,7 +2850,6 @@ const fillTop = () => {
     const logo = picture ? el("img", { class: "mark net icon", id: "net-logo", alt: "", "aria-hidden": "true", src: picture }) : mark(`network ${NETWORK}`, net, "mark net");
     // Keep a renamed network's own text and artwork. The native button and
     // its accessible name stay the same with or without the wordmark.
-    const psinet = !!picture && originalNetwork() && net === defaults.name;
     netButton.classList.toggle("psinet", psinet);
     welcomeLogo.classList.toggle("psinet", psinet);
     netButton.replaceChildren(logo, el("b", {}, net), el("span", { class: "caret", "aria-hidden": "true" }, "▾"));

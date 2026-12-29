@@ -1,11 +1,10 @@
-import { publicBrand } from "./asks";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { dockMayAsk, mayAskApps, throughHome, whoOf } from "./asks";
+import { dockMayAsk, mayAskApps, publicBrand, throughHome, whoOf } from "./asks";
 import { byId } from "./brand-core";
 import { listAddress } from "./downloads-core";
 import { type StoreCard, namedOf, pictureOf } from "./store";

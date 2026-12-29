@@ -1,6 +1,7 @@
 import path from "path";
 import { defineConfig } from "vitest/config";
 
+import { identityDefines } from "./identity-build.mts";
 import { pqlPrepared } from "./pql-prepared.vite";
 
 // The dock's pieces without a browser: addresses, what is kept per account,
@@ -10,6 +11,7 @@ import { pqlPrepared } from "./pql-prepared.vite";
 // whatever state a test wants. (The live ones are tested by name, src/hooks-live.test.ts, with the supervisor's
 // answers given by the test. They import the dock's live queries, which are prepared here as a build prepares them.)
 export default defineConfig({
+    define: identityDefines(__dirname),
     plugins: [pqlPrepared()],
     resolve: {
         alias: [{ find: "#hooks", replacement: path.resolve(__dirname, "src/hooks-dummy.ts") }],

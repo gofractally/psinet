@@ -84,7 +84,7 @@ export const routeOf = (asked: Asked, origin: string, kept: ReadonlySet<string>)
 };
 
 /** What the dock's page told the worker, for the manifest: the network's name as the bar has it, and the scheme in use. */
-export type Meta = { name?: string; scheme?: "dark" | "light" };
+export type Meta = { name?: string; scheme?: "dark" | "light"; icon?: string };
 
 /** The bar's colour in each scheme (dock.css `--bar`): what the window's frame and the launch screen take. */
 export const BAR = { dark: "#151923", light: "#ffffff" } as const;
@@ -95,15 +95,16 @@ export const MAX_SHORT = 12;
 
 /** What the page said, held to what a manifest may carry: a short line of text, one of two schemes. */
 export const cleanMeta = (said: unknown): Meta => {
-    const m = (said ?? {}) as { name?: unknown; scheme?: unknown };
+    const m = (said ?? {}) as { name?: unknown; scheme?: unknown; icon?: unknown };
+    const icon = typeof m.icon === "string" && (m.icon.length <= 43720 && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(m.icon)) ? m.icon : undefined;
     const name = typeof m.name === "string" ? m.name.replace(/\p{Cc}/gu, " ").trim().slice(0, MAX_NAME) : "";
-    return { ...(name ? { name } : {}), ...(m.scheme === "dark" || m.scheme === "light" ? { scheme: m.scheme } : {}) };
+    return { ...(name ? { name } : {}), ...(icon ? { icon } : {}), ...(m.scheme === "dark" || m.scheme === "light" ? { scheme: m.scheme } : {}) };
 };
 
 /**
  * THE MANIFEST AS SENT: the file as built, with the network's own name (the file says "Home": a build does not
  * know which network it will be installed on) and the bar's colour in the person's scheme. Nothing else changes:
- * the id, the start, the scope and the icons are the file's.
+ * the id, start and scope stay fixed. The icon follows the verified profile.
  */
 export const personalise = (manifest: Record<string, unknown>, meta: Meta): Record<string, unknown> => {
     const made = { ...manifest };
@@ -112,6 +113,9 @@ export const personalise = (manifest: Record<string, unknown>, meta: Meta): Reco
         // (A name too long for a launcher has no short form of the dock's making: the launcher cuts it itself.)
         if (meta.name.length <= MAX_SHORT) made.short_name = meta.name;
         else delete made.short_name;
+    }
+    if (meta.icon) {
+        made.icons = [{ src: meta.icon, purpose: "any" }, ...(Array.isArray(manifest.icons) ? manifest.icons : [])];
     }
     if (meta.scheme) {
         made.theme_color = BAR[meta.scheme];
