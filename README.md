@@ -504,7 +504,7 @@ other packages under the boot's own authority.
 
 ```sh
 sh tools/accounts.sh fuel                    # out/accounts/fuel/
-sh tools/package.sh fuel                     # out/packages/Fuel.psi: the plugin, then the package
+sh tools/package.sh fuel                     # out/packages/Fuel.psi: plugin, view, then the package
 python3 -I tools/set-folder.py out/cache/<pin>/share/psibase/packages    # out/set/
 sh tools/boot.sh --with out/cache/<pin>/share/psibase/packages/AuthAny.psi --set-folder ProdDefault
 sh tools/demo-fuel.sh c                      # stage C: who bills, with no line sent
@@ -547,10 +547,10 @@ fuel bought, the switch.
 **At the pin of today** (psibase 8c1d08e9fd, run 28 Dec 2026): the set folder was made from
 the Linux packages of that commit and the `Fuel` package that carries the client plugin (79
 packages again: 56, 21, `Fuel`, `ProdDefault`); a chain was booted by the name `ProdDefault`
-from it, twice that day (the second time with the `Fuel` package as `package.sh` makes it
-now); each time stage C held on it, and then stage B, with the figures above (10000000
-before, 9996810 after, 418 in fees). The service's code is the same bytes as at the pin
-before.
+from it, twice that day (the second time with the `Fuel` package as `package.sh` made it
+then: with the plugin of psinet's three calls alone, before the copy told below); each time
+stage C held on it, and then stage B, with the figures above (10000000 before, 9996810 after,
+418 in fees). The service's code is the same bytes as at the pin before.
 
 ### `fuel`'s client plugin, and the terminal
 
@@ -585,9 +585,22 @@ for why a refill does not come to anything on a chain of this pin.
 It reaches a chain in the package: `tools/package.sh fuel` builds it with the pin's
 `cargo-psibase module` (psibase's command for a module that is not a service), puts it where
 the service crate's `data` line takes the account's site from, and refuses the package unless
-it then holds `site/fuel/client/client-plugin.wasm.br`. It is not a part named in
-`fuel/app.toml` (psibase's app build refuses an app that names a client plugin at this pin),
-so the folder a deploy takes holds none.
+it then holds `site/fuel/client/client-plugin.wasm.br`. The terminal view (`fuel/cli-view`,
+the source's too: the module a terminal loads from `/cli/cli.wasm`, which asks this plugin) is
+built the same way after it and put beside it, and the package is refused unless it holds
+`site/fuel/cli/cli.wasm.br`. Neither is a part named in `fuel/app.toml` (psibase's app build
+refuses an app that names a client plugin at this pin), so the folder a deploy takes holds
+none.
+
+**The package since the copy** (made 28 Dec 2026, three times, at three commits that differ
+in nothing a module or the package is made of, each in a copy of `fuel/` in a folder of
+another name): each time the plugin was the same 914411 bytes and the view the same 277023
+bytes (one sha256 each), and the package the same 748371 bytes (one sha256). Neither
+module holds the name `vserver`, or a folder of the machine that built it. The package holds
+the service with its schema, the two modules, the site's `_csp` and the listing's three files
+(`site/fuel/listing/`), and no page: `fuel/ui` is not built. The set folder was made again
+with it (79 packages: 56, 21, `Fuel`, `ProdDefault`) and `set-folder.py check` held it. **No
+chain was booted from that set**, and nothing was asked of a chain that has these modules.
 
 **The two paragraphs that follow tell runs of 28 Dec 2026 made with the plugin as it was
 before the copy**, psinet's three calls alone, and the sizes given there are that module's.
