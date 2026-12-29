@@ -311,14 +311,36 @@ it builds the plugin and puts it beside it (`/cli/cli.wasm`); the site's
 settings are files of the site (`/_csp`); the listing rides in a folder of
 its own (`/listing`).
 
-**The listing is in the site and the store does not list it.** On
-psibase's chain the store's own package lists the source's account: its
-install script sends, as `vserver`, `appstore.listIfReady` with the folder
-`/site/listing`, and names `vserver` among the apps every account starts
-with (`packages/user/AppStore/service/Cargo.toml` of the pin, 41 and 63).
-Nothing sends that for `fuel`. Bringing it across takes one such action
-sent as `fuel` (and, for the starting list, `appstore.setPreAdded` sent as
-`appstore`), and a chain to see it on: none was run for this.
+**The listing, and how the store comes to list the app.** On psibase's
+chain the store's own package lists the source's account: its install
+scripts send, as `vserver`, `appstore.listIfReady` with the folder
+`/site/listing` (`packages/user/AppStore/service/Cargo.toml` of the pin,
+63 and 69), because the store's package needs VirtualServer and so
+VirtualServer's cannot name the store. Nothing needs `Fuel`, so `fuel`
+lists itself, as psibase's own apps do (`packages/user/AppStore/STORE.md`
+of the pin, "A package that lists itself"): `service/Cargo.toml` sends
+that action as `fuel` in its postinstall and in its postboot, with the
+folder `/site/listing` and the words of `listing/profile.json`, and names
+`AppStore` among what the package needs. This is psinet's own; no file of
+psibase changes for it.
+
+`python3 -I tools/test-fuel-package.py` holds the package to it without a
+chain: one such action in each script, sent as `fuel`, its three words
+those of `listing/profile.json`, the listing's three files in the package,
+`AppStore` named. It said WRONG three times of the package made at the
+commit before, and held the package made with these lines. NOT SHOWN: that
+the store of a chain then lists `fuel`. No chain was run.
+
+What this does not do, each read in the pin and not tried:
+
+- psibase's `vserver` stays listed beside it, under the same name
+  ("Resources", the listing's own word, brought across): the store's
+  package sends its listing wherever psinet's set holds VirtualServer.
+- `fuel` is not among the apps every account starts with. The store's
+  package names `vserver` there (the same file, 41: `initPreAdded`, kept
+  only where no list was ever set). A network's own list is
+  `appstore.setPreAdded`, sent as `appstore`; nothing of psinet sends it.
+  Until then an account has `fuel` on its desk by adding it in the store.
 
 ## The page's source
 
@@ -332,11 +354,11 @@ from the same folder at the pin after it
 (`667421352818a4148d87aa33d0eacd1963769065`, where the folder does not
 differ): the page's tests and what serves them. 50 of the 52.
 
-**IT IS NOT BUILT HERE, AND NO PACKAGE OF PSINET HOLDS A PAGE.** Nothing of
-psinet compiles, checks or bundles these files; "What the page's build
-takes", below, says why. What a test of psinet holds of them: the ten
-queries and the ten kept files, by `client-plugin/tests/page_queries.rs`,
-and the page's own tests ("Its tests", below).
+**`tools/package.sh fuel` COMPILES IT AND PACKS IT IN `Fuel.psi`** as the
+account's site, what `fuel.<network>/` serves: "How the page is built",
+below. What tests of psinet hold of these files: the ten queries and the
+ten kept files, by `client-plugin/tests/page_queries.rs`, and the page's
+own tests ("Its tests", below).
 
 | files | what they are |
 |---|---|
@@ -360,13 +382,15 @@ Nothing else differs.
 
 - `package.json` 2: the page's name in psibase's yarn project
   (`@psibase/vserver-ui`). It is that project's name for the folder, which
-  the project's lock names too, and not the account's; how psinet builds
-  the page is not settled, so the name is not turned.
+  the project's lock names too, and not the account's. The page is
+  compiled as that member of the project, in the place of the source's
+  page, so the name is not turned; `tools/package.sh` refuses a page of
+  another name.
 - Five files name that project's folders by path, three levels up:
   `package.json` (its build script), `vite.config.mts`,
   `tsconfig.app.json`, `tsconfig.node.json`, `eslint.config.mjs`. The
-  paths are right where the folder lies as the source's does, and not
-  from `fuel/ui`.
+  paths are right where the folder lies as the source's does, which is
+  where it is compiled, and not from `fuel/ui`.
 - `src/app.tsx` 2: a comment names the paper of psibase's design book that
   draws the page (`services/virtual-server-ui.md`).
 
@@ -391,35 +415,62 @@ They are run where the page is compiled: in the page tree
 `src/generated` against `fuel/client-plugin/schema.bin`
 (`packages/prepare-page-queries.mjs` of the pin, with PSIO's compiler of
 the tree), then the page's own `yarn test`, the network off for yarn
-(`YARN_ENABLE_NETWORK=0`). Run so on 28 Dec 2026: 65 passed.
+(`YARN_ENABLE_NETWORK=0`). Run so on 28 Dec 2026: 65 passed. And seen to
+fail: with one word of the page changed (`src/lib/words.ts` 16, `GB`
+written `GiB`) 3 tests failed, one of `src/lib/words.test.ts` and two of
+`src/app.test.tsx` (`expected '8.8 GiB' to be '8.8 GB'`); with the word
+back, 65 passed.
 
-### What the page's build takes
+### How the page is built
 
-Read in psibase's own build at the pin (`web-apps.cmake`); none of it was
-run here.
+psibase's own build of a page (`web-apps.cmake` of the pin) does six
+things. What stands for each here, with NOTHING FETCHED AND NOTHING
+INSTALLED:
 
-1. The packages of psibase's yarn project: `yarn` at psibase's top (53-56).
-   The project's lock names 1179 packages from outside. psinet's copy of
-   the pin holds none of their archives, and psinet's rule is that its
-   builds install nothing.
-2. PSIO's JavaScript, built in a copy of `external/psio/js` with `npm ci`
-   and `npm run build` (156-195; 31 packages by its own lock): the
-   compiler of a page's queries, and the run time a page ships, which is
-   the project's member `psio` (`packages/psio-pql-runtime/dist`).
+1. The packages of psibase's yarn project (`yarn` at psibase's top, 53-56;
+   the project's lock names 1179 packages from outside). HERE: not
+   installed. The two folders yarn keeps them in (`.caches/yarn`, `.yarn`)
+   are copied into the page tree from a tree of psibase on the same
+   machine, taken only while that tree's `yarn.lock` and `.pnp.cjs` are
+   byte for byte the pin's (`tools/page-tree.sh`).
+2. PSIO's JavaScript, built (`npm ci`, `npm run build` in a copy of
+   `external/psio/js`, 156-195): the compiler of a page's queries and the
+   run time a page ships. HERE: not built. The built folder is copied from
+   one on the same machine, taken only while the sources beside it are
+   file for file the pin's `external/psio/js` (`tools/page-tree.sh`).
 3. psibase's common library for pages, built (`yarn build` in its folder,
-   104-105): the page's build waits for it (142).
-4. The page's queries prepared from `ui/src/queries` against the client
-   plugin's `schema.bin` and `schema.graphql`, into `ui/src/generated`
-   (`packages/prepare-page-queries.mjs`; 391-399).
-5. `yarn build` in the page's folder (116, 140-144): `tsc -b --noEmit`,
-   the lint and `vite build`, which leave `ui/dist`.
+   104-105). HERE: not built. A page's build compiles the library from its
+   source and reads one file of the built folder, `dist/preferences.js`;
+   that file is taken from the pin's own package `CommonApi`
+   (`tools/page-tree.sh`).
+4. The page's queries prepared from `ui/src/queries` into
+   `ui/src/generated` (`packages/prepare-page-queries.mjs`; 391-399). HERE:
+   `tools/package.sh` runs that script of the pin, against
+   `fuel/client-plugin/schema.bin` and `schema.graphql`.
+5. `yarn build` in the page's folder (116, 140-144): `tsc -b --noEmit`, the
+   lint and `vite build`, which leave `ui/dist`. HERE: `tools/package.sh`
+   runs it, with the network off for yarn, IN THE PLACE of the source's
+   page inside the page tree (`formula.toml`, `page`): there the five
+   files' paths hold and the project's lock names the page.
 6. The source's line `{ src = "../ui/dist", dst = "/" }` in the `data` of
-   `service/Cargo.toml`, and `tools/package.sh` doing 1 to 5 in the copy
-   before it packs.
+   `service/Cargo.toml`. HERE: the same line; `tools/package.sh` puts what
+   the build left in the copy it packs in.
 
-And the folder has to lie in that project: the project's top
-`package.json` names its members by path (`workspaces`), the source's page
-among them, and the five files above reach three levels up.
+**As run on 28 Dec 2026, on one machine.** The page built is 6 files:
+`index.html`, `_immutable.txt` and four under `assets/`, each named by its
+content. Two of the four have the name and the bytes the pin's own package
+carries for the source's page (the vendor file and `preferences`). The
+other two differ as the copy does: the page's own code (the one line of
+`src/lib/auto-fill.ts`), and the style file, which lacks one class,
+`.running`: a word of the two files not brought (`DEMO.md`,
+`e2e/page.mjs`), which the page's own files do not hold. The pin's own
+page, unchanged, built in the same tree the same way, gave 6 files, each
+byte for byte the file the pin's package carries. THE BUILT PAGE HOLDS THE
+BYTES `vserver` NOWHERE (each of the 6 files searched, in any case of
+letters), and no folder of the machine that built it (`tools/package.sh`
+refuses one). `Fuel.psi` then holds 18 members: the 6 of the page beside
+the service's three, the two modules, `_csp`, the listing's three, the
+description and the two scripts.
 
 ## What stands in the source and is not here yet
 
@@ -427,7 +478,6 @@ Each is in `packages/system/VirtualServer` of psibase at the pin.
 
 | the source's | what it is | what bringing it across takes |
 |---|---|---|
-| the built page (`ui/dist`, which the source's build makes) | the page as a site: what `fuel.<network>/` would serve | "What the page's build takes", above |
 | 2 files of `ui/`: `e2e/page.mjs`, `DEMO.md` | "The page's source", above, names them | a chain and a browser for `e2e/page.mjs`, and its seven lines turned; `DEMO.md` is a copy |
 | `plugin/` (8 files) | the older plugin, a component (`virtual-server:plugin`), built by `cargo component` in psibase's workspace of system packages and named in the source package's `plugins` line | its crate as a member of this workspace (it links the service's crate), bound against three interface files by their paths in psibase (Host's types and accounts, the wallet's older plugin); the workspace's lock made again with its crates; `plugins` and the dependency `Host` in `service/Cargo.toml`, for which the pin's `cargo-psibase package` runs `cargo component`; and a build of it that keeps the builder's folders out of the component, which `tools/package.sh` asks of every module it packs (the one in psibase's own package of the pin, as psinet takes it, holds 13 paths under its builder's home folder). Its callers at the pin (the older plugins of Config and Explorer) ask for it by the source's name, `virtual-server:plugin`; turned to `fuel`'s, nothing asks for it. None of this was tried |
 | `client-plugin/README.md`, `INTERFACE.md`, `DECISIONS-FOR-REVIEW.md` | the source's own papers | a copy; they speak of psibase's surroundings (its other packages by path, its issues) |
@@ -452,4 +502,6 @@ with `packages/system/VirtualServer/client-plugin`), bring the changes
 over, make its lock again from the new pin's, and run its tests. So are
 the terminal view, the listing, the site's settings and the page's source
 (`cli-view`, `listing`, `site-settings`, `ui`): the same command with each
-folder's name.
+folder's name. The page is compiled in a tree of the pin: make the page
+tree of the new pin (`tools/page-tree.sh`), from a tree and a folder that
+are the new pin's, and run the page's tests there.
