@@ -250,11 +250,12 @@ pin = "740dbd9fc5fd8efda257378c6639613a95787bd1"
 new = "accounts"
 lists = "yes"
 
-# Status only. Do not enable isVerify on the SDK's oversized proof module.
+# Status only. The proof module still uses f64, which claim code forbids.
 [[account]]
 account = "ethrelay"
 source = "apps/eth-relay"
-pin = "815fc4418f40dca9c5fa3f25fd0345ca2a8a9152"
+packageVersion = "0.1.1"
+pin = "0db9f4a5c8de58961020441d2129184323ebbb8b"
 new = "accounts"
 lists = "yes"
 

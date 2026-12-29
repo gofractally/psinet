@@ -493,10 +493,10 @@ def verify(apps, report, pin):
 
 def check_relays(pin):
     """Check current pages and services without choosing a checkpoint or peering."""
-    for name, field in (("btcrelay", "height"), ("ethrelay", "number")):
-        status = query(name, "{relay{paused} headers{" + field + "}}")
-        require("relay" in status and isinstance(status["headers"], list),
-                f"invalid relay response from @{name}")
+    # The header relays only serve prepared PQL. The catalog browser test
+    # executes each app's own binary status request and checks the response.
+    for name in ("btcrelay", "ethrelay"):
+        require(request(name, "/pql-schema"), f"no PQL schema for @{name}")
     package = OUT/"set/share/psibase/packages/Relay.psi"
     with zipfile.ZipFile(package) as z, tempfile.TemporaryDirectory(dir=OUT) as tmp:
         for service in json.loads(z.read("meta.json"))["services"]:
@@ -509,7 +509,7 @@ def check_relays(pin):
     verify_files("relay", package, binary(pin), "index.html")
     require(query("relay", "{networks(first:1){rows{channel}}}")["networks"] is not None,
             "no Psibase relay response")
-    print("Relays: checked Bitcoin and Ethereum status, Psibase networks and verifier")
+    print("Relays: checked Bitcoin and Ethereum schemas, Psibase networks and verifier")
 
 
 def check_catalog(apps):
@@ -527,7 +527,9 @@ def check_catalog(apps):
     cards = {e["node"]["account"]: e["node"] for e in store["apps"]["edges"]}
     require([c["account"] for c in store["featured"]] ==
             tomllib.loads(Path("formula.toml").read_text())["store"]["featured"], "wrong featured apps")
-    for account, title in (("ex", "Exchange"), ("fuel", "Fuel"), ("tokens", "Tokens")):
+    for account, title in (("ex", "Exchange"), ("fuel", "Fuel"), ("tokens", "Tokens"),
+                           ("activity", "Activity"), ("relay", "Psibase Relay"),
+                           ("git", "Git"), ("github", "GitHub")):
         require(cards.get(account, {}).get("name") == title, f"unexpected Store name for {account}")
     icons = {}
     screenshots = 0
@@ -603,6 +605,9 @@ def check_network(pin, packages):
     service = query("transact", "{billingService}")["billingService"]
     require(service == "fuel", "Transact must name @fuel")
     config = query("fuel", "{getBillingConfig{enabled token feeReceiver}}")["getBillingConfig"]
+    proof_pages = query("fuel", "{proofPages}")["proofPages"]
+    require(proof_pages == 32, f"proof memory is {proof_pages} pages, expected 32")
+    print(f"Proof memory: {proof_pages} pages")
     require(config and config["enabled"] and config["feeReceiver"] == "psi" and
             str(config["token"]) == (SOCKET.parent/"psi-token").read_text().strip(),
             "Fuel is not billing in the test token")
@@ -645,7 +650,7 @@ def check_network(pin, packages):
                 record["code"] = expected.hex()
         print(f"@{account}: {record['files']} stored files, entry points matched", flush=True)
     print(f"Transact bills through @fuel in token {config['token']}, signup gives {signup['fuel']} fuel")
-    return {"service": service, **config, "signupFuel": signup["fuel"]}
+    return {"service": service, **config, "signupFuel": signup["fuel"], "proofPages": proof_pages}
 
 
 def install_introducer(pin):

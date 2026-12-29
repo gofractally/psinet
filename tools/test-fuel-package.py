@@ -116,6 +116,9 @@ def main(args):
              if a.get("sender") == "transact" and a.get("service") == "transact"
              and a.get("method", "").lower() == "setbillingservice"
              and a.get("data") == {"service": ACCOUNT}]
+    limits = [a for a in install if a.get("method", "").lower() == "prooflimit"]
+    hold(len(limits) == 1 and limits[0].get("sender") == limits[0].get("service") == ACCOUNT
+         and limits[0].get("data") == {}, "only Fuel applies the fixed proof limit on upgrade")
     lists = [i for i, a in enumerate(install) if a.get("service") == STORE]
     hold(len(bills) == 1 and (not lists or bills[0] < lists[0]),
          "script/postinstall.json tells Transact that %s bills, before the listing" % ACCOUNT)

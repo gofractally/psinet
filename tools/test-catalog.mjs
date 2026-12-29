@@ -1,5 +1,5 @@
 // On a fresh disposable Playground this creates one account with Chromium's
-// virtual passkey and adds seven apps to that test account's public Store list.
+// virtual passkey and adds eleven apps to that test account's public Store list.
 // PSIBASE_HOST=<test>.localhost PSIBASE_CA="$HOME/.psibase-dev-ca" \
 //   node tools/test-catalog.mjs <port>
 // PLAYWRIGHT_CORE may name the directory containing node_modules/playwright-core.
@@ -11,7 +11,7 @@ await needsNewAccounts("psinet-catalog");
 const p = await person();
 const { page } = p;
 const name = "ps" + rand();
-const apps = ["chat", "ex", "forum", "teamlab", "git", "github", "pside"];
+const apps = ["chat", "ex", "forum", "teamlab", "git", "github", "activity", "relay", "btcrelay", "ethrelay", "pside"];
 const icons = [
     "ai", "appstore", "auth-multi", "civility", "config", "contacts", "devstore",
     "fuel", "invite", "ipfs", "oply", "tokens", "verify-384", ...apps,
@@ -136,6 +136,22 @@ async function ready(app) {
     const frame = frameOf(page, app);
     check(frame, "Missing Home frame for @" + app);
     await frame.waitForLoadState("load", bound);
+    if (app === "activity") {
+        // Verify both choices on a disposable account with real transactions.
+        const decide = async (choice) => {
+            const button = page.locator("#signed-ask-" + choice);
+            await button.waitFor(bound);
+            // Supervisor enforces a minimum display interval of 1200 ms.
+            await page.waitForTimeout(1300);
+            await button.click(bound);
+        };
+        await decide("not-now");
+        const retry = frame.getByRole("button", { name: "Ask me again" });
+        await retry.waitFor(bound);
+        check(!await frame.locator(".list").count(), "Activity exposed history before permission");
+        await retry.click(bound);
+        await decide("allow");
+    }
     try {
         await frame.waitForFunction((a) => {
             const has = (selector) => document.querySelector(selector);
@@ -146,6 +162,11 @@ async function ready(app) {
                 case "teamlab": return !!has("#app:not([aria-busy])") && !!has("#have-invitation");
                 case "git": return !!has("#status:not(.error)") && has("#status").textContent.includes("No repositories yet");
                 case "github": return !!has("#content #connection #heading");
+                case "activity": return !!has("#app .list") && has("h1")?.textContent === "Sent from this browser";
+                case "relay": return !!has('[data-testid="networks"][data-loaded="true"]') &&
+                    !!has('[data-testid="connect-first"]') && !has('[role="alert"]');
+                case "ethrelay":
+                case "btcrelay": return document.body.innerText.includes("This relay has not been configured on this network.");
                 case "pside": return !!has("#project option") && !!has("#tree button[data-path]");
             }
         }, app, { timeout: 20000 });
