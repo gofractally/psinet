@@ -139,12 +139,20 @@ for (const app of apps) {
         await inFront(app);
         check((await icon(page.locator("#here"), app, true)) === version, "Toolbar uses the wrong version");
         await ready(app);
+        if (app === "pside") {
+            const editor = frameOf(page, app);
+            await editor.waitForFunction(() => document.querySelector("#log")?.textContent.includes("Built  ")
+                || document.querySelector("#frame")?.textContent.includes("Build failed"), undefined, { timeout: 60000 });
+            const log = await editor.locator("#log").innerText();
+            check(log.includes("Built  "), "Default PsiDE project did not build. " + log.slice(-220));
+            await editor.frameLocator("#frame iframe").getByText("Late show", { exact: true }).first().waitFor({ timeout: 15000 });
+        }
         if (app === "ex" && process.env.SHOTS)
             await page.screenshot({ path: process.env.SHOTS + "/exchange.png" });
         await page.locator("#net").click(bound);
         check((await icon(page.locator(`#panel-net [data-open="${app}"]`), app, true)) === version, "Menu uses the wrong version");
         if (app === "pside" && process.env.SHOTS)
-            await page.screenshot({ path: process.env.SHOTS + "/pside.png" });
+            await page.screenshot({ path: process.env.SHOTS + "/pside.png", animations: "disabled" });
         check(!failures.length, failures.join("; "));
     }, false);
 }
