@@ -1,6 +1,6 @@
 # Signed lobby integration check
 
-Run only on a disposable local psinet chain. Each run adds an `auth-any` account, its public directory keys, one Coinopoly lobby post and one Chat reply. The account is new even on an existing test chain. Its keys are generated in memory. No wallet, real account or browser session is used.
+Run only on a disposable local psinet chain. Run after `python3 -I tools/playground.py run`. Each run creates an `auth-any` account, funds it with 100 test PSI (1,000,000 base units) from the disposable producer for Fuel, then adds its public directory keys, one Coinopoly lobby post and one Chat reply. The account is new even on an existing test chain. Its keys are generated in memory. No wallet, real account or browser session is used.
 
 ## Prerequisites
 
@@ -12,7 +12,7 @@ Run only on a disposable local psinet chain. Each run adds an `auth-any` account
 Run from the psinet root with `CHAIN_ID` set to the full expected 64-digit hexadecimal ID. Use a short relative socket path for macOS.
 
 ```sh
-PSINET_HOST=playtest.localhost python3 -I tools/test-signed-room/run.py \
+PSINET_HOST=playground18.localhost python3 -I tools/test-signed-room/run.py \
     --disposable-playtest out/chain/psinet-first/socket "$CHAIN_ID"
 ```
 

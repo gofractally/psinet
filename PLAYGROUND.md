@@ -120,7 +120,7 @@ Veil is unlisted because this App Store does not accept its category. The checks
 the published application packages. They do not provision model weights, the optional
 Civility and Veil host integrations, Vault key enrollment, or Coinopoly's offline worker.
 The browser can play a local game. The separate [signed room probe](tools/test-signed-room/README.md)
-creates a disposable account. With billing active its sender must have enough fuel.
+creates a disposable account and buys fuel for it from the local producer's test balance.
 The probe is outside the package verification suite. See the [Coinopoly tests](apps/coinopoly/README.md).
 
 `formula.toml` includes seven SDK accounts and Fuel. The pinned base already

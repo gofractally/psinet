@@ -58,6 +58,8 @@ fn main() {
             "20",
             "--fail-with-body",
             "-sS",
+            "-H",
+            "x-psibase-local: 1",
             "--unix-socket",
             socket,
         ]);
@@ -107,6 +109,33 @@ fn main() {
         );
     };
 
+    // This test creates its account directly, so the signup provider does
+    // not supply its fuel. Only use Playground's local test token.
+    let graphql = |service: &str, body: &[u8]| -> serde_json::Value {
+        let result = query(service, "graphql", "application/graphql", body);
+        let response: serde_json::Value = serde_json::from_slice(&result).unwrap();
+        response["data"].clone()
+    };
+    assert_eq!(
+        graphql("transact", b"{billingService}")["billingService"],
+        "fuel"
+    );
+    let config = graphql("fuel", b"{getBillingConfig{enabled token feeReceiver}}");
+    let billing = &config["getBillingConfig"];
+    let token: u32 =
+        std::fs::read_to_string(std::path::Path::new(socket).with_file_name("psi-token"))
+            .expect("missing Playground test token")
+            .trim()
+            .parse()
+            .unwrap();
+    assert_eq!(billing["enabled"], true);
+    assert_eq!(billing["feeReceiver"], "psi");
+    assert!(billing["token"] == token || billing["token"] == token.to_string());
+    let signup: serde_json::Value =
+        serde_json::from_slice(&query("x-signup", "status", "", &[])).unwrap();
+    assert_eq!(signup["open"], true);
+    assert_eq!(signup["unit"], "psi");
+
     let room = "lobby";
     let read = || {
         let vars = app_room::Variables {
@@ -141,6 +170,11 @@ fn main() {
     push(
         json!([{"sender":"accounts","service":"accounts","method":"newAccount","data":{
             "name":name,"authService":"auth-any","mode":"requireNew"
+        }},{"sender":"prod","service":"tokens","method":"transfer","data":{
+            "token_id":token,
+            "from":{"trustee":"prod","beneficiary":"prod","kind":0,"tag":"0"},
+            "to":{"trustee":"fuel","beneficiary":name,"kind":31,"tag":"0"},
+            "amount":{"value":1000000},"memo":"Signed room test fuel","data":"","flags":0,"terms":0
         }}]),
     );
 
