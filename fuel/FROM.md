@@ -34,6 +34,29 @@ is and what bringing it across takes.
   copy told below is the source of this pin as much as of the commit its
   own section names. Run again at this pin: the three lock checks, the
   plugin's 46 tests and the view's 19.
+- **Followed since, one commit of the source:** psibase's
+  `231f3989aa960e941042826dda448b4b39b0152a` ("Billing: a reserve pays for
+  the bytes of the transaction billed to it"), which comes after the pin
+  above. WHY: with the charge as the copy had it, the size of a
+  transaction was charged to the payer's own fuel whatever reserve the
+  transaction was billed to; a transaction a credential signs is billed
+  to a reserve of `cred-sys`, which holds no fuel of its own, so on a
+  chain `fuel` bills it was refused at its end ("cred-sys has insufficient
+  resource balance") and no invite could be used. WHAT WAS TAKEN: that
+  commit's change to two files, applied to the copy as the commit has it
+  (its patch for the two, by `git apply`):
+  - `lib.rs`, `endTransaction`: the size is charged where the time and
+    the disk are, `bill_rate_limited(Net, user, sub.clone(), ...)` where
+    it was `None`, and the comment above the charge is that commit's;
+  - `tx_cache/balance_cache.rs`: its head comment. The file is that
+    commit's byte for byte.
+
+  The commit's other two files are tests of the service
+  (`tests/credit.rs`, `tests/chain.rs`); the tests are not copied and
+  stand in the source. The commit adds 13 lines to `lib.rs` above the one
+  place the table below names after them: what the table has at
+  1634-1635 is at 1647-1648 of that commit's file, and the other lines of
+  the table stand where they stood.
 - **Not copied with the service:** `src/tests` (the service's tests) and
   `service/cpp`. The package's other folders are told below.
 
