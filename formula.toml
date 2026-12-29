@@ -160,7 +160,7 @@ lists = "yes"
 [[account]]
 account = "veil"
 source = "apps/veil"
-pin = "075df4d20481c01395d7d3dc20b6869d133da565"
+pin = "e726dc7894f273ec2fee90adee8b91838460c421"
 new = "accounts"
 
 [[account]]
