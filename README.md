@@ -72,7 +72,7 @@ and which `sh tools/test-safe-remove.sh` tries on made-up folders.
 | `tools/fetch.sh` | fetches the files of `psinet.lock` and checks each before it is used |
 | `tools/image.sh` | makes an image of a test chain, and starts a chain from an image |
 | `tools/check-lock.sh` | holds a `Cargo.lock` within others: no outside crate they do not name |
-| `tools/package.sh` | makes an account of psinet's own tree into a package, for a boot: its service and, where it has one, its client plugin |
+| `tools/package.sh` | makes an account of psinet's own tree into a package, for a boot: its service and, where it has them, its client plugin, its terminal view and its page |
 | `tools/set-folder.py` | makes psinet's set folder: the base's packages, `Fuel`, psinet's `Home` in the place of the base's, a set of its own |
 | `tools/page-tree.sh` | makes the tree psinet's pages are compiled in: a copy of the pin with what psibase's page build has first, nothing fetched |
 | `tools/site-package.sh` | makes the package of a site psinet holds a copy of (the dock): its page compiled, every other part the pin's own package's |
@@ -286,7 +286,16 @@ account `accounts`, the one sender a name of under 8 letters is made by. `flags 
 `setcode`). `bills = "yes"`: Transact is told that this account is the billing service
 (`transact.setBillingService`, sent as `transact`). `fuel` has all three. A fourth key,
 `package = "<Name>"`, says that the account's service is also made into a package for a boot
-(`tools/package.sh`); a boot that is given the package needs none of the three acts.
+(`tools/package.sh`); a boot that is given the package needs none of the three acts. A fifth,
+`page = "<folder of the pinned psibase tree>"`, only with `package`: the account's page
+(`<source>/ui`) was copied from that folder, and `package.sh` compiles it in that folder's
+place and packs it (see "The pages").
+
+A table `[[site]]` names a site psinet holds a copy of and no service for: `account`, `source`
+(psinet's folder), `package` (the base's package it takes the place of) and `place` (the folder
+of the pinned psibase tree it was copied from). There is one, the dock: `home`, from `home/`,
+the package `Home`, the place `packages/user/Home`. `tools/site-package.sh` reads it, and
+`tools/set-folder.py` does; `accounts.sh`, `deploy-lines.sh` and `image.sh` do not.
 
 Two accounts the formula named once are left to the base. `verify-k1`, the checker of
 secp256k1 signatures: the chain has the checker from its boot, a claim names a checker by the
@@ -409,13 +418,13 @@ the account `fuel`: the same service, copied into `fuel/` with the account's nam
 service macro, the three address helpers, the names of the events' tables). `fuel/FROM.md`
 names the commit it was copied from and lists every change, a line each. Its client plugin
 (with three calls of psinet's own beside it, below), its terminal view, its store listing,
-its site's settings and the source of its page are brought across from the source the same
-way. THE PAGE IS NOT BUILT: `fuel/ui` holds 43 of the 52 files of the source's page, no tool
-of psinet compiles them, and no package holds a page; its build is that of psibase's yarn
-project, with two installs psinet's builds do not make. The page's tests, the source's older
-plugin and the service's tests stand in psibase (`packages/system/VirtualServer`: 9 files of
-`ui`, `plugin`, `service/src/tests`) and are not here yet. `fuel/FROM.md` says what bringing
-each across takes. Nothing of `fuel/` follows the pin by itself.
+its site's settings and its page with the page's tests are brought across from the source the
+same way: `fuel/ui` holds 50 of the 52 files of the source's page. The page is compiled and is
+in the package (see "The pages", below). Two files of the page (a walk that takes a chain and a
+browser, and a paper of a run), the source's older plugin and the service's tests stand in
+psibase (`packages/system/VirtualServer`: `ui/e2e/page.mjs`, `ui/DEMO.md`, `plugin`,
+`service/src/tests`) and are not here yet. `fuel/FROM.md` says what bringing each across
+takes. Nothing of `fuel/` follows the pin by itself.
 
 It is billed through Transact's two calls, as any billing service is: Transact reads who
 bills from one row (`transact.getBillingService`), calls that account's `startTransaction`
@@ -529,7 +538,9 @@ index is written anew, each entry as psibase's `make_package_index.sh` writes on
 entries of the copies came out byte for byte the base's own. The base's folder is only read.
 That psinet's set takes the base's name is a choice made for psinet: the admin page knows the
 sets by fixed names. `set-folder.py check` holds the folder to its index, and `boot.sh
---set-folder` asks it first.
+--set-folder` asks it first. (Those counts are of the pins before. At the pin of today the
+folder also holds psinet's own `Home.psi` where the base's stood, so 55 are copied for the
+set, not 56: see "The pages". No chain was booted from that folder.)
 
 **Stage C of the demo** (run 28 Dec 2026, each on a chain of its own): booted by the name
 `ProdDefault` from psinet's set folder, Transact answered `fuel` before anything was sent;
@@ -602,7 +613,8 @@ another name): each time the plugin was the same 914411 bytes and the view the s
 bytes (one sha256 each), and the package the same 748371 bytes (one sha256). Neither
 module holds the name `vserver`, or a folder of the machine that built it. The package holds
 the service with its schema, the two modules, the site's `_csp` and the listing's three files
-(`site/fuel/listing/`), and no page: `fuel/ui` is not built. The set folder was made again
+(`site/fuel/listing/`), and no page: the page went into the package at the next pin (see "The
+pages"). The set folder was made again
 with it (79 packages: 56, 21, `Fuel`, `ProdDefault`) and `set-folder.py check` held it. **No
 chain was booted from that set**, and nothing was asked of a chain that has these modules.
 
@@ -647,6 +659,88 @@ plugin answers `refuel` and `first_fuel` to the app `vserver` and no other (read
 was; and asking `vserver` on a chain it does not bill would be asking the wrong service:
 **set `PSICL_FUEL_APP=` (empty) for every `psicl` on psinet** until the wallet takes a refill
 from the service the chain names. No `psicl` was run here.
+
+## The pages: `fuel`'s, and psinet's own dock
+
+A page of psibase is a member of one yarn project, the whole psibase tree: it is compiled
+where it stands in that tree, with the project's packages. psinet compiles its two pages in a
+tree of its own, `out/pages/<pin>/`, each in the place of the folder it was copied from, so
+that every path and the project's lock hold. Nothing is fetched and nothing is installed.
+
+```sh
+sh tools/page-tree.sh --yarn-from <a psibase tree> --psio-js-from <PSIO's JavaScript, built>
+sh tools/page-tree.sh check
+sh tools/accounts.sh fuel
+sh tools/package.sh fuel                 # fuel/ui compiled, and packed in out/packages/Fuel.psi
+python3 -I tools/test-fuel-package.py    # the package, held to what a chain needs of it
+sh tools/site-package.sh home            # home/ui compiled: out/packages/Home.psi
+python3 -I tools/set-folder.py <folder of the base's packages>    # out/set/, with both
+python3 -I tools/set-folder.py check
+```
+
+All of what follows was run on 28 Dec 2026 at the pin of today, psibase 6674213528. **No chain
+was started with any of it**: that `fuel`'s page opens at its address, that the dock shows an
+account's fuel, and that the store lists `fuel` are not shown yet.
+
+**`tools/page-tree.sh` makes the tree**: a copy of the copy of the pin, and in it what
+psibase's page build (`web-apps.cmake` at the pin) has before it compiles a page. The
+project's packages (`.caches/yarn` and `.yarn`, which git ignores) are copied from a psibase
+tree on the machine that has them, only when that tree's `yarn.lock` and `.pnp.cjs` are the
+pin's, byte for byte. PSIO's JavaScript as built (`dist`, `tools`) is copied from a folder
+that holds it, only when the sources beside it are those of the pin's `external/psio/js`; the
+six files of its run time go where the pin's build puts them. Of the common library's built
+folder a page's build reads one file, `dist/preferences.js` (`packages/vite.shared.ts` at the
+pin; the rest it compiles from the library's source), and the tool takes that file out of the
+pin's own package `CommonApi` in the cache. The tool refuses a tree or a folder that is not
+so, and removes nothing. Tried on the pin's own pages, unchanged, compiled in that tree: the
+billing page came to 6 files and the dock to 24, each the bytes the base's packages
+`VirtualServer` and `Home` hold for it.
+
+**`fuel`'s page.** `tools/package.sh fuel` puts the committed `fuel/ui` in the place the
+formula's key `page` names (`packages/system/VirtualServer/ui`; the folder that stood there is
+moved aside to `out/pages.before/`), refuses unless the page's name in the yarn project is the
+pin's for that place, prepares the page's queries against the schema of `fuel`'s own client
+plugin, and runs `yarn build` with the network off, through `PSINET_RUN`. It refuses a page
+that holds a folder of the machine by name, and a package that lacks `index.html`,
+`_immutable.txt` or a file that list names. The package came to 975544 bytes, twice, at two
+commits (one sha256): 18 members, the page being `site/fuel/index.html`, `_immutable.txt` and
+four files under `assets/`, laid out as the base's package holds its page. The six built files
+hold the bytes `vserver` nowhere (a search of each, in any case of letters) and no folder of
+the machine. The page's tests (65, in 4 files) ran in the same tree, and went red on a planted
+fault: `fuel/FROM.md`, "Its tests".
+
+**The store's listing.** The package lists its app itself: its postinstall and its postboot
+each send `appstore.listIfReady` as `fuel` with the folder of its listing, and it names
+`AppStore` among the packages it needs (psibase's `packages/user/AppStore/STORE.md`, "A
+package that lists itself"). `tools/test-fuel-package.py` holds a package to that, to the
+listing's files, the two modules and the page, with no chain; of the package made before the
+line it said what was wrong, and of this one "all held". Read, not run: the base's store lists
+`vserver` by its own scripts, so while the package `VirtualServer` is in the set the store
+would hold two cards of the name "Resources"; and `fuel` is not among the apps the store adds
+to a new account's list (that list is the store's own act, `appstore.setPreAdded`).
+
+**psinet's own dock.** `home/` is psibase's `packages/user/Home` at the pin with two changes
+of psinet's own laid on it (`home/FROM.md` lists them and every file they touch): the row of
+an account's fuel, whose app the dock asks the chain for (Transact's `billingService`), and
+the wallet's row under it, which names the account `tokens`. `tools/site-package.sh home`
+compiles `home/ui` in the place of the base's (`[[site]]` in the formula) and makes a package
+of the base's name: it refuses unless the copy's client plugin, site settings and postinstall
+are the pin's, takes those and the package's `meta.json` from the base's own package in the
+cache, and packs with the pin's own two tools (`cargo-psibase compress-site`, `pack_psi.py`).
+Asked for the pin's own dock instead (`--as-the-pin`) it gave the base's `Home.psi` byte for
+byte. psinet's came to 318993 bytes, twice (one sha256): 31 members, 19 of them the base's
+bytes, 12 differing (`_immutable.txt`, three documents, the worker and seven files under
+`assets/`). The dock's
+unit suite ran in the tree: 2697 passed and 10 skipped with the first change, 2702 and 10 with
+both; one planted fault turned one test red. Its walks (`home/ui/e2e/`) take a chain and a
+browser and were not run; the second change turns one of them (`live.mjs`).
+
+**The set with both.** `set-folder.py` takes `Home.psi` in the place of the base's: only where
+it says of itself (`meta.json`) exactly what the base's says, so that no other package of the
+set changes; the base's file is not copied, and the index names psinet's where the base's
+stood. As run: 79 packages (76 copied: 55 that the base's `ProdDefault` needs and 21 of the
+node's own, their 76 entries byte for byte the base's; `Fuel`; `Home`; `ProdDefault`), and
+`set-folder.py check` held it.
 
 ## An image, for tests
 
@@ -820,9 +914,16 @@ built from that commit and says so in its `BUILT-FROM`; `build.sh` takes a set o
 commit is the pin (`sh tools/build.sh packages --packages-from <the set>`: 94 packages). The
 five programs of that cache were built on the machine this was run on, from the copy of the
 pin (`sh tools/build.sh programs`). NO CHAIN WAS STARTED AT THIS PIN: what was run at it is
-the three lock checks of `fuel`, its plugin's 46 tests and its view's 19. Nothing under
-`packages/system/VirtualServer` differs between this pin and the one before, so `fuel/` took
-no change (`fuel/FROM.md`, "The pin now").
+the three lock checks of `fuel`, its plugin's 46 tests and its view's 19, and what "The pages"
+tells: the two pages compiled, their tests, the two packages, the set and its check. Nothing
+under `packages/system/VirtualServer` differs between this pin and the one before, so `fuel/`
+took no change (`fuel/FROM.md`, "The pin now"). Nor does `rust/psicl` or the wallet's plugin
+(`packages/user/Tokens/client-plugin`), so what this file says of `top_up` and
+`PSICL_FUEL_APP` was read at the pin before and stands; `rust/psibase_broker` does differ
+(two files), and was not read again for it. Of the accounts only `fuel` was built at this pin
+(`sh tools/accounts.sh fuel`): `deploy-lines.sh`, run with no account named, refused the
+folder `out/accounts/brotli-svc` of the pin before and wrote no line; `sh tools/accounts.sh`
+builds it again.
 
 **The pin before, psibase 8c1d08e9fd** (28 Dec 2026): the node and the tool of its cache were
 taken from a build made on the same machine at that commit (`--programs-from`); it held no
@@ -876,7 +977,18 @@ that, c255d855f1.
   names one file a bundler starts from (`[pages] entry`), it says: "the toolkit is what bundles
   pages: this command runs no bundler ... Nothing was written", and `accounts.sh` makes no
   folder. That is why `perms` is not in the formula. No app of the formula has pages of that
-  kind: `brotli-svc` has none, and the SDK builds the Dev Store's itself.
+  kind: `brotli-svc` has none, and the SDK builds the Dev Store's itself. The two pages psinet
+  holds copies of (`fuel`'s and the dock's) are compiled another way, by psibase's own page
+  build in a tree made for it, and go into packages, not into `out/accounts/`: see "The
+  pages". A folder a deploy takes for `fuel` (`out/accounts/fuel/`) holds no page.
+- **The page tree is made from what a machine already has.** `page-tree.sh` copies the yarn
+  project's packages and PSIO's built JavaScript from folders somebody built before, after
+  holding each to the pin; on a machine with neither, psibase's own build makes them
+  (`yarn` and the PSIO build of `web-apps.cmake`, which fetch), and no tool of psinet runs
+  that.
+- **Nothing of the pages was seen on a chain.** `fuel`'s page, the dock with its two changes,
+  and the store's card for `fuel` are packed and checked as files; no chain was booted from
+  the set that holds them, and no browser opened them.
 - **A folder is built again on every run.** Nothing yet names what went in (the commit, the
   tools) so that a folder that is still good is kept.
 - **The SDK is run on macOS only**: the network is closed for it by `sandbox-exec`. The lock
