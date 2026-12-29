@@ -173,7 +173,7 @@ lists = "yes"
 [[account]]
 account = "forum"
 source = "apps/forum"
-pin = "20359c9faa7e5f04a418c579338b8258027dfe93"
+pin = "55d1e57d84635977b08262c38d8e79ed568291a4"
 new = "accounts"
 lists = "yes"
 
@@ -193,6 +193,7 @@ lists = "yes"
 
 [[account]]
 account = "teamlab"
+http = "self"
 source = "apps/teams"
 pin = "a3b8e41bda1ca105c9bb232d9389c2dcb84710cd"
 new = "accounts"
