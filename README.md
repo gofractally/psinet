@@ -283,7 +283,8 @@ many files of the cache are the official ones, and refuses the others only with 
 | Table | Role |
 |---|---|
 | `[[base]]` | Add InviteService and Invite to the pinned platform package closure. |
-| `[[site]]` | Build psinet Home in the position of the base Home, with matching package metadata. |
+| `[[site]]` | Build Psinet Home and the site event listener in Supervisor, keeping each base package’s metadata. |
+| `[[page]]` | Build the public [Www site](www/FROM.md) from Psinet sources and the pinned page kit. |
 | `[[account]]` | Build Fuel and the thirteen SDK applications, including their provider dependencies. |
 | `[store]` | Select featured apps among the accounts listed at boot. |
 | `[[catalog.account]]` | Allow explicit trial builds outside the boot set. |
@@ -293,6 +294,12 @@ Exchange (`@ex`), Forum, Teams Lab (`@teamlab`), Git, GitHub and PsiDE. The `[st
 selects Chat and PsiDE as featured apps from the listings installed at boot.
 Home ships the Psinet mark for first paint. The same mark and the network
 profile in Home are published through Files and Branding during boot.
+Psinet also selects www for the bare domain. The public landing page links to
+apps through Home. Both pages use the same artwork and initial display name.
+[Home's catalog](home/ui/src/app-catalog.json) supplies names before Store
+cards arrive and the order of a new grid. The set builder uses the Tokens
+name in the listing documents and the two Store seed scripts, preserving
+the original wallet icon and service code.
 The set adds the Shared Accounts listing icon and the Civility and Veil
 browser helpers to copies of the platform packages. The build checks for
 collisions and leaves the pinned base cache untouched.
@@ -641,6 +648,39 @@ members from the pinned Home package. The set builder checks that this
 replacement retains the base package metadata. The dock asks Transact which
 app bills the account, then asks that app for its balance. For the upstream
 revision and network-owned features see [Home provenance](home/FROM.md).
+
+### Updating the name and logo
+
+For the next boot, edit [network-brand.json](home/ui/src/network-brand.json)
+and the artwork in Home, then build the set. The account-style network name
+identifies the chain. A live display change keeps that name.
+
+On an existing network with the site listener installed, generate an action
+file from the built Home package. Review the three actions together and use
+the network’s ordinary authorization for `@branding` to submit them as a
+single transaction.
+
+```sh
+python3 -I tools/set-folder.py branding-update out/packages/Home.psi > out/branding-update.json
+```
+
+This updates the logo, profile and Sites copy of the logo. The last write
+emits the UI notice. A lone profile write has no such signal. Home verifies
+the content IDs before drawing the new identity and checks again when the
+subscription reconnects. A public guest follows updates only after an
+anonymous profile read succeeds. Pages opened before the listener was
+installed need to load the new code once. The static www page and installed
+PWA assets update when their packages are rebuilt and published.
+
+For a local trial, run the first command and wait for both engines to signal
+readiness before publishing the new profile. The second command checks www,
+its redirect, signing guide and app links. Set `PSINET_HOST` to the local
+hostname and `PLAYWRIGHT_CORE` to the directory with Playwright installed.
+
+```sh
+node tools/test-live-brand.mjs "$PSINET_PORT" home/ui/public/psinet.png
+node tools/test-landing.mjs "$PSINET_PORT"
+```
 
 ## An image, for tests
 
