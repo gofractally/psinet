@@ -318,15 +318,27 @@ if [ "$own_set" = 1 ]; then
         cp "$cache/share/psibase/config.in" "$config" || refuse "could not copy pinned config"
     fi
     cmp -s "$cache/share/psibase/config.in" "$config" || refuse "set configuration differs from pin"
-    if [ -L "$install/rust" ]; then
-        [ "$(readlink "$install/rust")" = "$cache/rust" ] ||
-            refuse "out/set/rust is a link to $(readlink "$install/rust"), not to the" \
-                "programs of this cache. Make the set folder anew (tools/set-folder.py)"
-    elif [ -e "$install/rust" ]; then
-        refuse "out/set/rust is there and is not a link"
-    else
-        ln -s "$cache/rust" "$install/rust" || refuse "could not make the link out/set/rust"
-    fi
+    # Keep the pinned boot script and node unmodified. Its boot command
+    # needs a longer validity window for a large package set. Other CLI
+    # operations (including key generation) still use the verified CLI.
+    driver=$(sh "$here/prepare-boot.sh") || refuse "could not prepare the local boot client"
+    launcher=$(mktemp -d "$top/out/target/$pin/launch.XXXXXXXX") || refuse "could not stage launcher"
+    mkdir -p "$launcher/rust/release" &&
+        ln -s "$install/share" "$launcher/share" &&
+        ln -s "$cache/rust/rust-node-target" "$launcher/rust/rust-node-target" &&
+        ln -s "$cache/rust/release/psibase" "$launcher/rust/release/stock" &&
+        ln -s "$driver" "$launcher/rust/release/boot" ||
+        refuse "could not link launch tools"
+    cat >"$launcher/rust/release/psibase" <<'EOF'
+#!/bin/sh
+set -eu
+case "$1" in
+    boot) shift; exec "${0%/*}/boot" "$@" ;;
+    *) exec "${0%/*}/stock" "$@" ;;
+esac
+EOF
+    chmod 755 "$launcher/rust/release/psibase" || refuse "could not make launcher executable"
+    install=$launcher
 fi
 packages=$install/share/psibase/packages
 

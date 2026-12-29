@@ -377,6 +377,7 @@ make_image() {
         "not finish. Look at it, remove it, and run this again"
     sh "$here/check-outputs.sh" "$cache" "$lock" ||
         refuse "the cache is not what its manifest says"
+    driver=$(sh "$here/prepare-boot.sh") || refuse "could not prepare the local boot client"
     accounts=$(python3 -I -c '
 import sys, tomllib
 with open(sys.argv[1],"rb") as f:
@@ -393,7 +394,7 @@ with open(sys.argv[1],"rb") as f:
     start_node
     say "booting $set_name on https://$host:$port with a block key made for this image" \
         "(the output is in out/boot.log)"
-    "$tool" boot -a "http://$host/" --proxy "unix:$chain/socket" -p "$producer" \
+    "$driver" -a "http://$host/" --proxy "unix:$chain/socket" -p "$producer" \
         --block-key "$image.part/block.key" \
         --package-source "$packages" "$set_name" "$cache/share/psibase/packages/AuthAny.psi" >> "$log" 2>&1 ||
         fail "the boot failed"
