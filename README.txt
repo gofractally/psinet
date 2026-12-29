@@ -20,4 +20,12 @@ linux-psibase-tx-Transact-test.diff            an uncommitted test case
   Not compiled or run since; apply with git apply on that commit.
   sha256 4aedd6d1ef4c04320346975b04851c214514412c37d2f909af603ed37fb85c55
 
+FROM AN OLD WORK TREE ON THE MAC THAT NO SESSION CLAIMS
+psibase-pql-tokens2-leftover-28dec.bundle      one commit, 14b5f2b60a, on
+  top of psibase b2c9f854ed (branch claude/pql-tokens2, which is public):
+  90 changed files and 2 new ones as they stood, last written 1 Dec 2026.
+  Not compiled, not run, not reviewed. Kept private because nobody has read
+  it; it may be published once somebody has.
+  sha256 643ec0d231f98bfb479e0ae846979259978eec06a9325c85dff1821dbd4d620d
+
 Read a bundle with: git bundle list-heads <file>
