@@ -88,7 +88,7 @@ const panelNow = async (t) => {
             marked: entries.filter((node) => getComputedStyle(node).backgroundColor !== clear).map((node) => node.dataset.open ?? "home"),
             current: entries.filter((node) => node.getAttribute("aria-current") === "true").map((node) => node.dataset.open ?? "home"),
             // (Everything the panel says, a line a thing, as it is drawn from the top: what a person reads.)
-            lines: [...panel.children].filter(drawn).map((node) => (node.classList.contains("rule") ? "—" : (node.textContent ?? "").replace(/\s+/g, " ").trim())),
+            lines: [...panel.children].filter(drawn).map((node) => (node.classList.contains("rule") ? "—" : words(node).replace(/\s+/g, " ").trim())),
             closes: closes.map((node) => {
                 const app = node.getAttribute("data-close");
                 const own = panel.querySelector(`[data-open="${app}"]`);
@@ -260,6 +260,7 @@ export const wide = async (t, start) => {
     await pressOn(t, rowOf(second), `${t.names[second]}'s row in the panel`);
     const front = (await until(t.page, () => !document.getElementById("panel-net").classList.contains("open"))) && (await t.state()).front === second;
     t.check(front, `a press on ${t.names[second]}'s row brings ${t.names[second]} to the front, and the panel is put away`);
+    t.check(await t.page.locator("#net b").isVisible() && await t.page.locator("#top .slash").isVisible() && await t.page.locator("#here b").textContent() === t.names[second], "on a wide screen the bar shows the network, slash and open app");
     await t.moveOn(second);
     await t.moveOn(second);
     const moved = await t.place(second);
@@ -292,6 +293,7 @@ export const wide = async (t, start) => {
     now = await t.state();
     p = await panelNow(t);
     t.check((await t.homeShown()) && now.front === null && same(p.apps, [first]) && same(p.marked, ["home"]), `the app in front closed: the home screen is shown, and the panel lists ${says(t, [first])} (${now.front}; ${p.names.join(", ")})`);
+    t.check(await t.page.locator("#net b").isVisible() && await t.page.locator("#here").isHidden() && await t.page.locator("#top .slash").isHidden(), "returning to the launcher leaves just the network");
     await t.picture("after-closing-the-app-in-front");
 
     // ---- the panel put away by a press beside it, and the app opened again ----
@@ -314,7 +316,7 @@ export const wide = async (t, start) => {
         await until(t.page, (app) => !document.querySelector(`#panel-net [data-close="${app}"]`), app);
     }
     p = await panelNow(t);
-    t.check(same(p.lines, ["⌂Home", "＋Get more apps"]) && p.closes.length === 0, `with no app open the panel is Home and "Get more apps", and not a word more (${p.lines.join(" | ")})`);
+    t.check(same(p.lines, ["Home", "Get more apps"]) && p.closes.length === 0, `with no app open the panel is Home and "Get more apps", and not a word more (${p.lines.join(" | ")})`);
     await t.picture("panel-no-app-open");
     await pressOn(t, "#net-store", `"Get more apps"`);
     t.check(await t.storeShown(), `"Get more apps" opens the store`);
@@ -355,6 +357,7 @@ export const phone = async (t, start) => {
     // ---- the app in front, in the grid ----
     await pressOn(t, rowOf(third), `${t.names[third]}'s cell in the panel`);
     await inFront(t, third);
+    t.check(await t.page.locator("#net b").isHidden() && await t.page.locator("#top .slash").isHidden() && await t.page.locator("#here b").textContent() === t.names[third], "on a phone the open app has the space beside the network icon");
     p = await openPanel(t);
     if (!p) return;
     t.check(same(p.order, ["home", third, first]) && same(p.marked, [third]) && same(p.current, [third]), `on a phone the app in front is the first after Home and the one cell that is marked (${p.order.join(", ")}; ${p.marked.join(", ")})`);
