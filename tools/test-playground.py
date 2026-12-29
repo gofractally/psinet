@@ -17,6 +17,49 @@ playground = runpy.run_path(str(TOOLS/"playground.py"))
 
 
 class TestNetwork(unittest.TestCase):
+    def test_proof_limit_readback_rejects_platform_default(self):
+        check = playground["check_network"]
+        for pages in (8, 31, 33):
+            query = Mock(side_effect=[{"billingService": "fuel"}, {"getBillingConfig": {}},
+                                      {"proofPages": pages}])
+            with patch.dict(check.__globals__, query=query), self.assertRaisesRegex(
+                    SystemExit, f"proof memory is {pages} pages, expected 32"):
+                check("pin", {})
+            query.assert_called_with("fuel", "{proofPages}")
+
+    def test_base_listing_preserves_code_and_both_boot_paths(self):
+        attach = runpy.run_path(str(TOOLS/"set-folder.py"))["attach_listing"]
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(attach.__globals__, TOP=tmp):
+            root = Path(tmp)
+            repo = root/"apps/relay"
+            (repo/"appstore/img").mkdir(parents=True)
+            (repo/"appstore/img/icon.svg").write_text("<svg/>")
+            (repo/"appstore/listing.md").write_text("# Example")
+            (repo/"profile.json").write_text(json.dumps(
+                dict(name="Example", summary="Status", category="network")))
+            row = dict(package="Relay", account="relay", source="apps/relay")
+            package = root/"Relay.psi"
+            modules = {"service/relay.wasm": b"service", "service/verify-rly.wasm": b"proof",
+                       "service/verify-rly.json": b'{"flags":["isVerify"]}',
+                       "site/relay/client/client-plugin.wasm": b"plugin"}
+            init = {"service": "relay", "method": "init"}
+            with ZipFile(package, "w") as z:
+                z.writestr("meta.json", json.dumps(dict(name="Relay", accounts=["relay"], depends=[])))
+                z.writestr("script/postinstall.json", json.dumps([init]))
+                for name, data in modules.items():
+                    z.writestr(name, data)
+            attach(package, row)
+            with ZipFile(package) as z:
+                self.assertEqual({key: z.read(key) for key in modules}, modules)
+                self.assertEqual(json.loads(z.read("meta.json"))["depends"][0]["name"], "AppStore")
+                action, = json.loads(z.read("script/postboot.json"))
+                self.assertEqual(json.loads(z.read("script/postinstall.json")), [init, action])
+                self.assertEqual(action, dict(sender="relay", service="appstore", method="listIfReady",
+                                              data=dict(folder="/site/listing", name="Example",
+                                                        line="Status", category="network")))
+            with self.assertRaises(SystemExit):
+                attach(package, row)
+
     def test_store_screenshots_are_readable_as_stored(self):
         stored = runpy.run_path(str(TOOLS/"app_package.py"))["stored_file"]
         with tempfile.TemporaryDirectory() as tmp:

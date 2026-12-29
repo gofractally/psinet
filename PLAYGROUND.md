@@ -13,6 +13,12 @@ python3 -I tools/playground.py run
 
 Open [App Store under Home](https://home.playground18.localhost:8793/@appstore/),
 [Exchange](https://home.playground18.localhost:8793/@ex/),
+[Git](https://home.playground18.localhost:8793/@git/),
+[GitHub](https://home.playground18.localhost:8793/@github/),
+[Activity](https://home.playground18.localhost:8793/@activity/),
+[Psibase Relay](https://home.playground18.localhost:8793/@relay/),
+[Bitcoin Relay](https://home.playground18.localhost:8793/@btcrelay/),
+[Ethereum Relay](https://home.playground18.localhost:8793/@ethrelay/),
 [Fuel](https://home.playground18.localhost:8793/@fuel/),
 [PsiDE](https://home.playground18.localhost:8793/@pside/),
 [Coinopoly](https://home.playground18.localhost:8793/@oply/),
@@ -26,7 +32,7 @@ existing chain. `sh tools/boot.sh stop` **removes that test chain and its data**
 
 Playground boots **the same psinet `ProdDefault`** used for a new network and test
 images. It uses the committed psinet Home, Invite, the Fuel billing service and all
-thirteen SDK apps. Accounts can sign up with the development provider and receive
+sixteen SDK apps. Accounts can sign up with the development provider and receive
 test fuel. Transact bills their actions through `@fuel`. Guest browsing is enabled.
 Playground installs the pinned XIntro package on its local node so signed-in
 Home sessions can request introductions for apps such as Chat. Other hosts
@@ -46,7 +52,7 @@ billing and enrollment policy.
 
 | Command | Work |
 |---|---|
-| `python3 -I tools/playground.py build` | Fetch only required gitlinks and locked SDK inputs, check the base cache, build packages, compare dependency locks with the target services, run all thirteen SDK app suites and assemble the package set. |
+| `python3 -I tools/playground.py build` | Fetch only required gitlinks and locked SDK inputs, check the base cache, build packages, compare dependency locks with the target services, run all sixteen SDK app suites and assemble the package set. |
 | `python3 -I tools/playground.py build --rebuild` | Rebuild application outputs from their pinned source archives. Preserve the base cache. |
 | `python3 -I tools/playground.py start` | Verify the tested artifacts, boot a new local chain with all apps, initialize test billing, open development sign-up and verify. |
 | `python3 -I tools/playground.py verify` | Read back the published files, code hashes, App Store listings, Home, Fuel, sign-up, query endpoints and network identity without altering the node. |
@@ -55,6 +61,10 @@ Use `--jobs 1` to run one app at a time on a smaller machine. The default is two
 The first install prepares one shared offline SDK. Each app uses the SDK's own worker limit.
 The Git worktree and submodules must stay clean. To adopt an app change, commit it in
 the app repository first and update both its gitlink and its `formula.toml` pin here.
+For an SDK account, increase the numeric `packageVersion` when changing its pin.
+The installer ignores the commit suffix when comparing versions. Both build and
+assembly check first-parent history. In a shallow checkout fetch the previous
+release and run `python3 -I tools/check-versions.py --base REV` with that commit.
 Update the base only for a change to the underlying platform.
 
 The base cache is `out/cache/<psibase commit>`. The tool verifies its manifest on
@@ -139,14 +149,44 @@ The lobby check opens the public room from Coinopoly, reloads it at its direct
 address and checks Files before and after. It never posts or sets up a private
 Chat identity. The catalog check decodes every screenshot on its listing page.
 
+## Proof memory
+
+Psinet allows 32 Wasm pages (2 MiB) for proof execution. Transact creates
+the native limits at the end of boot. Fuel then changes only the default
+8-page proof field. Existing custom limits and ordinary execution settings
+are preserved. Verify the result with `{proofPages}` on Fuel's GraphQL endpoint.
+
+When upgrading from a Fuel version without `proofLimit`, the installer
+transaction already uses the old service for billing. Deploy the exact Fuel
+module and inner schema first. Then reinstall the matching package in a
+second transaction so the new service can process its own postinstall action.
+For a local test chain, set `PSINET_URL` to the operator's endpoint and put
+the pinned CLI on PATH. Both Fuel and the installer need fuel available.
+
+```sh
+package=out/set/share/psibase/packages/Fuel.psi
+tmp=$(mktemp -d)
+unzip -p "$package" service/fuel.wasm > "$tmp/fuel.wasm"
+unzip -p "$package" service/fuel.json | python3 -c 'import json,sys; json.dump(json.load(sys.stdin)["schema"],sys.stdout)' > "$tmp/schema.json"
+psibase deploy fuel "$tmp/fuel.wasm" "$tmp/schema.json" -a "$PSINET_URL"
+psibase install --reinstall -z 11 -a "$PSINET_URL" "$package"
+```
+
 ## Coverage
 
-The thirteen SDK apps are Dev Store, AI, Civility, Veil, Contacts, Chat, Coinopoly,
-Exchange (`@ex`), Forum, Teams Lab (`@teamlab`), Git, GitHub and PsiDE. The Store features
+The sixteen SDK apps are Dev Store, AI, Civility, Veil, Contacts, Chat, Coinopoly,
+Exchange (`@ex`), Forum, Teams Lab (`@teamlab`), Git, GitHub, PsiDE, Activity,
+Bitcoin Relay and Ethereum Relay. The Store features
 Chat and PsiDE. Exchange installs its transaction, query and index services.
 A new chain has no markets. Verification reads the public configuration and
 the market and index queries without placing orders. The catalog smoke test checks startup and artwork, without
-using GitHub credentials or signing Git commits.
+using GitHub credentials or signing Git commits. Activity reads the signed-in
+browser's transaction log after consent. The browser test declines, retries
+and grants access. Relays start without peers, external feeds or checkpoints.
+The Ethereum status page is available. Its verifier remains disabled because
+the pinned node rejects the module's `f64` type in proof code, even at 32 pages.
+The Psibase relay uses the platform's matching services, verifier and clients.
+Only its listing and artwork come from the standalone app.
 Veil is unlisted because this App Store does not accept its category. The checks cover
 the published application packages. They do not provision model weights, the optional
 Civility and Veil host integrations, Vault key enrollment, or Coinopoly's offline worker.
@@ -154,14 +194,14 @@ The browser can play a local game. The separate [signed room probe](tools/test-s
 creates a disposable account and buys fuel for it from the local producer's test balance.
 The probe is outside the package verification suite. See the [Coinopoly tests](apps/coinopoly/README.md).
 
-`formula.toml` includes thirteen SDK accounts and Fuel. The pinned base already
-supplies BrotliSvc. Home replaces the base package of the same name. Fourteen
+`formula.toml` includes sixteen SDK accounts and Fuel. The pinned base already
+supplies BrotliSvc. Home replaces the base package of the same name. Eleven
 more app projects from the trial are explicit build candidates only. Use
 `sh tools/accounts.sh <account>` to build one of them. The default network
 retains the base Accounts, App Store, Files, Profiles, Relay and Tokens.
 
-Ten of the 27 standalone apps in that trial still declare older interfaces in at
-least one lock on this pin. These are Relay, BTC Relay, ETH Relay, Signing,
+Eight standalone apps in that trial still declare older interfaces in at
+least one lock on this pin. These are the standalone Relay, Signing,
 Bridge, Bitcoin, Ethereum, Favor, Tickets and Wiki. Check the changed Claim
 shape, removed methods and Tickets' Tokens dependency before promoting those apps.
 Keep the base Relay. A successful compile or an empty dependency lock does not exercise
@@ -170,6 +210,7 @@ live service calls. The last trial ran on a different base.
 ```sh
 python3 -I tools/test-prepare-pages.py
 python3 -I tools/test-playground.py
+python3 -I tools/test-versions.py
 python3 -I tools/test-restore-app.py
 sh tools/test-safe-remove.sh
 ```
@@ -190,4 +231,5 @@ in the relevant app and review the two base interfaces before advancing pins.
 
 Only Accounts contains the drawing and robot artwork. The Tokens client
 chooses registered icons first and asks Accounts to draw missing faces in
-batches. The publisher cannot force a fetch of an unaccepted token's icon.
+batches. A missing ring or failed image load shows a lettered disc.
+The publisher cannot force a fetch of an unaccepted token's icon.

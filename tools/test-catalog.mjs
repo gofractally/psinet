@@ -11,7 +11,7 @@ await needsNewAccounts("psinet-catalog");
 const p = await person();
 const { page } = p;
 const name = "ps" + rand();
-const apps = ["chat", "ex", "forum", "teamlab", "git", "github", "activity", "relay", "btcrelay", "ethrelay", "pside"];
+const apps = ["activity", "relay", "btcrelay", "ethrelay", "git", "github", "chat", "ex", "forum", "teamlab", "pside"];
 const icons = [
     "ai", "appstore", "auth-multi", "civility", "config", "contacts", "devstore",
     "fuel", "invite", "ipfs", "oply", "tokens", "verify-384", ...apps,
@@ -149,6 +149,13 @@ async function ready(app) {
         const retry = frame.getByRole("button", { name: "Ask me again" });
         await retry.waitFor(bound);
         check(!await frame.locator(".list").count(), "Activity exposed history before permission");
+        // An explicit retry cannot override Supervisor's one-minute quiet
+        // interval (host/signed-ask.ts). Exercise both sides of that boundary.
+        await retry.click(bound);
+        await retry.waitFor(bound);
+        check(!await page.locator("#signed-ask").isVisible(), "Activity re-prompted too soon");
+        check(!await frame.locator(".list").count(), "Early retry exposed history");
+        await page.waitForTimeout(61000);
         await retry.click(bound);
         await decide("allow");
     }
