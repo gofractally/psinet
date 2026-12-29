@@ -3,11 +3,12 @@
 `fuel/` is psibase's billing app (`packages/system/VirtualServer`), brought
 across a folder at a time with the account's name turned from `vserver` to
 `fuel`: its service (`service/src`), its client plugin (`client-plugin`),
-its terminal view (`cli-view`), its store listing (`listing`) and its
-site's settings (`site-settings`). The service is told first; "The client
-plugin" and "The terminal view, the listing, the site's settings", below,
-tell the others the same way; "What stands in the source and is not here
-yet" says where the rest is and what bringing it across takes.
+its terminal view (`cli-view`), its store listing (`listing`), its site's
+settings (`site-settings`) and the source of its page (`ui`). The service
+is told first; "The client plugin", "The terminal view, the listing, the
+site's settings" and "The page's source", below, tell the others the same
+way; "What stands in the source and is not here yet" says where the rest
+is and what bringing it across takes.
 
 - **Copied from:** `packages/system/VirtualServer/service/src` of psibase
   at commit `c255d855f15b2c345da4afbfe7f49a38ade9e2f8` (psinet's pin when
@@ -104,16 +105,14 @@ of psinet's own beside it.
 - **Copied from:** `packages/system/VirtualServer/client-plugin` of psibase
   at commit `8c1d08e9fdf2a0924dd9e20c8519f0a117854064` (psinet's pin when
   the copy was made, 28 Dec 2026).
-- **Not copied:** that folder's `README.md`, and `tests/page_queries.rs`:
-  it reads the queries and the kept answers of the source's page
-  (`../ui/src/queries`, `../ui/src/fixtures`), and the page is not here.
+- **Not copied:** that folder's `README.md`.
 
 To compare the copy with its source, from the top of psinet:
 
     diff -r psibase/packages/system/VirtualServer/client-plugin fuel/client-plugin
 
 It prints the changes listed below, the two files that differ as a whole
-(`Cargo.toml`, `Cargo.lock`), `Only in` the source for the two files not
+(`Cargo.toml`, `Cargo.lock`), `Only in` the source for the file not
 copied, and `Only in` the copy for `src/setup.rs` and `tests/top_up.rs`.
 
 ### Every file of the copy
@@ -125,6 +124,7 @@ copied, and `Only in` the copy for `src/setup.rs` and `tests/top_up.rs`.
 | `src/live.rs` | the source's, byte for byte |
 | `schema.bin`, `schema.graphql` | the source's, byte for byte: the schema of the live queries, which names no account. `tests/schema.rs` holds both to what this crate answers by |
 | `tests/live.rs`, `tests/live_host/mod.rs`, `tests/schema.rs` | the source's, with the lines below |
+| `tests/page_queries.rs` | the source's, byte for byte: it reads the page's queries and the kept answers by the same paths here (`../ui/src/queries`, `../ui/src/fixtures`) |
 | `src/setup.rs` | psinet's own: `init_billing`, `enable_billing`, `billing`, and their three tests |
 | `tests/top_up.rs` | psinet's own: what `top_up` asks of whom, and under which name the module publishes its calls |
 | `Cargo.toml` | psinet's own text; the dependencies are the source's six and its one for the tests, with the paths as they are from this folder. The crate is `fuel-client-plugin` (the source's: `vserver-client-plugin`) |
@@ -225,7 +225,7 @@ the name, version and checksum the source's lock gives it, and 7 by path
 
 For this machine's own target, in a copy of the crate that has the copy of
 the pin beside it under the name `psibase` (as `tools/package.sh` builds
-it). 45 tests:
+it). 46 tests:
 
 - in `src/lib.rs` and `src/disk.rs`, the source's 27: the rule of a refill
   (`refill`: below the threshold, never without auto-fill), the device's
@@ -237,6 +237,12 @@ it). 45 tests:
 - `tests/live.rs`, the source's 9: the live queries, with the host played;
 - `tests/schema.rs`, the source's 3: the schema files are what the crate
   answers by;
+- `tests/page_queries.rs`, the source's 1: each of the page's ten queries
+  (`ui/src/queries`) is prepared against the crate's schema, and the bytes
+  of five requests and of five answers of a played session are the files
+  kept beside the page (`ui/src/fixtures`), byte for byte. The files are
+  the source's, written by its plugin: this crate answers the page with
+  the same bytes;
 - `tests/top_up.rs`, psinet's 3, with the source's test host: a refill is
   asked of `tokens` for the client's transaction, the token and what is
   missing, with the memo written out in the test as psibase's browser host
@@ -293,16 +299,96 @@ Nothing sends that for `fuel`. Bringing it across takes one such action
 sent as `fuel` (and, for the starting list, `appstore.setPreAdded` sent as
 `appstore`), and a chain to see it on: none was run for this.
 
+## The page's source
+
+`ui/` is the source of the Resources page: what each resource costs, the
+network's disk, the account's own fuel and disk, the auto-fill setting. It
+is a view of the client plugin and asks nothing else. Brought across from
+`packages/system/VirtualServer/ui` of psibase at commit
+`8c1d08e9fdf2a0924dd9e20c8519f0a117854064` (psinet's pin, 28 Dec 2026): 43
+of that folder's 52 files.
+
+**IT IS NOT BUILT HERE, AND NO PACKAGE OF PSINET HOLDS A PAGE.** Nothing of
+psinet compiles, checks or bundles these files; "What the page's build
+takes", below, says why. What a test of psinet holds of them: the ten
+queries and the ten kept files, by `client-plugin/tests/page_queries.rs`.
+
+| files | what they are |
+|---|---|
+| `index.html`, `src/components/get.tsx`, `src/lib/auto-fill.ts` | the source's, each with one line changed (below) |
+| the other 40: `package.json`, `eslint.config.mjs`, `vite.config.mts`, the three `tsconfig` files; in `src`: `main.tsx`, `app.tsx`, `page.css`, `charts.css`, `vite-env.d.ts`, `components/` (3 more), `hooks/` (2), `lib/` (4 more), `queries/` (10), `fixtures/` (10) | the source's, byte for byte |
+
+| file | line | change | why |
+|---|---|---|---|
+| `index.html` | 3 | comment: `at vserver.<network>` is `at fuel.<network>` | the account's name |
+| `src/components/get.tsx` | 32 | comment: in the dock `/@vserver/#get` is `/@fuel/#get` | the account's name |
+| `src/lib/auto-fill.ts` | 69 | the auto-fill setting is opened with `app: "fuel"` where the source's says `app: "vserver"` | the app a setting on the device is kept and sealed under is the page's own account |
+
+Nothing else differs.
+
+**Left as the source has it:**
+
+- `package.json` 2: the page's name in psibase's yarn project
+  (`@psibase/vserver-ui`). It is that project's name for the folder, which
+  the project's lock names too, and not the account's; how psinet builds
+  the page is not settled, so the name is not turned.
+- Five files name that project's folders by path, three levels up:
+  `package.json` (its build script), `vite.config.mts`,
+  `tsconfig.app.json`, `tsconfig.node.json`, `eslint.config.mjs`. The
+  paths are right where the folder lies as the source's does, and not
+  from `fuel/ui`.
+- `src/app.tsx` 2: a comment names the paper of psibase's design book that
+  draws the page (`services/virtual-server-ui.md`).
+
+**Not brought, 9 files:** the page's tests (`src/app.test.tsx`,
+`src/lib/live.test.ts`, `src/lib/words.test.ts`, `src/live-page.test.tsx`)
+with what serves only them (`src/test/fake-plugin.ts`,
+`src/test/fake-queries.ts`, `vitest.config.mts`), the run of the page in a
+browser against a chain (`e2e/page.mjs`), and `DEMO.md`, a paper of a run
+on a chain of psibase's. No test of the page can be run here (the tests
+need what the build needs), and psinet takes no test it has not seen
+fail. They name the account on 11 lines (`src/lib/live.test.ts` 33,
+`src/live-page.test.tsx` 92 and 94, `src/test/fake-plugin.ts` 237,
+`e2e/page.mjs` 1, 50, 53, 97, 104, 136, 366).
+
+### What the page's build takes
+
+Read in psibase's own build at the pin (`web-apps.cmake`); none of it was
+run here.
+
+1. The packages of psibase's yarn project: `yarn` at psibase's top (53-56).
+   The project's lock names 1179 packages from outside. psinet's copy of
+   the pin holds none of their archives, and psinet's rule is that its
+   builds install nothing.
+2. PSIO's JavaScript, built in a copy of `external/psio/js` with `npm ci`
+   and `npm run build` (156-195; 31 packages by its own lock): the
+   compiler of a page's queries, and the run time a page ships, which is
+   the project's member `psio` (`packages/psio-pql-runtime/dist`).
+3. psibase's common library for pages, built (`yarn build` in its folder,
+   104-105): the page's build waits for it (142).
+4. The page's queries prepared from `ui/src/queries` against the client
+   plugin's `schema.bin` and `schema.graphql`, into `ui/src/generated`
+   (`packages/prepare-page-queries.mjs`; 391-399).
+5. `yarn build` in the page's folder (116, 140-144): `tsc -b --noEmit`,
+   the lint and `vite build`, which leave `ui/dist`.
+6. The source's line `{ src = "../ui/dist", dst = "/" }` in the `data` of
+   `service/Cargo.toml`, and `tools/package.sh` doing 1 to 5 in the copy
+   before it packs.
+
+And the folder has to lie in that project: the project's top
+`package.json` names its members by path (`workspaces`), the source's page
+among them, and the five files above reach three levels up.
+
 ## What stands in the source and is not here yet
 
 Each is in `packages/system/VirtualServer` of psibase at the pin.
 
 | the source's | what it is | what bringing it across takes |
 |---|---|---|
-| `ui/` (52 files) | the Resources page, served at the account's own address: what each resource costs, the network's disk, the account's fuel and disk, the auto-fill setting | its build. It is a member of psibase's one yarn project (the `workspaces` list of psibase's top `package.json`), built by `yarn build` there with packages of that project (`@psibase/common-lib`, the shared pages' parts under `packages/shared-ui`, `psio`) and with queries prepared from `ui/src/queries` against the client plugin's `schema.bin` by PSIO's own compiler, which psibase's build makes with npm (`packages/prepare-page-queries.mjs`). psinet installs no packages of that project: nothing of it is in psinet's copy of the pin. So it takes that project installed for the pin (`yarn install`, from the network or from a machine's kept archives) and a line of psinet's own build that builds the page in the copy. Its files name the account on 10 of them |
-| `client-plugin/tests/page_queries.rs` | the test that holds the page's queries to what the plugin answers | the page: it reads `ui/src/queries` and `ui/src/fixtures` |
+| the built page (`ui/dist`, which the source's build makes) | the page as a site: what `fuel.<network>/` would serve | "What the page's build takes", above |
+| 9 files of `ui/`: the page's tests, `e2e/page.mjs`, `DEMO.md` | "The page's source", above, names them | the page's build, to run them; a chain and a browser for `e2e/page.mjs` |
 | `plugin/` (8 files) | the older plugin, a component (`virtual-server:plugin`), built by `cargo component` in psibase's workspace of system packages and named in the source package's `plugins` line | its crate as a member of this workspace (it links the service's crate), bound against three interface files by their paths in psibase (Host's types and accounts, the wallet's older plugin); the workspace's lock made again with its crates; `plugins` and the dependency `Host` in `service/Cargo.toml`, for which the pin's `cargo-psibase package` runs `cargo component`. Its callers at the pin (the older plugins of Config and Explorer) ask for it by the source's name |
-| `client-plugin/README.md`, `INTERFACE.md`, `DECISIONS-FOR-REVIEW.md`, `ui/DEMO.md` | the source's own papers | a copy; they speak of psibase's surroundings (its other packages by path, its issues) |
+| `client-plugin/README.md`, `INTERFACE.md`, `DECISIONS-FOR-REVIEW.md` | the source's own papers | a copy; they speak of psibase's surroundings (its other packages by path, its issues) |
 | `service/src/tests` (28 files), `test-storage/` (4 files), `service/cpp` (3 files) | the service's tests with their test service, and its C++ header | psibase's chain tester in psinet's builds; the tests name psibase's package crates |
 
 ## Where it is built
@@ -321,4 +407,7 @@ the lock again from the new pin's lock, and write the new commit here.
 The client plugin is a copy too: compare its source at the new pin with
 its source at the commit named under "The client plugin" (the same command,
 with `packages/system/VirtualServer/client-plugin`), bring the changes
-over, make its lock again from the new pin's, and run its tests.
+over, make its lock again from the new pin's, and run its tests. So are
+the terminal view, the listing, the site's settings and the page's source
+(`cli-view`, `listing`, `site-settings`, `ui`): the same command with each
+folder's name.

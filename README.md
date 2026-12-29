@@ -404,11 +404,14 @@ psibase's billing service is the account `vserver` (its package VirtualServer). 
 the account `fuel`: the same service, copied into `fuel/` with the account's name turned (the
 service macro, the three address helpers, the names of the events' tables). `fuel/FROM.md`
 names the commit it was copied from and lists every change, a line each. Its client plugin
-(with three calls of psinet's own beside it, below), its terminal view, its store listing and
-its site's settings are brought across from the source the same way. The source's page, its
-older plugin and the service's tests stand in psibase (`packages/system/VirtualServer`: `ui`,
-`plugin`, `service/src/tests`) and are not here yet: `fuel/FROM.md` says what bringing each
-across takes. Nothing of `fuel/` follows the pin by itself.
+(with three calls of psinet's own beside it, below), its terminal view, its store listing,
+its site's settings and the source of its page are brought across from the source the same
+way. THE PAGE IS NOT BUILT: `fuel/ui` holds 43 of the 52 files of the source's page, no tool
+of psinet compiles them, and no package holds a page; its build is that of psibase's yarn
+project, with two installs psinet's builds do not make. The page's tests, the source's older
+plugin and the service's tests stand in psibase (`packages/system/VirtualServer`: 9 files of
+`ui`, `plugin`, `service/src/tests`) and are not here yet. `fuel/FROM.md` says what bringing
+each across takes. Nothing of `fuel/` follows the pin by itself.
 
 It is billed through Transact's two calls, as any billing service is: Transact reads who
 bills from one row (`transact.getBillingService`), calls that account's `startTransaction`
@@ -568,15 +571,16 @@ terminal, `psicl call fuel <method>` asks as that view); and `billing()`, a read
 billing stands, for the same view, signed in. The service takes the two acts from the account
 `fuel` alone, so they come to something only for whoever is signed in as `fuel`.
 
-**What ran of it: its tests, with the host played.** 45 of them, for this machine's own
-target: the source's 39 (the rule of a refill, the device's setting, the live queries, the
-schema files), psinet's 3 of its own calls, and psinet's 3 of `top_up`: a refill is asked of
-`tokens` for the client's transaction with what is missing and the memo psibase's browser
-host signs a refill by, `refresh_res` is added to the same transaction after the wallet said
-what it added, nothing is added where none is due or for any asker but the client, and the
-module names its interfaces `fuel` and `fuel.events`. The wallet is played in them. **No
-chain was run with the copy**: see "It has a `top_up`", below, for why a refill does not come
-to anything on a chain of this pin.
+**What ran of it: its tests, with the host played.** 46 of them, for this machine's own
+target: the source's 40 (the rule of a refill, the device's setting, the live queries, the
+schema files, and the page's ten queries with the bytes kept beside the page, which this
+plugin answers as the source's did), psinet's 3 of its own calls, and psinet's 3 of
+`top_up`: a refill is asked of `tokens` for the client's transaction with what is missing and
+the memo psibase's browser host signs a refill by, `refresh_res` is added to the same
+transaction after the wallet said what it added, nothing is added where none is due or for
+any asker but the client, and the module names its interfaces `fuel` and `fuel.events`. The
+wallet is played in them. **No chain was run with the copy**: see "It has a `top_up`", below,
+for why a refill does not come to anything on a chain of this pin.
 
 It reaches a chain in the package: `tools/package.sh fuel` builds it with the pin's
 `cargo-psibase module` (psibase's command for a module that is not a service), puts it where

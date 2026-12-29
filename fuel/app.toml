@@ -10,4 +10,6 @@ account = "fuel"
 # THE TERMINAL VIEW (cli-view/) is not named here either (a `[cli]` part was
 # not tried with that build): it goes by the package, beside the plugin it
 # asks, and so do the site's settings and the store's listing.
+# THE PAGE'S SOURCE (ui/) is not named here: nothing of psinet builds it
+# (FROM.md, "What the page's build takes"), so there are no pages to name.
 [service]
