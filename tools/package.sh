@@ -53,6 +53,31 @@
 # puts its billing service's view, and THE PACKAGE IS REFUSED unless it
 # then holds site/<account>/cli/cli.wasm.br.
 #
+# THE PAGE. Where the folder holds one (<source>/ui/package.json), it is
+# compiled and packed as the account's site, beside the modules. A page of
+# psibase is a member of psibase's one yarn project (its files reach the
+# project's settings three folders up, the project's lock names it by its
+# folder), so it is compiled IN THE PLACE OF ITS SOURCE inside the page
+# tree (out/pages/<pin>/, which tools/page-tree.sh makes: a copy of the pin
+# with the project's packages, nothing fetched). The formula names the
+# place: `page = "<the folder of psibase the page was copied from>"`. What
+# stands at that place is moved aside (out/pages.before/<pin>/, never
+# removed) and the copy's ui/ is put there; where the page has queries
+# (ui/src/queries) they are prepared against the account's own client
+# plugin's schema (<source>/client-plugin/schema.bin) by the pin's
+# packages/prepare-page-queries.mjs, into ui/src/generated; then the
+# page's own `yarn build` runs there, WITH THE NETWORK OFF FOR YARN
+# (YARN_ENABLE_NETWORK=0): a build that would fetch stops instead. What it
+# leaves (dist/) is put in the copy the package is made in, where the
+# service crate's `data` line takes it from (`{ src = "../ui/dist", dst =
+# "/" }`). REFUSED: a page whose name in the yarn project is not the name
+# the pin's page has at that place; a built page with no index.html or no
+# _immutable.txt; a built page that holds the name of the home folder, of
+# psinet's folder, of the copy or of the page tree; and a package that
+# does not hold the page's document and every file its _immutable.txt
+# names. Node must be the version psibase's pages are built with (22),
+# first on PATH for the command that builds.
+#
 # NO NAME OF THIS MACHINE'S FOLDERS IN THE MODULE. A compiler writes the
 # full path of a source file into what it builds (for the message of a
 # failure), and a client plugin is sent to every client that asks for it:
@@ -77,8 +102,9 @@
 # adds to one.
 #
 # PSINET_RUN, as in tools/accounts.sh, is put in front of each command that
-# starts cargo (cargo-psibase, for the two modules and for the package):
-# a machine whose builds go through a queue names it there.
+# starts cargo (cargo-psibase, for the two modules and for the package)
+# and of the command that builds the page: a machine whose builds go
+# through a queue names it there.
 set -u
 export GIT_OPTIONAL_LOCKS=0
 here=$(cd "$(dirname "$0")" && pwd -P)
@@ -119,8 +145,8 @@ run=${PSINET_RUN:-$(in_file PSINET_RUN)}
 
 # The account's table of the formula: its source and its package's name.
 table=$(awk -v want="$account" '
-    function out() { if (seen && account == want) print source, package }
-    /^\[\[account\]\]/ { out(); seen = 1; account = source = package = "-"; next }
+    function out() { if (seen && account == want) print source, package, page }
+    /^\[\[account\]\]/ { out(); seen = 1; account = source = package = page = "-"; next }
     /^\[/ { out(); seen = 0; next }
     seen && /^[a-z]+ *= *"/ {
         key = $1
@@ -130,9 +156,12 @@ table=$(awk -v want="$account" '
         if (key == "account") account = value
         if (key == "source") source = value
         if (key == "package") package = value
+        if (key == "page") page = value
     }
     END { out() }' "$formula")
 [ -n "$table" ] || refuse "formula.toml names no account called $account"
+page_place=${table##* }
+table=${table% *}
 source=${table% *}
 name=${table#* }
 case $name in
@@ -272,6 +301,93 @@ if [ -f "$plugin/Cargo.toml" ]; then
     fi
 fi
 
+# The page, where the folder holds one. The top of this file says what is
+# done and why.
+page_file=
+page_sum=
+page_count=
+if [ -f "$project/ui/package.json" ]; then
+    case $page_place in
+        -) refuse "$source holds a page (ui/) and formula.toml names no folder of psibase it" \
+            "is compiled in the place of (page = \"packages/...\" in the table of $account)" ;;
+        /* | *..* | *[!A-Za-z0-9/_-]*)
+            refuse "formula.toml: '$page_place' is not a folder of psibase" ;;
+    esac
+    [ -f "$src/$page_place/package.json" ] ||
+        refuse "the pin holds no page at $page_place (no package.json there)"
+    page_name() { sed -n 's/^ *"name": *"\([^"]*\)",*$/\1/p' "$1" | head -n 1; }
+    [ -n "$(page_name "$project/ui/package.json")" ] &&
+        [ "$(page_name "$project/ui/package.json")" = "$(page_name "$src/$page_place/package.json")" ] ||
+        refuse "$source/ui/package.json names the page '$(page_name "$project/ui/package.json")';" \
+            "psibase's yarn project knows the page at $page_place as" \
+            "'$(page_name "$src/$page_place/package.json")', and its lock names that one"
+    tree=$top/out/pages/$pin
+    sh "$here/page-tree.sh" check > /dev/null 2>&1 ||
+        refuse "there is no page tree of the pin that holds (sh tools/page-tree.sh check says" \
+            "what is wrong). First: sh tools/page-tree.sh --yarn-from <tree> --psio-js-from <folder>"
+    place=$tree/$page_place
+    stamp=$(date +%Y%m%d-%H%M%S).$$
+    aside=$top/out/pages.before/$pin
+    mkdir -p "$aside" "$top/out/packages.before" || refuse "could not make $aside"
+    if [ -e "$project/ui/dist" ]; then
+        # Moved aside, never removed: what an earlier run built is not taken
+        # for what this run builds.
+        mv "$project/ui/dist" "$top/out/packages.before/$name.ui-dist.$stamp" ||
+            refuse "could not move the page an earlier run left ($project/ui/dist) aside"
+    fi
+    [ ! -e "$place" ] || mv "$place" "$aside/$account-ui.$stamp" ||
+        refuse "could not move what stands at $place aside"
+    cp -R "$project/ui" "$place" || refuse "could not put $source/ui at $place"
+    prepare=
+    if [ -d "$place/src/queries" ]; then
+        [ -f "$project/client-plugin/schema.bin" ] ||
+            refuse "$source/ui holds queries (src/queries) and $source/client-plugin holds no" \
+                "schema.bin to prepare them against"
+        prepare=yes
+    fi
+    say "$account: building the page ($source/ui) in the place of $page_place of the page" \
+        "tree, the network off for yarn${run:+ (through '$run')}"
+    (cd "$place" && export YARN_ENABLE_NETWORK=0 YARN_ENABLE_TELEMETRY=0 && $run sh -c '
+        set -e
+        if [ -n "$5" ]; then
+            set -- "$@" --schema "$2/schema.bin"
+            [ ! -f "$2/schema.graphql" ] || set -- "$@" --sdl "$2/schema.graphql"
+            tree=$1 place=$3 stamp=$4
+            shift 5
+            node "$tree/packages/prepare-page-queries.mjs" \
+                --tool "$tree/.psinet/psio-js/tools/pql-prepare.mjs" "$@" \
+                --queries "$place/src/queries" --out "$place/src/generated" --stamp "$stamp"
+        fi
+        yarn build
+    ' sh "$tree" "$project/client-plugin" "$place" "$tree/.psinet/$account.queries.stamp" "$prepare") ||
+        refuse "the page of $source was not built. What the build said is above"
+    [ -f "$place/dist/index.html" ] && [ -f "$place/dist/_immutable.txt" ] ||
+        refuse "the page's build ended well and $place/dist holds no index.html, or no" \
+            "_immutable.txt"
+    # No name of a folder of this machine in the built page: each is looked
+    # for as bytes, with the / that follows it in a path.
+    for pair in "the home folder=${HOME:-}" "psinet's folder=$top" "the copy=$staged" \
+        "the page tree=$tree"; do
+        real=${pair#*=}
+        case $real in
+            "" | /) continue ;;
+        esac
+        places=$(LC_ALL=C grep -r -a -o -F -e "$real/" "$place/dist" | wc -l | tr -d ' ')
+        [ "$places" = 0 ] ||
+            refuse "the page that was built holds, in $places places, the name of" \
+                "${pair%%=*} on this machine: a page is sent to everybody who opens it." \
+                "Nothing was packed"
+    done
+    cp -R "$place/dist" "$project/ui/dist" ||
+        refuse "could not put the built page in the copy ($project/ui/dist)"
+    page_count=$(find "$place/dist" -type f | wc -l | tr -d ' ')
+    page_sum=$(sum "$place/dist/index.html")
+    page_file=site/$account/index.html
+    say "$account: the page is $page_count files; index.html sha256 $page_sum; it holds no" \
+        "name of this machine's folders (the home folder, psinet's folder, the copy, the" \
+        "page tree)"
+fi
+
 say "$account: packing $name with the pin's cargo-psibase, in the copy of $source as" \
     "$built_at holds it${run:+ (through '$run')}"
 (cd "$project/$folder" && CARGO_PSIBASE_PSITEST=$tester CARGO_PSIBASE_PSIBASE=$tool \
@@ -298,6 +414,20 @@ if [ -n "$view_file" ]; then
             "$source/cli-view is not in it. Nothing was put in place"
 fi
 
+if [ -n "$page_file" ]; then
+    members=$(unzip -Z1 "$packed") || refuse "$packed could not be listed"
+    holds() { echo "$members" | grep -q -x -F -e "$1" -e "$1.br"; }
+    holds "$page_file" && holds "site/$account/_immutable.txt" ||
+        refuse "the package that was made does not hold $page_file and" \
+            "site/$account/_immutable.txt: the page of $source/ui is not in it. Nothing was" \
+            "put in place"
+    while IFS= read -r one; do
+        [ -z "$one" ] || holds "site/$account/$one" ||
+            refuse "the package that was made does not hold site/$account/$one, which the" \
+                "page's _immutable.txt names. Nothing was put in place"
+    done < "$place/dist/_immutable.txt"
+fi
+
 out=$top/out/packages
 mkdir -p "$out" || refuse "could not make $out"
 [ ! -e "$out/$name.psi.part" ] ||
@@ -317,6 +447,8 @@ cp "$packed" "$out/$name.psi.part" || refuse "could not copy the package to $out
         echo "plugin $plugin_sum  $site_file (the sha256 of the module, not compressed)"
     [ -z "$view_file" ] ||
         echo "view $view_sum  $view_file (the sha256 of the module, not compressed)"
+    [ -z "$page_file" ] ||
+        echo "page $page_sum  $page_file (the sha256 of the document, not compressed; $page_count files, compiled in the place of $page_place)"
     echo "meta $meta"
 } > "$out/$name.from.part" || refuse "could not write $out/$name.from.part"
 if [ -e "$out/$name.psi" ]; then

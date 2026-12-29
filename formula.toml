@@ -27,6 +27,12 @@
 #            out/packages/<Name>.psi. Only for a folder of psinet's own
 #            tree. The lines above are for a chain that runs; a boot that
 #            is given the package needs none of them.
+#   page     (only where it is so, with `package`) the folder of the pinned
+#            psibase tree the account's page (<source>/ui) was copied
+#            from. The page is a member of psibase's yarn project, so
+#            tools/package.sh compiles it in the place of that folder,
+#            inside the page tree (tools/page-tree.sh), and packs what
+#            the build leaves as the account's site.
 # The acts of `new = "accounts"`, `flags` and `bills` are sent as system
 # accounts: that works on a test chain whose accounts are anybody's, and
 # nowhere else (tools/deploy-lines.sh says it at its top).
@@ -75,3 +81,4 @@ new = "accounts"
 flags = "isPrivileged"
 bills = "yes"
 package = "Fuel"
+page = "packages/system/VirtualServer/ui"
