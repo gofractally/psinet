@@ -13,6 +13,7 @@ mod events;
 mod figures;
 mod fuel;
 mod math_utils;
+mod proof_memory;
 mod tx_cache;
 
 /// # Virtual Server Service
@@ -988,6 +989,14 @@ mod service {
         RateLimitPricing::get_assert(Cpu).set_proof_ps_per_unit(ps_per_unit);
     }
 
+    /// Apply Psinet's fixed proof memory policy when upgrading an existing network.
+    /// No caller selects a table, resource limit or replacement row.
+    #[action]
+    fn proofLimit() {
+        assert_eq!(get_sender(), get_service(), "Unauthorized");
+        crate::proof_memory::apply_default();
+    }
+
     /// Returns the current cost (in billing tokens) of consuming the specified amount of
     /// CPU time
     #[action]
@@ -1201,6 +1210,12 @@ mod service {
         );
         // (The stretch of the call back is over: before anything else.)
         let started = tx_cache::started::end();
+        // finishBoot writes the platform defaults *after* all package scripts.
+        // Transact ends that transaction without having started billing for it.
+        // Charged transactions never read or write the proof configuration.
+        if started.is_none() {
+            crate::proof_memory::apply_default();
+        }
         crate::figures::bring_up();
 
         let TransactionUsage {

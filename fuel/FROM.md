@@ -544,3 +544,18 @@ the terminal view, the listing, the site's settings and the page's source
 folder's name. The page is compiled in a tree of the pin: make the page
 tree of the new pin (`tools/page-tree.sh`), from a tree and a folder that
 are the new pin's, and run the page's tests there.
+
+## Psinet proof memory
+
+Psinet grants each proof instance 32 WebAssembly pages (2 MiB). The same
+limits apply to first authentication. The node's ceilings, execution count,
+stack and ordinary transaction limits stay unchanged. This is a maximum,
+not a reservation.
+
+The pinned Transact writes the platform defaults in finishBoot after every
+package script. Its final unbilled endTransaction calls the selected Fuel
+service. Only that path checks for the default proof row at boot. A normal
+charged transaction does no extra configuration reads. On upgrade, Fuel's
+own postinstall action applies the same policy to an existing default row.
+It accepts no parameters and only Fuel can authorize it. Both paths preserve
+custom limits. The proofPages query reads the effective row.

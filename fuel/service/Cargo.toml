@@ -66,6 +66,7 @@ flags = ["isPrivileged"]
 server = "fuel"
 postinstall = [
     { sender = "transact", service = "transact", method = "setBillingService", data = { service = "fuel" } },
+    { sender = "fuel", service = "fuel", method = "proofLimit", data = {} },
     { sender = "fuel", service = "appstore", method = "listIfReady", data = { folder = "/site/listing", name = "Fuel", line = "Check your fuel balance, add fuel and track network costs.", category = "network" } },
 ]
 postboot = [

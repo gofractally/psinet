@@ -809,6 +809,11 @@ impl Query {
 
 #[psio::graphql_object]
 impl Query {
+    /// Per-instance proof memory limit in 64 KiB Wasm pages, read from the chain.
+    fn proof_pages(&self) -> u32 {
+        crate::proof_memory::pages()
+    }
+
     /// Returns the current billing configuration
     fn get_billing_config(&self) -> Option<BillingConfig> {
         crate::db::read::<BillingConfigTable, _>()
