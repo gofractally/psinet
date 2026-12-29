@@ -4,3 +4,5 @@
 /out/
 # A machine's own settings (tools/build.sh reads PSINET_CARGO from it).
 /local.env
+# Agent configuration, linked by .vscode/scripts/env-setup.sh
+/.cursor
