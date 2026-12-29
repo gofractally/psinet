@@ -114,3 +114,19 @@
 	path = apps/wiki
 	url = https://github.com/gofractally/wiki.git
 	branch = main
+[submodule "apps/ai"]
+	path = apps/ai
+	url = https://github.com/gofractally/ai.git
+	branch = main
+[submodule "apps/civility"]
+	path = apps/civility
+	url = https://github.com/gofractally/civility.git
+	branch = main
+[submodule "apps/signing"]
+	path = apps/signing
+	url = https://github.com/gofractally/signing.git
+	branch = main
+[submodule "apps/veil"]
+	path = apps/veil
+	url = https://github.com/gofractally/veil.git
+	branch = main

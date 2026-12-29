@@ -91,7 +91,7 @@ pin = "667421352818a4148d87aa33d0eacd1963769065"
 [[account]]
 account = "devstore"
 source = "apps/devstore"
-pin = "4f9f8e29cda3527e2b10ecd1fe9507bb90cc575e"
+pin = "b814aff62d1232b7ff03f0c90997019dbe0af48b"
 new = "yes"
 
 # The billing service: psibase's own (the account vserver, package
