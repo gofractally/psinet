@@ -6014,15 +6014,7 @@ const start = (account_: string | null) => {
     takeSettings();
     draw();
     drawDesktop();
-    if (!who) {
-        // A VISITOR AT AN APP'S ADDRESS: the app's page, framed (`showVisitor`).
-        const at = parse(location.pathname, location.search, location.hash);
-        // (Kept in this tab as where they were going: if they come back with an account, new or theirs, it is here.)
-        if (at) placeForRound();
-        if (at) show(at.app, at.path, false);
-        return;
-    }
-    carry ??= startCarrier(originOf("supervisor", here), {
+    const connect = () => startCarrier(originOf("supervisor", here), {
         tell: (id, message, transfer) => {
             const shown = pages.get(id);
             shown?.frame.contentWindow?.postMessage(message, originOf(shown.app, here), transfer ?? []);
@@ -6071,6 +6063,21 @@ const start = (account_: string | null) => {
         // (What the supervisor's frame said that the dock did not take, a question about background transactions on a channel that is not its app's page: said where somebody looking can read it.)
         dropped: (why) => console.warn(`dock: ${why}`),
     });
+    if (!who) {
+        // A visitor only follows public revisions after a credential-free profile read.
+        void brand.read(null).then((accessible) => {
+            if (!accessible || who) return;
+            carry ??= connect();
+            carry.watchSites(true);
+        });
+        // A VISITOR AT AN APP'S ADDRESS: the app's page, framed (`showVisitor`).
+        const at = parse(location.pathname, location.search, location.hash);
+        // (Kept in this tab as where they were going: if they come back with an account, new or theirs, it is here.)
+        if (at) placeForRound();
+        if (at) show(at.app, at.path, false);
+        return;
+    }
+    carry ??= connect();
     // THE DOCK'S HOOKS ask through this one supervisor. (What a plugin tells of by itself - the account paid, its
     // balance moved, a listing changed, an account named another node - comes with what is watched: hooks-live.ts.)
     hooks.connect(carry);
@@ -6095,12 +6102,8 @@ const start = (account_: string | null) => {
     }
     // WHO THIS DEVICE'S SUPERVISOR SAYS THE DOCK IS: asked now, before any app's page is told anything.
     carry.askDevice();
-    if (viewer) carry.watchSites(false);
-    // A public read without even the browser's session cookie must succeed before
-    // a visitor asks Supervisor for public site events. No guest queries via plugins.
-    void brand.read(viewer).then((publicRead) => {
-        if (!viewer && viewer === who && publicRead) carry?.watchSites(true);
-    });
+    carry.watchSites(false);
+    void brand.read(viewer);
     void carry.networkName().then((name) => {
         if (!name) return;
         networkName = name;

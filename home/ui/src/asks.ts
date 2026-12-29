@@ -1,9 +1,9 @@
 import { accountNamePattern, appNamePattern } from "../../../../shared-ui/lib/account-form.ts";
-// A VISITOR'S HOME ASKS NOTHING OF OTHER APPS.
+// A visitor can read only the network's public branding.
 //
 // Home's page asks other apps through its own host (its content policy lets it ask nowhere else), and it does so
-// FOR THE PERSON WHO IS SIGNED IN: their apps, the pictures of those, the network's profile, a download. With
-// nobody signed in there is nobody to ask for, and Home asks nothing: it shows its welcome, with the call to sign
+// FOR THE PERSON WHO IS SIGNED IN: their apps, the pictures of those, a download. With
+// nobody signed in there is nobody to ask for. Only publicBrand is available, with credentials omitted. Home offers sign
 // in, and frames an app's own page as it does for anybody. What a visitor sees of an app (the store's
 // list and its pictures, say) is that app's own page, asking its own host.
 //
