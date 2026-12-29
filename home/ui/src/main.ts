@@ -5998,8 +5998,8 @@ const start = (account_: string | null) => {
     // THE NOTICE of a published key that is not this device's: looked for once the dock has settled, by one read
     // (the rows and the host's marks; the vault is not asked and nothing is sent). Where the supervisor's frame is
     // not there yet, the account's panel reads it when it is opened.
-    // (The network's name and logo as its profile says them: read for an account, never for a visitor. brand.ts.)
-    if (mayAskApps(who)) brand.read(who);
+    // Stop the previous account's watch before asking for this session's snapshot.
+    carry?.watchSites(undefined);
     if (who) window.setTimeout(() => readKeyRows(true), KEY_NOTICE_AFTER_MS);
     // (What the supervisor's frame said was said of the dock as it was: it is asked again, below.)
     device = undefined;
@@ -6067,6 +6067,11 @@ const start = (account_: string | null) => {
         asks: (app) => apart === undefined && dockMayAsk(app, { listed: isListed(app), dock: app === DOCK_APP, onStack: rolePath.length > 0 && roleAuth.includes(app), bills: app === billed.app }),
         device: onDevice,
         hostState: onHostState,
+        siteChanged: (app) => {
+            // A hint never supplies content. On reconnection close any gap by checking both revisions.
+            if (!app || app === "branding") void brand.read(who);
+            if (!app || app === DOCK_APP) pwa.check();
+        },
         // (What the supervisor's frame said that the dock did not take, a question about background transactions on a channel that is not its app's page: said where somebody looking can read it.)
         dropped: (why) => console.warn(`dock: ${why}`),
     });
@@ -6094,6 +6099,12 @@ const start = (account_: string | null) => {
     }
     // WHO THIS DEVICE'S SUPERVISOR SAYS THE DOCK IS: asked now, before any app's page is told anything.
     carry.askDevice();
+    if (viewer) carry.watchSites(false);
+    // A public read without even the browser's session cookie must succeed before
+    // a visitor asks Supervisor for public site events. No guest queries via plugins.
+    void brand.read(viewer).then((publicRead) => {
+        if (!viewer && viewer === who && publicRead) carry?.watchSites(true);
+    });
     void carry.networkName().then((name) => {
         if (!name) return;
         networkName = name;

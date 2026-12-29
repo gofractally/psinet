@@ -2,7 +2,7 @@
 // way Branding's PROFILE.md says a page reads it, and kept on the device for the first picture of the next load.
 //
 //   1. `branding`'s query says which document is the network's (`networkProfile`: a content id). Asked through
-//      the dock's own host for the account that is signed in, and not for a visitor (asks.ts).
+//      the dock’s own host. A visitor can only read a public profile, with credentials omitted.
 //   2. The document comes from the network's Files by that id, and IS CHECKED: at most 16 KiB, and its SHA-256 is
 //      the one the id names. It is pjson (pjson.ts: psio's decoder).
 //   3. Its `icon` is the id of the logo, fetched and checked the same way (at most 32 KiB; a PNG, JPEG or WebP),
@@ -13,7 +13,7 @@
 //
 // THE RECORD IS HELD TO THE CHAIN IT WAS READ ON (brand-core.ts `brandKeeper`): the first picture is the record's,
 // and once this load's id is in (`brand.network`) a record of another chain, or of none, is dropped.
-import { type Brand, BRAND_KEY, MAX_LOGO, MAX_PROFILE, brandKeeper, byId, imageType, names, readProfile } from "./brand-core";
+import { type Brand, BRAND_KEY, MAX_LOGO, MAX_PROFILE, brandKeeper, byId, digestOf, imageType, names, readProfile } from "./brand-core";
 import { type Who, throughHome } from "./asks";
 import { readPjson } from "./pjson";
 
@@ -49,9 +49,10 @@ const keeper = brandKeeper(
 
 /** The bytes an id names, checked; undefined: they did not come, are too many, or are not the id's. */
 const checked = async (who: Who, id: string, most: number): Promise<Uint8Array | undefined> => {
-    const address = byId(who, id);
+    if (!digestOf(id)) return undefined;
+    const address = who ? byId(who, id) : `/proxy/ipfs/ipfs/${id}`;
     if (!address) return undefined;
-    const reply = await fetch(address);
+    const reply = await fetch(address, { credentials: who ? "same-origin" : "omit", redirect: "error", signal: AbortSignal.timeout(10000) });
     if (!reply.ok) return undefined;
     const bytes = new Uint8Array(await reply.arrayBuffer());
     if (!bytes.length || bytes.length > most) return undefined;
@@ -63,46 +64,59 @@ const dataAddress = (type: string, bytes: Uint8Array) => {
     return `data:${type};base64,${btoa(binary)}`;
 };
 
-const read = async (who: Who) => {
-    // (FOR WHO IS SIGNED IN, and for nobody else: asks.ts has no address for a visitor.)
-    const address = throughHome(who, "branding", "/graphql");
-    if (!address) return;
-    const reply = await fetch(address, { method: "POST", headers: { "Content-Type": "application/graphql" }, body: "{ networkProfile }" });
-    if (!reply.ok) return;
-    const answer = (await reply.json()) as { data?: { networkProfile?: unknown } | null };
-    // (A branding service that does not have the field says so in an error: nothing is concluded.)
-    if (!answer.data || !("networkProfile" in answer.data)) return;
-    const id = answer.data.networkProfile;
-    let next: Omit<Brand, "network"> | undefined;
-    if (typeof id === "string") {
-        if (keeper.now?.profile === id) return;
-        const document = await checked(who, id, MAX_PROFILE);
-        if (!document) return;
-        const said = readProfile(readPjson(document));
-        next = { profile: id, ...(said.name ? { name: said.name } : {}) };
-        const image = said.icon ? await checked(who, said.icon, MAX_LOGO) : undefined;
-        const type = image && imageType(image);
-        if (image && type) next.logo = dataAddress(type, image);
+// A sign-out or a later event invalidates every earlier in-flight answer.
+// Only commit a complete checked profile, never a mixture of two revisions.
+let generation = 0;
+let confirmed = false;
+const read = async (who: Who): Promise<boolean> => {
+    const mine = ++generation;
+    const address = who ? throughHome(who, "branding", "/graphql") : "/proxy/branding/graphql";
+    if (!address || who === undefined) return false;
+    const reply = await fetch(address, {
+        method: "POST", credentials: who ? "same-origin" : "omit", redirect: "error",
+        cache: "no-store", signal: AbortSignal.timeout(10000),
+        headers: { "Content-Type": "application/graphql" }, body: "{ networkProfile }",
+    });
+    if (!reply.ok) return false;
+    const answer = (await reply.json()) as { errors?: unknown[]; data?: { networkProfile?: unknown } | null };
+    if (mine !== generation || answer.errors?.length) return false;
+    const id = answer.data?.networkProfile;
+    if (id === null) {
+        confirmed = true;
+        keeper.took(undefined);
+        return true;
     }
+    if (typeof id !== "string" || !digestOf(id)) return false;
+    if (confirmed && keeper.now?.profile === id && keeper.now.logo) return true;
+    const document = await checked(who, id, MAX_PROFILE);
+    if (!document || mine !== generation) return false;
+    const said = readProfile(readPjson(document));
+    const next: Omit<Brand, "network"> = { profile: id, ...(said.name ? { name: said.name } : {}) };
+    if (said.icon) {
+        const image = await checked(who, said.icon, MAX_LOGO);
+        const type = image && imageType(image);
+        if (!image || !type || mine !== generation) return false;
+        next.logo = dataAddress(type, image);
+    }
+    confirmed = true;
     keeper.took(next);
+    return true;
 };
 
 export const brand = {
-    /**
-     * The network's profile is read from the chain. ASKED ONLY WHILE SOMEBODY IS SIGNED IN (main.ts `start`): the
-     * node answers nobody through the dock's own host, so a visitor's dock asks nothing there and shows what this
-     * device kept of the last reading.
-     */
-    read: (who: Who) => void read(who).catch(() => undefined),
+    read: (who: Who): Promise<boolean> => read(who).catch(() => false),
     /** This load's chain id is in, or is not had (undefined): said before the first `read` (main.ts). */
-    network: (id: string | undefined) => keeper.network(id),
+    network(id: string | undefined) {
+        confirmed = id !== undefined;
+        keeper.network(id);
+    },
     /** The network's name as people read it, where its profile says one. */
     get name(): string | undefined {
-        return keeper.now?.name;
+        return confirmed ? keeper.now?.name : undefined;
     },
     /** Its logo, as an address a picture can be shown from. */
     get logo(): string | undefined {
-        return keeper.now?.logo;
+        return confirmed ? keeper.now?.logo : undefined;
     },
     /** `fn` is called when either becomes another. */
     onChange: (fn: () => void) => void listeners.add(fn),

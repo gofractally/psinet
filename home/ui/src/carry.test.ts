@@ -1025,3 +1025,38 @@ describe("A PAGE THAT ONLY THE STACK OF ROLES FRAMES, WHILE THE STACK IN USE IS 
         expect(posted).toEqual([]);
     });
 });
+
+describe("public site hints for the dock", () => {
+    it("listens on a dedicated channel and discards unrelated, malformed and repeated updates", () => {
+        const changes: (string | undefined)[] = [];
+        const { carry, posted, told } = made("alice", { siteChanged: (app) => changes.push(app) });
+        const signal = { kind: "site-changed", app: "branding", path: "/network_logo", block: 22 };
+        const channel = "dock-sites";
+        carry.watchSites(false);
+        carry.watchSites(false);
+        expect(posted).toEqual([{ type: REQUEST, action: "open", channel, watchSites: ["home", "branding"], allowGuestSites: false }]);
+        carry.back(back("dock", signal));
+        carry.back(back("dock/branding", signal));
+        for (const change of [{ app: "example" }, { path: "/about" }, { path: null }, { block: 1.5 }, { block: -1 }])
+            carry.back(back(channel, { ...signal, ...change }));
+        expect(changes).toEqual([]);
+        carry.back(back(channel, signal));
+        carry.back(back(channel, signal));
+        carry.back(back(channel, { ...signal, app: "home", path: "" }));
+        carry.back(back(channel, { kind: "sites-ready", block: 19 }));
+        carry.back(back(channel, { ...signal, block: 21 }));
+        carry.watchSites(undefined);
+        carry.back(back(channel, { ...signal, block: 23 }));
+        expect(posted.at(-1)).toEqual({ type: REQUEST, action: "close", channel });
+        expect(changes).toEqual(["branding", "home", undefined, "branding"]);
+        expect(told).toEqual([]);
+    });
+
+    it("never forwards a page's requested site filters", () => {
+        const { carry, posted } = made(null);
+        carry.from(3, "mail", ask("open", { allowGuestSites: true, watchSites: ["branding"] }, "dock-sites"));
+        expect(posted.every((m) => m.channel !== "dock-sites" && !("watchSites" in m))).toBe(true);
+        carry.watchSites(true);
+        expect(posted.at(-1)).toMatchObject({ channel: "dock-sites", action: "open", allowGuestSites: true });
+    });
+});
