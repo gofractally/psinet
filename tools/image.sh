@@ -89,19 +89,26 @@
 # same calls in the same order (the function node_things names the lines):
 # a one-time password for the admin page, which the node is given in its
 # environment; the sign-up service, installed on the node; the number of the
-# network's token in a file beside the chain; sign-up opened by psibase's
-# own script (psibase/tools/signup/open-signup.sh), which makes the inviting
-# account and pays it from the treasury; and the rule that sends a visitor
-# to sign in. THE ONE-TIME PASSWORD is made here and is in the chain's
+# network's token in a file beside the chain, where the chain names one;
+# sign-up opened by psibase's own script (psibase/tools/signup/
+# open-signup.sh, sent as the producer and with its development provider,
+# as the boot script calls it), which makes the inviting account and, on a
+# chain that bills in a token, pays it out of the producer's balance; and
+# the rule that sends a visitor to sign in. THE ONE-TIME PASSWORD is made
+# here and is in the chain's
 # folder, in a file only its owner can read
 # (out/chain/psinet-first/admin-enroll-password.txt). It is never printed and
 # is on no command line, and `boot.sh stop` removes it with the folder.
 # For this `start` needs bash and python3, which psibase's script needs.
-# AT psibase c255d855f1 psibase's script does not open sign-up, on a chain
-# of tools/boot.sh as on this one: it asks the chain's service `genesis`
-# for the network's token, and no package set of that pin has the service.
-# The sign-up service then names its provider and its inviting account and
-# says that it is not open, on both chains; `start` says so and goes on.
+# WHO BILLS IS THE CHAIN'S TO SAY (psibase 7c5cb13a14): the token is asked
+# of the account `transact` names as the billing service
+# (getBillingService, then that account's get_billing_token), and psibase's
+# script that opens sign-up asks the same. Where nobody bills there is no
+# token, no file is written, and sign-up opens with nothing paid. WHERE A
+# SERVICE BILLS THAT HAS NAMED NO TOKEN YET (psinet's `fuel`, until
+# fuel.init_billing) psibase's script does not open sign-up: `start` says
+# so and goes on. psinet's own order for such a chain (the token, fuel,
+# the switch, then that script) is tools/signup.sh.
 #
 # NOTHING OF TWO COMMITS IS MIXED: an image is of the pin it was made at,
 # and is started only with the cache of that pin.
@@ -502,8 +509,8 @@ make_image() {
 # THE NODE'S OWN THINGS, which are in no image: what psibase's boot script
 # (psibase/tools/page-load/boot-chain.sh) puts on a node after a boot, put on
 # the node of `start` by the same calls in the same order. The lines named
-# are that script's at psibase c255d855f1. (The one-time password of the
-# admin page, :128-133 and :211, is made before the node starts: see
+# are that script's at psibase 7c5cb13a14. (The one-time password of the
+# admin page, :128-133 and :254, is made before the node starts: see
 # start_image.)
 node_things() {
     tool_at() { "$tool" "$@" --proxy "unix:$chain/socket"; }
@@ -518,43 +525,71 @@ node_things() {
         "it there, said: $(tail -n 1 "$chain/signup-install.log" | cut -c1-200)"
 
     # The number of the network's token, in a file beside the chain, where
-    # psibase's browser tests look for it (:170-184). The chain is asked as
-    # that script asks it; a chain without the Genesis package names none,
-    # and the file is empty then.
-    printf '[{"sender":"%s","service":"genesis","method":"get_token","data":{}}]\n' \
-        "$producer" | tool_at push -a "http://$host/" --trace json - 2>> "$log" |
-        python3 -c '
+    # psibase's browser tests and demo scripts look for it (:170-220). IT IS
+    # ASKED OF THE SERVICE THE CHAIN NAMES AS THE ONE THAT BILLS, as that
+    # script asks: `transact` says which account bills (getBillingService),
+    # and that account says which token (get_billing_token). No billing
+    # account is named here. WHERE THERE IS NO TOKEN NO FILE IS WRITTEN (a
+    # reader finds no file, not an empty one): nobody bills, the service
+    # that bills has named no token, or the chain did not say who bills,
+    # which is said as what it is and is not taken for "nobody bills".
+    answered() { # <method>: what a pushed transaction's record shows it answered, as JSON
+        tool_at push -a "http://$host/" --trace json - 2>> "$log" | python3 -c '
 import json, sys
-def find(x):
+def walk(x):
     if isinstance(x, dict):
         a = x.get("action")
-        if isinstance(a, dict) and a.get("method") == "get_token" and x.get("retval") is not None:
-            return x["retval"]
-        x = list(x.values())
-    if isinstance(x, list):
-        for v in x:
-            r = find(v)
-            if r is not None:
-                return r
-r = find(json.load(sys.stdin))
-if r is not None:
-    print(r)' > "$chain/psi-token" 2>> "$log" || true
-    token=$(cat "$chain/psi-token" 2> /dev/null)
-    if [ -n "$token" ]; then
-        say "    the network's token is number $token (kept in the chain's folder: psi-token)"
-    else
-        say "    THE CHAIN NAMED NO NETWORK TOKEN (its service genesis was asked): the file" \
-            "psi-token in the chain's folder is empty"
-    fi
+        if isinstance(a, dict) and a.get("method") == sys.argv[1] and "retval" in x:
+            print(json.dumps(x["retval"])); sys.exit(0)
+        for v in x.values(): walk(v)
+    elif isinstance(x, list):
+        for v in x: walk(v)
+try:
+    walk(json.load(sys.stdin))
+except ValueError:
+    pass
+sys.exit(1)' "$1"
+    }
+    who=$(printf '[{"sender":"%s","service":"transact","method":"getBillingService","data":{}}]\n' \
+        "$producer" | answered getBillingService) || who=
+    case $who in
+        '""') say "    nobody bills on this chain (transact names no billing service), so it" \
+            "has no token: no file psi-token is written" ;;
+        '"'*'"')
+            billing=${who#\"}
+            billing=${billing%\"}
+            case $billing in
+                *[!a-z0-9-]*) say "    THE CHAIN'S ANSWER TO WHO BILLS IS NO ACCOUNT'S NAME:" \
+                    "no file psi-token is written" ;;
+                *)
+                    token=$(printf '[{"sender":"%s","service":"%s","method":"%s","data":{}}]\n' \
+                        "$producer" "$billing" get_billing_token | answered get_billing_token) ||
+                        token=
+                    case $token in
+                        "" | *[!0-9]*) say "    the service that bills, $billing, HAS NAMED NO" \
+                            "TOKEN: no file psi-token is written" ;;
+                        *)
+                            echo "$token" > "$chain/psi-token"
+                            say "    the network's token is number $token, the token $billing" \
+                                "bills in (kept in the chain's folder: psi-token)" ;;
+                    esac ;;
+            esac ;;
+        *) say "    THE CHAIN DID NOT SAY WHO BILLS (transact.getBillingService, sent by" \
+            "$producer): no file psi-token is written" ;;
+    esac
 
-    # Sign-up opened by psibase's own script (:186-200): the configuration,
-    # the inviting account, made with the key this node signs as it with,
-    # and fuel and a balance for it from the treasury. Its scratch folder is
-    # made under out/tmp and removed by the script itself. As in the boot
-    # script, a failure is said and the start goes on: a chain of a set
-    # without the Genesis package has no treasury to pay from.
-    if TMPDIR="$top/out/tmp" bash "$opener" "$chain/socket" "$host" "$tool" \
-            -a "http://$host/" --proxy "unix:$chain/socket" \
+    # Sign-up opened by psibase's own script (:228-243), called as the boot
+    # script calls it: sent as the producer (--from), with the development
+    # provider asked for in so many words (--dev-provider), and no billing
+    # account named: the script asks the chain who bills. It sets the
+    # configuration and makes the inviting account with the key this node
+    # signs as it with; on a chain that bills in a token the producer pays
+    # that account its fuel and what it gives. Its scratch folder is made
+    # under out/tmp and removed by the script itself. As in the boot
+    # script, a failure is said and the start goes on (a chain whose
+    # billing service has named no token is one: tools/signup.sh).
+    if TMPDIR="$top/out/tmp" bash "$opener" --from "$producer" --dev-provider \
+            "$chain/socket" "$host" "$tool" -a "http://$host/" --proxy "unix:$chain/socket" \
             > "$chain/signup-open.log" 2>&1; then
         say "    sign-up is opened, by psibase's own script (tools/signup/open-signup.sh)"
     else
@@ -562,7 +597,7 @@ if r is not None:
             "(out/chain/psinet-first/signup-open.log says why)"
     fi
 
-    # The rule that sends a visitor to sign in (:201-202): asked of the node
+    # The rule that sends a visitor to sign in (:244-245): asked of the node
     # as its admin, which on a test node its own socket is.
     gate=$(curl -sS --max-time 30 --unix-socket "$chain/socket" -X PUT \
         "http://x-http.$host/identity_gate" -H 'Content-Type: application/json' \
@@ -575,7 +610,7 @@ if r is not None:
         wrong=$((wrong + 1))
     fi
 
-    # What the sign-up service answers a visitor, through the port (:203-204),
+    # What the sign-up service answers a visitor, through the port (:246-247),
     # asked as tools/boot.sh asks it.
     if answer=$(curl -sS --max-time 20 --cacert "$ca/ca.pem" \
             --resolve "x-signup.$host:$port:127.0.0.1" \
@@ -647,7 +682,7 @@ start_image() {
     certificate
     # The one-time password of the node's admin page (psibase's boot script,
     # boot-chain.sh :128-133, makes one the same way and keeps it in the
-    # chain's folder, :211). Made before the node starts, which reads it from
+    # chain's folder, :254). Made before the node starts, which reads it from
     # its environment; kept in a file only the owner can read (the umask of
     # this script); printed nowhere.
     openssl rand -hex 12 | sed 's/....../&-/g; s/-$//' > "$password" &&
