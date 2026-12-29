@@ -403,10 +403,12 @@ after a refusal `run-lines.sh` finds no file to run.
 psibase's billing service is the account `vserver` (its package VirtualServer). psinet's is
 the account `fuel`: the same service, copied into `fuel/` with the account's name turned (the
 service macro, the three address helpers, the names of the events' tables). `fuel/FROM.md`
-names the commit it was copied from and lists every change, a line each. Its client plugin is
-a copy of the source's as well, with three calls of psinet's own beside it (below). It has no
-page, no terminal view and none of the service's tests, and it does not follow the pin by
-itself.
+names the commit it was copied from and lists every change, a line each. Its client plugin
+(with three calls of psinet's own beside it, below), its terminal view, its store listing and
+its site's settings are brought across from the source the same way. The source's page, its
+older plugin and the service's tests stand in psibase (`packages/system/VirtualServer`: `ui`,
+`plugin`, `service/src/tests`) and are not here yet: `fuel/FROM.md` says what bringing each
+across takes. Nothing of `fuel/` follows the pin by itself.
 
 It is billed through Transact's two calls, as any billing service is: Transact reads who
 bills from one row (`transact.getBillingService`), calls that account's `startTransaction`

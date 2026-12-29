@@ -13,15 +13,20 @@ publish = false
 # the pin's `cargo-psibase package`). This crate is the package and its one
 # service: a crate that names a package and no `services` is its own.
 #   site-store, data
-#                THE SITE IS THE CLIENT PLUGIN AND NOTHING ELSE: the one
-#                file `/client/client-plugin.wasm`, the module of
-#                ../client-plugin. tools/package.sh builds it and puts it
-#                in ../client-plugin/dist OF THE COPY IT PACKS IN (nothing
-#                is built into psinet's tracked folders). The site is kept
-#                in Files: the folder `site` of this account's files in
-#                `ipfs`, which `serveSys` serves (`serve_site`) after its
-#                queries. The source's pages, its settings and its listing
-#                are not here, and neither is its `plugins` line.
+#                THE SITE, as the source's lines have it, but for the page:
+#                the client plugin and the terminal view
+#                (`/client/client-plugin.wasm`, `/cli/cli.wasm`: the
+#                modules of ../client-plugin and ../cli-view, which
+#                tools/package.sh builds and puts in ../client-plugin/dist
+#                OF THE COPY IT PACKS IN; nothing is built into psinet's
+#                tracked folders), the site's settings (../site-settings:
+#                `_csp`) and the store's listing, in a folder of its own
+#                (../listing, as `/listing`). The site is kept in Files:
+#                the folder `site` of this account's files in `ipfs`,
+#                which `serveSys` serves (`serve_site`) after its queries.
+#                The source's line for its page (`../ui/dist`) is not
+#                here, and neither is its `plugins` line: FROM.md, one
+#                folder up, says where each stands.
 #   flags        the code row's flag: the service opens the token service's
 #                rows and counts the databases itself (src/fuel.rs,
 #                src/lib.rs).
@@ -35,6 +40,8 @@ package-name = "Fuel"
 site-store = "files"
 data = [
     { src = "../client-plugin/dist", dst = "/" },
+    { src = "../site-settings", dst = "/" },
+    { src = "../listing", dst = "/listing" },
 ]
 flags = ["isPrivileged"]
 server = "fuel"

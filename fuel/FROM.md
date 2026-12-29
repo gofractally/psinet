@@ -1,9 +1,13 @@
 # Where `fuel/` comes from
 
-`fuel/service/src` is a copy of psibase's billing service, and
-`fuel/client-plugin` a copy of that service's client plugin, each with the
-account's name turned from `vserver` to `fuel`. The service is told first;
-"The client plugin", below, tells the plugin the same way.
+`fuel/` is psibase's billing app (`packages/system/VirtualServer`), brought
+across a folder at a time with the account's name turned from `vserver` to
+`fuel`: its service (`service/src`), its client plugin (`client-plugin`),
+its terminal view (`cli-view`), its store listing (`listing`) and its
+site's settings (`site-settings`). The service is told first; "The client
+plugin" and "The terminal view, the listing, the site's settings", below,
+tell the others the same way; "What stands in the source and is not here
+yet" says where the rest is and what bringing it across takes.
 
 - **Copied from:** `packages/system/VirtualServer/service/src` of psibase
   at commit `c255d855f15b2c345da4afbfe7f49a38ade9e2f8` (psinet's pin when
@@ -16,10 +20,8 @@ account's name turned from `vserver` to `fuel`. The service is told first;
   the service (`packages/system/Cargo.lock`) does not differ either. So
   nothing was brought over, and the copy is the source of the pin as much
   as of the commit above.
-- **Not copied:** `src/tests` (the service's tests), `service/cpp`, and the
-  rest of the package but the client plugin: its pages (`ui`), its terminal
-  view (`cli-view`), its older plugin (`plugin`), its listing, its site
-  settings, its test service.
+- **Not copied with the service:** `src/tests` (the service's tests) and
+  `service/cpp`. The package's other folders are told below.
 
 To compare the copy with its source, from the top of psinet, with
 `psibase/` at either commit:
@@ -75,6 +77,7 @@ are the macro's, and follow the name in `lib.rs`.
 | `Cargo.toml` | the workspace: one member, and the release profile of `psibase/packages/system/Cargo.toml` |
 | `service/Cargo.toml` | the crate `fuel`. The dependencies of the source's `Cargo.toml` with what its workspace gave them written out; without `psibase-system-workspace-hack` and without the dev-dependencies. And what makes it a package (`[package.metadata.psibase]`): the name `Fuel`, the flag, `server`, the one postinstall entry of the source with `fuel` in it, and the source package's dependencies without `Host` (it is there for the source's `plugins` line) and with `VirtualServer` added, so that this package is installed after the source's and its postinstall is the later one; and the site, kept in Files as the source's is (`site-store`), which is one file, the client plugin (`data`) |
 | `client-plugin/Cargo.toml`, `Cargo.lock`, `src/setup.rs`, `tests/top_up.rs` | psinet's own files of the client plugin, which is otherwise a copy. See "The client plugin" |
+| `cli-view/Cargo.toml`, `Cargo.lock` | psinet's own files of the terminal view, which is otherwise a copy. See "The terminal view, the listing, the site's settings" |
 | `Cargo.lock` | see below |
 | `rust-toolchain.toml` | the compiler: the channel and targets of `psibase/packages/rust-toolchain.toml` |
 | `.cargo/config.toml` | a copy of `psibase/packages/.cargo/config.toml` (the target) |
@@ -251,6 +254,56 @@ and packs it into `Fuel.psi` as the account's site (`service/Cargo.toml`:
 `site-store`, `data`). It is NOT a part named in `app.toml`: psibase's app
 build compiles no client plugin at the pin and refuses an app that names
 one, so the folder a deploy takes holds no plugin.
+
+## The terminal view, the listing, the site's settings
+
+Brought across from `packages/system/VirtualServer` of psibase at commit
+`8c1d08e9fdf2a0924dd9e20c8519f0a117854064` (psinet's pin, 28 Dec 2026).
+
+| file | what it is |
+|---|---|
+| `cli-view/src/lib.rs` | the source's, with one line changed (below) |
+| `cli-view/Cargo.toml` | psinet's own text; the dependencies are the source's four, with the paths as they are from this folder. The crate is `fuel-cli-view` (the source's: `vserver-cli-view`) |
+| `cli-view/Cargo.lock` | made from the source view's own lock (`cargo --offline metadata`): that lock with one entry changed, the crate's own (`fuel-cli-view` 0.1.0 where the source's is `vserver-cli-view` 0.29.0). 44 crates from the registry, 4 by path. `sh tools/check-lock.sh fuel/cli-view/Cargo.lock psibase/packages/system/VirtualServer/cli-view/Cargo.lock` |
+| `listing/profile.json`, `listing/appstore/listing.md`, `listing/appstore/img/icon.svg` | the source's, byte for byte: they name no account |
+| `site-settings/_csp` | the source's, byte for byte: it names no account |
+
+| file | lines | change | why |
+|---|---|---|---|
+| `cli-view/src/lib.rs` | 1 | comment: `vserver`'s `/cli/cli.wasm` is `fuel`'s | the account's name |
+
+Nothing else of the three folders differs. The view asks its own app's
+plugin and names no account in its code; it compiles the plugin's
+`src/disk.rs` as a module of its own (`#[path]`, the same path here as in
+the source), so the view's tests run that file's 16 tests again beside its
+own 3.
+
+**How they reach a chain:** in the package, as the source's lines have it
+(`service/Cargo.toml`, `data`): `tools/package.sh fuel` builds the view as
+it builds the plugin and puts it beside it (`/cli/cli.wasm`); the site's
+settings are files of the site (`/_csp`); the listing rides in a folder of
+its own (`/listing`).
+
+**The listing is in the site and the store does not list it.** On
+psibase's chain the store's own package lists the source's account: its
+install script sends, as `vserver`, `appstore.listIfReady` with the folder
+`/site/listing`, and names `vserver` among the apps every account starts
+with (`packages/user/AppStore/service/Cargo.toml` of the pin, 41 and 63).
+Nothing sends that for `fuel`. Bringing it across takes one such action
+sent as `fuel` (and, for the starting list, `appstore.setPreAdded` sent as
+`appstore`), and a chain to see it on: none was run for this.
+
+## What stands in the source and is not here yet
+
+Each is in `packages/system/VirtualServer` of psibase at the pin.
+
+| the source's | what it is | what bringing it across takes |
+|---|---|---|
+| `ui/` (52 files) | the Resources page, served at the account's own address: what each resource costs, the network's disk, the account's fuel and disk, the auto-fill setting | its build. It is a member of psibase's one yarn project (the `workspaces` list of psibase's top `package.json`), built by `yarn build` there with packages of that project (`@psibase/common-lib`, the shared pages' parts under `packages/shared-ui`, `psio`) and with queries prepared from `ui/src/queries` against the client plugin's `schema.bin` by PSIO's own compiler, which psibase's build makes with npm (`packages/prepare-page-queries.mjs`). psinet installs no packages of that project: nothing of it is in psinet's copy of the pin. So it takes that project installed for the pin (`yarn install`, from the network or from a machine's kept archives) and a line of psinet's own build that builds the page in the copy. Its files name the account on 10 of them |
+| `client-plugin/tests/page_queries.rs` | the test that holds the page's queries to what the plugin answers | the page: it reads `ui/src/queries` and `ui/src/fixtures` |
+| `plugin/` (8 files) | the older plugin, a component (`virtual-server:plugin`), built by `cargo component` in psibase's workspace of system packages and named in the source package's `plugins` line | its crate as a member of this workspace (it links the service's crate), bound against three interface files by their paths in psibase (Host's types and accounts, the wallet's older plugin); the workspace's lock made again with its crates; `plugins` and the dependency `Host` in `service/Cargo.toml`, for which the pin's `cargo-psibase package` runs `cargo component`. Its callers at the pin (the older plugins of Config and Explorer) ask for it by the source's name |
+| `client-plugin/README.md`, `INTERFACE.md`, `DECISIONS-FOR-REVIEW.md`, `ui/DEMO.md` | the source's own papers | a copy; they speak of psibase's surroundings (its other packages by path, its issues) |
+| `service/src/tests` (28 files), `test-storage/` (4 files), `service/cpp` (3 files) | the service's tests with their test service, and its C++ header | psibase's chain tester in psinet's builds; the tests name psibase's package crates |
 
 ## Where it is built
 

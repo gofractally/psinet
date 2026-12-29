@@ -2,10 +2,12 @@
 # pin; psibase/rust/app-reader says the form).
 account = "fuel"
 
-# The crate in service/: the account's code. No query service, no pages and
-# no terminal view yet.
+# The crate in service/: the account's code. No query service and no pages.
 # THE CLIENT PLUGIN (client-plugin/) IS NOT A PART NAMED HERE: psibase's app
 # build compiles no client plugin at psinet's pin and refuses an app that
 # names one. It goes by the package (tools/package.sh; service/Cargo.toml,
 # `data`), so the folder a deploy takes holds no client plugin.
+# THE TERMINAL VIEW (cli-view/) is not named here either (a `[cli]` part was
+# not tried with that build): it goes by the package, beside the plugin it
+# asks, and so do the site's settings and the store's listing.
 [service]

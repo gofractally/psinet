@@ -1,8 +1,9 @@
 # The workspace of the `fuel` app's service: one crate (service/).
 #
-# NOT A MEMBER: client-plugin/, the app's client plugin. It is a workspace
-# of its own with a lock of its own, as psibase's client plugins are: a
-# plain module for wasm32-unknown-unknown, built by tools/package.sh.
+# NOT MEMBERS: client-plugin/ and cli-view/, the app's client plugin and
+# its terminal view. Each is a workspace of its own with a lock of its own,
+# as psibase's are: a plain module for wasm32-unknown-unknown, built by
+# tools/package.sh.
 #
 # The crates of psibase it is built against are those of psinet's pin
 # (psibase.lock), named by their paths in the submodule (psibase/...) in
