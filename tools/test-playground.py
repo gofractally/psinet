@@ -17,6 +17,30 @@ playground = runpy.run_path(str(TOOLS/"playground.py"))
 
 
 class TestNetwork(unittest.TestCase):
+    def test_platform_artwork_only_augments_missing_paths(self):
+        prepare = runpy.run_path(str(TOOLS/"set-folder.py"))
+        additions = prepare["SITE_ASSETS"]["MultiAuth"]
+        path, = additions
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)/"MultiAuth.psi"
+            with ZipFile(target, "w") as z:
+                z.writestr("meta.json", b"{}")
+            prepare["add_site_assets"](target, additions)
+            with ZipFile(target) as z:
+                self.assertEqual(z.read("meta.json"), b"{}")
+                data = subprocess.check_output(["brotli", "-dc"], input=z.read(path+".br"))
+                self.assertEqual(data, (TOOLS.parent/additions[path]).read_bytes())
+            before = target.read_bytes()
+            with self.assertRaises(SystemExit), patch("sys.stderr", io.StringIO()):
+                prepare["add_site_assets"](target, {path.upper(): additions[path]})
+            self.assertEqual(target.read_bytes(), before)
+
+    def test_suite_uses_locked_kit_even_if_other_sdk_is_set(self):
+        sdk = playground["SDK"]
+        with patch.dict("os.environ", {"PSIDK_HOME": "/other"}), patch("subprocess.run") as run:
+            playground["run"](sdk, "test")
+            self.assertEqual(run.call_args.kwargs["env"]["PSIDK_HOME"], str(sdk.parent))
+
     def test_network_sets_resources_at_boot(self):
         make = runpy.run_path(str(TOOLS/"set-folder.py"))["network_archive"]
         with tempfile.TemporaryDirectory() as tmp:
@@ -37,6 +61,12 @@ class TestNetwork(unittest.TestCase):
             fixture(["tokens", "vserver", "appstore"])
             archive = make("{}", store, home)
             self.assertEqual(archive, make("{}", store, home))
+            featured = ["chat", "pside"]
+            with ZipFile(io.BytesIO(make("{}", store, home, featured))) as z:
+                self.assertEqual(json.loads(z.read("script/postboot.json"))[-1], {
+                    "sender": "appstore", "service": "appstore", "method": "setFeatured",
+                    "data": {"apps": featured},
+                })
             with ZipFile(io.BytesIO(archive)) as z:
                 actions = json.loads(z.read("script/postboot.json"))
                 self.assertEqual(actions[:2], [

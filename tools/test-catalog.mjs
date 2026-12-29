@@ -1,0 +1,132 @@
+// On a fresh disposable Playground this creates one account with Chromium's
+// virtual passkey and adds six apps to that test account's public Store list.
+// PSIBASE_HOST=<test>.localhost PSIBASE_CA="$HOME/.psibase-dev-ca" \
+//   node tools/test-catalog.mjs <port>
+// PLAYWRIGHT_CORE may name the directory containing node_modules/playwright-core.
+import { HOME, SHIM, T, carryOn, check, done, frameOf, needsNewAccounts, originOf, person, rand, step } from "../home/ui/e2e/lib.mjs";
+
+check(process.env.PSIBASE_HOST?.endsWith(".localhost") && process.env.PSIBASE_CA, "Choose a disposable localhost node and its CA directory");
+check(!SHIM, "The catalog test needs the real Home frame handshake");
+await needsNewAccounts("psinet-catalog");
+const p = await person();
+const { page } = p;
+const name = "ps" + rand();
+const apps = ["chat", "forum", "teamlab", "git", "github", "pside"];
+const icons = ["civility", "devstore", "auth-multi", ...apps];
+const failures = [];
+const bound = { timeout: T };
+
+await step(p, "The sign-in page has Psinet's name and logo", async () => {
+    await page.goto(HOME + "/");
+    await page.waitForFunction(() => document.querySelector("#net b")?.textContent === "Psinet" &&
+        document.querySelector("#net-logo")?.naturalWidth > 0, undefined, bound);
+});
+
+await step(p, "Sign up and load the verified network profile", async () => {
+    await page.locator("#me").click(bound);
+    await carryOn(p, name, async () => p.arrived && (await page.evaluate(() => window.__home?.account)) === name);
+    // The bundled image covers the first paint. A new signed-in profile
+    // uses the checked bytes from Files and never a previous browser cache.
+    await page.waitForFunction(() => {
+        const logo = document.querySelector("#net-logo");
+        return document.querySelector("#net b")?.textContent === "Psinet" && logo?.naturalWidth > 0 && logo.src.startsWith("data:image/");
+    }, undefined, bound);
+    return "@" + name;
+});
+
+// Sign-up handed control to a different window. Observe that window and
+// its app frames. Keep only resource paths, never credentials or payloads.
+page.on("pageerror", (error) => failures.push(error.message.split("\n")[0].slice(0, 180)));
+page.on("response", (response) => {
+    const url = new URL(response.url());
+    if (!["appstore", ...apps].some((app) => originOf(app) === url.origin)) return;
+    const type = response.request().resourceType();
+    if (response.status() >= 400 && ["document", "script", "stylesheet"].includes(type))
+        failures.push(response.status() + " " + url.hostname + url.pathname);
+});
+const store = page.frameLocator('#stage iframe[data-app="appstore"]');
+const card = (app) => store.locator(`[data-testid="app-card"][data-app="${app}"]`);
+const inFront = (app) => page.waitForFunction((account) => window.__home?.active === account && window.__home.slots[account]?.greeted, app, bound);
+
+async function icon(locator, app, home = false) {
+    const image = locator.locator("img" + (home ? "" : ".store-icon"));
+    await image.waitFor(bound);
+    const expected = home ? HOME : originOf("appstore");
+    const path = (home ? "/proxy/appstore" : "") + "/listing/" + app + "/icon";
+    const src = new URL(await image.evaluate(async (img) => {
+        await img.decode();
+        if (!img.naturalWidth || !img.naturalHeight) throw Error("Empty icon");
+        return img.src;
+    }));
+    check(src.origin === expected && src.pathname === path && src.searchParams.get("v"), "Wrong listing image for @" + app);
+    return src.search;
+}
+
+await step(p, "The launcher has no reserved placeholders and every starter has artwork", async () => {
+    await page.locator("#net").click(bound);
+    await page.locator('#panel-net [data-do="desktop"]').click(bound);
+    await page.waitForFunction(() => {
+        const names = window.__home.store.apps;
+        return window.__home.store.read && names.length && [...names, "appstore"].every((a) =>
+            document.querySelector(`#track [data-key="${a}"] .launch img`)?.naturalWidth > 0);
+    }, undefined, bound);
+    const names = await page.evaluate(() => window.__home.store.apps);
+    check(!names.includes("bridge") && !names.includes("relay") && names.includes("fuel"), "Wrong starting apps");
+});
+
+await step(p, "Get more apps opens the Store with all catalog icons and both features", async () => {
+    await page.locator("#net").click(bound);
+    await icon(page.locator("#net-store"), "appstore", true);
+    await page.locator("#net-store").click(bound);
+    await inFront("appstore");
+    await icon(page.locator("#here"), "appstore", true);
+    for (const app of icons) await icon(card(app), app);
+    for (const app of ["chat", "pside"]) await icon(store.locator(`[data-testid="feature"][data-app="${app}"]`), app);
+    check(!failures.length, failures.join("; "));
+    return icons.map((app) => "@" + app).join(", ");
+});
+
+// Wait for application-specific content. A delivered HTML shell and a
+// handshake alone also happen when a client plugin cannot start.
+async function ready(app) {
+    const frame = frameOf(page, app);
+    check(frame, "Missing Home frame for @" + app);
+    await frame.waitForLoadState("load", bound);
+    try {
+        await frame.waitForFunction((a) => {
+            const has = (selector) => document.querySelector(selector);
+            switch (a) {
+                case "chat": return !!has('[data-testid="gate-setup"]');
+                case "forum": return !!has("a[href='/new']") && (!!has('[data-testid="community-card"]') || document.body.innerText.includes("No communities yet."));
+                case "teamlab": return !!has("#app:not([aria-busy])") && !!has("#have-invitation");
+                case "git": return !!has("#status:not(.error)") && has("#status").textContent.includes("No repositories yet");
+                case "github": return !!has("#content #connection #heading");
+                case "pside": return !!has("#project option") && !!has("#tree button[data-path]");
+            }
+        }, app, { timeout: 20000 });
+    } catch {
+        const message = (await frame.locator("body").innerText({ timeout: 1200 }).catch(() => "")).replace(/\s+/g, " ").slice(0, 220);
+        throw Error(`@${app} did not start. ${message || "Empty frame"} ${failures.join("; ")}`);
+    }
+}
+
+for (const app of apps) {
+    await step(p, "Open @" + app + " from its listing and match the toolbar and menu icons", async () => {
+        failures.length = 0;
+        if (app !== apps[0]) await page.goto(HOME + "/@appstore/");
+        await inFront("appstore");
+        const version = await icon(card(app), app);
+        await card(app).click(bound);
+        await store.getByTestId("add-app").click(bound);
+        await page.locator("#store-add-once").click(bound);
+        await page.waitForFunction((a) => window.__home.store.apps.includes(a) && !window.__home.settings.unwritten, app, bound);
+        await store.getByTestId("open-app").click(bound);
+        await inFront(app);
+        check((await icon(page.locator("#here"), app, true)) === version, "Toolbar uses the wrong version");
+        await ready(app);
+        await page.locator("#net").click(bound);
+        check((await icon(page.locator(`#panel-net [data-open="${app}"]`), app, true)) === version, "Menu uses the wrong version");
+        check(!failures.length, failures.join("; "));
+    }, false);
+}
+await done();

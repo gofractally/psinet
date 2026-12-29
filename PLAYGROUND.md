@@ -11,7 +11,9 @@ cd psinet
 python3 -I tools/playground.py run
 ```
 
-Open [Coinopoly under Home](https://home.playground18.localhost:8793/@oply/),
+Open [App Store under Home](https://home.playground18.localhost:8793/@appstore/),
+[PsiDE](https://home.playground18.localhost:8793/@pside/),
+[Coinopoly](https://home.playground18.localhost:8793/@oply/),
 [Dev Store](https://home.playground18.localhost:8793/@devstore/),
 [Chat](https://home.playground18.localhost:8793/@chat/) or
 [Contacts](https://home.playground18.localhost:8793/@contacts/).
@@ -22,8 +24,14 @@ existing chain. `sh tools/boot.sh stop` **removes that test chain and its data**
 
 Playground boots **the same psinet `ProdDefault`** used for a new network and test
 images. It uses the committed psinet Home, Invite, the Fuel billing service and all
-seven SDK apps. Accounts can sign up with the development provider and receive
+twelve SDK apps. Accounts can sign up with the development provider and receive
 test fuel. Transact bills their actions through `@fuel`. Guest browsing is enabled.
+Playground installs the pinned XIntro package on its local node so signed-in
+Home sessions can request introductions for apps such as Chat. Other hosts
+decide independently whether to offer introductions.
+The first boot builds a small client with the pinned Rust toolchain. PsiDE
+includes its offline compilers, so a full boot can take several minutes.
+Follow progress in `out/chain/psinet-first/boot.log`.
 
 **Keep this node on loopback.** An unsigned test producer adds the pinned
 `AuthAny.psi` at boot, so anyone with access can act as the producer. The package
@@ -36,7 +44,7 @@ billing and enrollment policy.
 
 | Command | Work |
 |---|---|
-| `python3 -I tools/playground.py build` | Fetch only required gitlinks and locked SDK inputs, check the base cache, build packages, compare dependency locks with the target services, run all seven SDK app suites and assemble the package set. |
+| `python3 -I tools/playground.py build` | Fetch only required gitlinks and locked SDK inputs, check the base cache, build packages, compare dependency locks with the target services, run all twelve SDK app suites and assemble the package set. |
 | `python3 -I tools/playground.py build --rebuild` | Rebuild application outputs from their pinned source archives. Preserve the base cache. |
 | `python3 -I tools/playground.py start` | Verify the tested artifacts, boot a new local chain with all apps, initialize test billing, open development sign-up and verify. |
 | `python3 -I tools/playground.py verify` | Read back the published files, code hashes, App Store listings, Home, Fuel, sign-up, query endpoints and network identity without altering the node. |
@@ -77,6 +85,9 @@ Brotli convention. A compressed file carries the physical suffix `.br` and keeps
 logical name. We use quality 11 with a fitted window of at most 16 MiB, check an exact
 round trip and retain raw bytes if compression would increase the size. Control files,
 schemas and manifests remain readable by consumers that use the stored bytes directly.
+Precompressed SDK assets under `site/` retain their original bytes. The packager
+validates the streams and rejects duplicate logical paths. The verifier compares
+these responses before browser decompression.
 The native code encoder and Files encoder can emit distinct streams of the same module.
 Each has its own verified identity. Storage billing also counts the inflated module size.
 
@@ -96,26 +107,33 @@ out/sdk-work/psidk-0.2.0-preview/sdk/psidk verify /path/to/recovered
 
 ## Home checks
 
-Click the account menu to see the generated robot, Fuel and Tokens. A saved
+Home shows the bundled Psinet logo before sign-in and checks its network
+profile after sign-in. The launcher, toolbar and network menu use the same
+versioned images as the App Store. Click the account menu to see the generated robot, Fuel and Tokens. A saved
 Profiles photo takes the place of the robot. Remove the photo to restore it.
 On a new application listing, App Store's Add creates a public association
 between the account and app. The separate Home prompt controls the personal
 launcher. Choose Allow once, Always allow or Not now. You can revoke the
 standing permission under Settings → Apps. This grants no signing authority.
 
-For a disposable local chain, run both Chromium checks with the local CA
+For a disposable local chain, run the Chromium checks with the local CA
 and playwright-core installed. Each creates a separate test user.
 
 ```sh
 export PSIBASE_HOST=playground18.localhost
 export PSIBASE_CA="$HOME/.psibase-dev-ca"
+export NODE_EXTRA_CA_CERTS="$PSIBASE_CA/ca.pem"
 node home/ui/e2e/psinet-account.mjs 8793
 node home/ui/e2e/psinet-store.mjs 8793
+node tools/test-catalog.mjs 8793
 ```
 
 ## Coverage
 
-The seven SDK apps are Dev Store, AI, Civility, Veil, Contacts, Chat and Coinopoly.
+The twelve SDK apps are Dev Store, AI, Civility, Veil, Contacts, Chat, Coinopoly,
+Forum, Teams Lab (`@teamlab`), Git, GitHub and PsiDE. The Store features
+Chat and PsiDE. The catalog smoke test checks startup and artwork, without
+using GitHub credentials or signing Git commits.
 Veil is unlisted because this App Store does not accept its category. The checks cover
 the published application packages. They do not provision model weights, the optional
 Civility and Veil host integrations, Vault key enrollment, or Coinopoly's offline worker.
@@ -123,15 +141,15 @@ The browser can play a local game. The separate [signed room probe](tools/test-s
 creates a disposable account and buys fuel for it from the local producer's test balance.
 The probe is outside the package verification suite. See the [Coinopoly tests](apps/coinopoly/README.md).
 
-`formula.toml` includes seven SDK accounts and Fuel. The pinned base already
-supplies BrotliSvc. Home replaces the base package of the same name. Twenty
+`formula.toml` includes twelve SDK accounts and Fuel. The pinned base already
+supplies BrotliSvc. Home replaces the base package of the same name. Fifteen
 more app projects from the trial are explicit build candidates only. Use
 `sh tools/accounts.sh <account>` to build one of them. The default network
 retains the base Accounts, App Store, Files, Profiles, Relay and Tokens.
 
-Twelve of the 27 standalone apps in that trial still declare older interfaces in at
+Eleven of the 27 standalone apps in that trial still declare older interfaces in at
 least one lock on this pin. These are Relay, BTC Relay, ETH Relay, Signing, Exchange,
-Bridge, Bitcoin, Ethereum, Favor, Forum, Tickets and Wiki. Check the changed Claim
+Bridge, Bitcoin, Ethereum, Favor, Tickets and Wiki. Check the changed Claim
 shape, removed methods and Tickets' Tokens dependency before promoting those apps.
 Keep the base Relay. A successful compile or an empty dependency lock does not exercise
 live service calls. The last trial ran on a different base.

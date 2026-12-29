@@ -68,6 +68,7 @@ and which `sh tools/test-safe-remove.sh` tries on made-up folders.
 | `network.toml` | the parts list of a psinet chain: each part and where it comes from |
 | `tools/build.sh` | builds what a boot needs into a cache: the pin's, or the edited tree's |
 | `tools/boot.sh` | boots psinet from the checked set, or stops and removes the test chain |
+| `tools/prepare-boot.sh` | Builds and tests the local boot client in `tools/local-boot.rs` against the pinned Rust library |
 | `tools/check-outputs.sh` | holds a cache folder to its own manifest |
 | `tools/accounts.sh` | builds each account of the formula into `out/accounts/<account>/` |
 | `tools/deploy-lines.sh` | generates standalone diagnostic deployment commands |
@@ -216,6 +217,20 @@ enable charges and open development sign-up at boot, use `sh tools/boot.sh --sig
 instead. The higher-level Playground command also enables guest browsing
 and verifies the network.
 
+Boot fixes the IDs and expiration of every transaction up front. The full
+PsiDE package can take longer to store than the stock CLI's two-minute window.
+For the verified local set, `boot.sh` and `image.sh make` call the pinned
+Rust library with 180 seconds plus 4 seconds per MiB of packages, rounded
+up and capped at one day. Only the boot transactions use this window.
+The node, transaction order and consensus rules are unchanged.
+
+Run `sh tools/prepare-boot.sh` to prepare the local client ahead of time.
+The first launch does this automatically. It uses the pinned Rust toolchain,
+Cargo.lock and PSIO, and caches the executable under `out/target/<pin>/`.
+The stock CLI handles the remaining steps. To check boot progress without
+reading the admin password, run
+`tail -f out/chain/psinet-first/boot.log` during a local `boot.sh` run.
+
 An unsigned localhost producer needs `AuthAny.psi`. The script passes this one
 file from the checked platform cache directly to the boot command. It never
 appears in the psinet package index. Set `BOOT_KEY` to a producer account key
@@ -263,16 +278,24 @@ many files of the cache are the official ones, and refuses the others only with 
 
 ## The accounts
 
-`formula.toml` is the network definition. It supplies four kinds of inputs.
+`formula.toml` is the network definition. It defines the following inputs.
 
 | Table | Role |
 |---|---|
 | `[[base]]` | Add InviteService and Invite to the pinned platform package closure. |
 | `[[site]]` | Build psinet Home in the position of the base Home, with matching package metadata. |
-| `[[account]]` | Build Fuel and the seven SDK applications, including their provider dependencies. |
+| `[[account]]` | Build Fuel and the twelve SDK applications, including their provider dependencies. |
+| `[store]` | Select featured apps among the accounts listed at boot. |
 | `[[catalog.account]]` | Allow explicit trial builds outside the boot set. |
 
-The SDK apps are Dev Store, AI, Civility, Veil, Contacts, Chat and Coinopoly.
+The SDK apps are Dev Store, AI, Civility, Veil, Contacts, Chat, Coinopoly,
+Forum, Teams Lab (`@teamlab`), Git, GitHub and PsiDE. The `[store]` entry
+selects Chat and PsiDE as featured apps from the listings installed at boot.
+Home ships the Psinet mark for first paint. The same mark and the network
+profile in Home are published through Files and Branding during boot.
+The set adds the Shared Accounts listing icon and the Civility and Veil
+browser helpers to copies of the platform packages. The build checks for
+collisions and leaves the pinned base cache untouched.
 The base already supplies BrotliSvc. Keep its Relay. `network.toml` is a
 planning document. Only the formula drives package selection.
 

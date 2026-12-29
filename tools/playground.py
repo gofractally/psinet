@@ -539,8 +539,17 @@ def check_network(pin, packages):
     return {"service": service, **config, "signupFuel": signup["fuel"]}
 
 
-def local_chain():
+def install_introducer(pin):
+    # A Playground host is a disposable loopback node. Just like XSignup,
+    # XIntro runs on this host only. It never goes into a consensus transaction.
+    packages = OUT/"set/share/psibase/packages"
+    run(binary(pin), "install", "-a", f"http://{HOST}/", "--package-source", packages,
+        "--local", "-y", "XIntro", "--proxy", "unix:" + str(SOCKET))
+
+
+def local_chain(pin):
     run("sh", "tools/boot.sh", "--signup")
+    install_introducer(pin)
     request("x-http", "/identity_gate", b'{"required":false}', "application/json", "PUT")
 
 
@@ -618,7 +627,7 @@ def main():
     if start:
         require(not any(os.environ.get(k) for k in ("PSINET_SIGNUP", "PSIBASE_TLS_KEY", "PSIBASE_TLS_CERT")),
                 "use dedicated Playground settings")
-        local_chain()
+        local_chain(pin)
     if start or action == "verify":
         receipt["network"] = verify(apps, report, pin)
         receipt["billing"] = check_network(pin, packages)
