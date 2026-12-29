@@ -130,3 +130,7 @@
 	path = apps/veil
 	url = https://github.com/gofractally/veil.git
 	branch = main
+[submodule "apps/activity"]
+	path = apps/activity
+	url = https://github.com/gofractally/activity.git
+	branch = main

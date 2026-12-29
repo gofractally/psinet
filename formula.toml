@@ -64,6 +64,7 @@
 # A PACKAGE OF THE BASE THAT PSINET'S SET NAMES BESIDES is not an account of
 # this list either: psibase builds it, and psinet takes it as it is. It has
 # a table `[[base]]`, at the end of this file:
+#   account, source and pin together add a Store listing from that Git tree.
 #   package  the package's name in the base's index. psibase's own
 #            ProdDefault does not need it; psinet's ProdDefault does, and
 #            the set folder holds it with whatever it needs
@@ -233,32 +234,46 @@ pin = "1e3e6fce79eb1b64c1ee342475f2fca277cf9aa2"
 new = "accounts"
 lists = "yes"
 
+# Activity reads only the signed-in device's Supervisor log after consent.
+[[account]]
+account = "activity"
+source = "apps/activity"
+pin = "2e4cc8fd1e52779be2fbd8717e5744c6296d9189"
+new = "accounts"
+lists = "yes"
+
+# Start without any external feeds, trusted headers or checkpoints.
+[[account]]
+account = "btcrelay"
+source = "apps/btc-relay"
+pin = "740dbd9fc5fd8efda257378c6639613a95787bd1"
+new = "accounts"
+lists = "yes"
+
+# Status only. Do not enable isVerify on the SDK's oversized proof module.
+[[account]]
+account = "ethrelay"
+source = "apps/eth-relay"
+pin = "815fc4418f40dca9c5fa3f25fd0345ca2a8a9152"
+new = "accounts"
+lists = "yes"
+
+# Relay, its verifier and its clients are one unit in the platform pin.
+# The standalone app supplies only the Store listing and artwork.
+[[base]]
+package = "Relay"
+account = "relay"
+source = "apps/relay"
+pin = "193227c82f9d8000e9c1a7727af87227724e1ace"
+
 # Additional build candidates from the trial at bd5d7814f0. These are
 # opt-in inputs to accounts.sh, never part of the default image or deploy
 # plan. A successful build alone does not establish runtime compatibility.
-# The trial Relay is a build candidate only. The network does not use it.
 
 [[catalog.account]]
 account = "psi"
 source = "apps/psi"
 pin = "322fa881fe00170f597a1527938fb37faaf0e788"
-
-[[catalog.account]]
-account = "relay"
-source = "apps/relay"
-pin = "0155558b9b14ba7e285a9c1e1cc635964379d746"
-
-[[catalog.account]]
-account = "btcrelay"
-source = "apps/btc-relay"
-pin = "e00ed2c86f92d348a401e72d11605b0460d922dc"
-new = "yes"
-
-[[catalog.account]]
-account = "ethrelay"
-source = "apps/eth-relay"
-pin = "5ad040c15605b5aeae3b7397f892c56f52b35b6b"
-new = "yes"
 
 [[catalog.account]]
 account = "signhash"

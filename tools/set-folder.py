@@ -219,6 +219,7 @@ def handles(tool, paths):
 
 def sdk_packages(by_name):
     """Only the tested, formula-pinned Git trees belong in the network set."""
+    runpy.run_path(os.path.join(HERE, "check-versions.py"))["check"]()
     with open(os.path.join(TOP, "formula.toml"), "rb") as f:
         required = [a for a in tomllib.load(f)["account"] if a["source"].startswith("apps/")]
     receipt = os.path.join(OUT, "playground-build.json")
@@ -407,6 +408,62 @@ def add_site_assets(package, additions):
             z.writestr(zipfile.ZipInfo(name), encoded)
 
 
+def base_listings():
+    """A reviewed listing for a base package, sourced from a pinned app repository."""
+    with open(os.path.join(TOP, "formula.toml"), "rb") as f:
+        rows = tomllib.load(f)["base"]
+    result = {}
+    for row in rows:
+        if "source" not in row:
+            continue
+        name, source, pin = row["package"], row["source"], row["pin"]
+        if (not re.fullmatch(r"[a-z][a-z0-9-]*", row["account"])
+                or not re.fullmatch(r"apps/[a-z0-9-]+", source)
+                or not re.fullmatch(r"[0-9a-f]{40}", pin)
+                or git("ls-tree", "HEAD", source) != f"160000 commit {pin}\t{source}"
+                or git("-C", source, "rev-parse", "HEAD") != pin
+                or git("-C", source, "status", "--porcelain")):
+            refuse(f"expected clean listing source {source} at {pin}")
+        result[name] = row
+    return result
+
+
+LISTING_FILES = ("profile.json", "appstore/listing.md", "appstore/img/icon.svg")
+
+
+def attach_listing(package, row):
+    """Keep the platform's service, verifier, plugin and pages together.
+    Both installation paths publish the same listing after App Store is ready.
+    """
+    account = row["account"]
+    additions = {f"site/{account}/listing/{leaf}": row["source"] + "/" + leaf for leaf in LISTING_FILES}
+    add_site_assets(package, additions)
+    with open(os.path.join(TOP, row["source"], "profile.json"), "rb") as f:
+        profile = json.load(f)
+    listing = dict(folder="/site/listing", name=profile["name"], line=profile["summary"],
+                   category=profile["category"])
+    action = dict(sender=account, service="appstore", method="listIfReady", data=listing)
+    scripts = ("script/postinstall.json", "script/postboot.json")
+    output = io.BytesIO()
+    with zipfile.ZipFile(package) as src, zipfile.ZipFile(output, "w") as dst:
+        meta = json.loads(src.read("meta.json"))
+        if (meta["name"] != row["package"] or account not in meta["accounts"]
+                or "AppStore" in needs(meta)):
+            refuse(f"review the listing for {account}: base package changed")
+        meta["depends"].append(dict(name="AppStore", version="^0.29.0"))
+        dst.writestr(zipfile.ZipInfo("meta.json"), json.dumps(meta, separators=(",", ":")))
+        for item in src.infolist():
+            if item.filename not in (*scripts, "meta.json"):
+                dst.writestr(item, src.read(item))
+        for path in scripts:
+            actions = json.loads(src.read(path)) if path in src.namelist() else []
+            if any(a["service"] == "appstore" for a in actions):
+                refuse(f"review existing App Store action in {path}")
+            dst.writestr(zipfile.ZipInfo(path), json.dumps(actions + [action], separators=(",", ":")))
+    with open(package, "wb") as f:
+        f.write(output.getvalue())
+
+
 def network_archive(meta, store, home, featured=()):
     """Network choices applied once after all packages have run."""
     with zipfile.ZipFile(store) as z:
@@ -438,6 +495,8 @@ def fingerprint(source):
     parts = [os.path.join(TOP, file) for file in ("formula.toml", "psibase.lock", "tools/set-folder.py", APP_NAMES)]
     parts += [os.path.join(source, "index.json"), os.path.join(HERE, "client-sites.py"),
               os.path.join(OUT, "client-sites", "receipt.json")]
+    parts.extend(os.path.join(TOP, row["source"], leaf)
+                 for row in base_listings().values() for leaf in LISTING_FILES)
     parts.extend(os.path.join(TOP, path) for group in SITE_ASSETS.values() for path in group.values())
     return hashlib.sha256("".join(map(sha256_of, parts)).encode()).hexdigest()
 
@@ -672,11 +731,14 @@ def make(source_given, tool):
             refuse("the copy %s is not the file it was copied from (what was written stays "
                    "in %s)" % (short(to), short(work)))
     augmented = {}
-    for name in [*SITE_ASSETS, "Tokens", "AppStore", "Accounts"]:
+    listings = base_listings()
+    for name in [*SITE_ASSETS, "Tokens", "AppStore", "Accounts", *listings]:
         if name not in taken:
             refuse(f"cannot attach assets to absent base package {name}")
         path = os.path.join(folder, name + ".psi")
-        if name in SITE_ASSETS:
+        if name in listings:
+            attach_listing(path, listings[name])
+        elif name in SITE_ASSETS:
             add_site_assets(path, SITE_ASSETS[name])
         elif name in ("Tokens", "AppStore"):
             tokens_metadata(path, name)
@@ -733,6 +795,8 @@ def make(source_given, tool):
              for name, account, _, digest, _, tree in placed]
     note += [f"added to {name}.psi: {', '.join(sorted(assets))}"
              for name, assets in SITE_ASSETS.items()]
+    note += [f"Store listing in {name}.psi from {row['source']} at {row['pin']}"
+             for name, row in listings.items()]
     note += [f"Client inputs {name} sha256 {checksum}" for name, checksum in clients.items()]
     note += [f"Tokens display name from {APP_NAMES}: Tokens.psi listing and AppStore.psi defaults"]
     note += ["made %s.psi sha256 %s, handle %s" % (SET, set_digest, handle[set_file]),

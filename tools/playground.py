@@ -68,8 +68,10 @@ def inputs(prepare):
     require(not git("status", "--porcelain", "--ignore-submodules=none"),
             "start with a clean checkout, including submodules")
     formula = tomllib.loads(Path("formula.toml").read_text())
+    runpy.run_path(str(ROOT/"tools/check-versions.py"))["check"]()
     apps = [a for a in formula["account"] if a["source"].startswith("apps/")]
-    declared = formula["account"] + formula["catalog"]["account"]
+    listings = [r for r in formula["base"] if "source" in r]
+    declared = formula["account"] + formula["catalog"]["account"] + listings
     require(len(set(a["account"] for a in declared)) == len(declared), "duplicate profile account")
     links = {p: info.split()[2] for row in git("ls-tree", "-r", "HEAD", "apps").splitlines()
              for info, p in [row.split("\t", 1)] if info.startswith("160000 ")}
@@ -84,7 +86,7 @@ def inputs(prepare):
         src = client["source"]
         require(src in links, f"missing client source {src}")
         modules[src] = links[src]
-    for a in apps:
+    for a in apps + listings:
         name, src = a["account"], a["source"]
         require(re.fullmatch("[a-z][a-z0-9-]*", name) and re.fullmatch("apps/[a-z0-9-]+", src),
                 "invalid account or source in Playground profile")
@@ -480,6 +482,7 @@ def verify(apps, report, pin):
             isinstance(book["markets"]["nodes"], list) and
             0 <= book["indexed"]["done"] <= book["indexed"]["handed"],
             "unexpected Exchange configuration or index counts")
+    check_relays(pin)
     response = json.loads(request("oply", "/graphql", b'{inspect(session:"")}'))
     require("data" in response, f"Coinopoly inspect failed: {response}")
     game = json.loads(response["data"]["inspect"])
@@ -488,10 +491,34 @@ def verify(apps, report, pin):
     return network
 
 
+def check_relays(pin):
+    """Check current pages and services without choosing a checkpoint or peering."""
+    for name, field in (("btcrelay", "height"), ("ethrelay", "number")):
+        status = query(name, "{relay{paused} headers{" + field + "}}")
+        require("relay" in status and isinstance(status["headers"], list),
+                f"invalid relay response from @{name}")
+    package = OUT/"set/share/psibase/packages/Relay.psi"
+    with zipfile.ZipFile(package) as z, tempfile.TemporaryDirectory(dir=OUT) as tmp:
+        for service in json.loads(z.read("meta.json"))["services"]:
+            wasm = z.read("service/" + service.replace("+", "/") + ".wasm")
+            module = Path(tmp)/"service.wasm"
+            module.write_bytes(wasm)
+            expected = run(binary(pin), "code-hash", "--raw", module, stdout=subprocess.PIPE).stdout
+            code = query("setcode", f'{{code(account:"{service}"){{codeHash}}}}')["code"]
+            require(code and code["codeHash"].lower() == expected.hex(), f"wrong code for {service}")
+    verify_files("relay", package, binary(pin), "index.html")
+    require(query("relay", "{networks(first:1){rows{channel}}}")["networks"] is not None,
+            "no Psibase relay response")
+    print("Relays: checked Bitcoin and Ethereum status, Psibase networks and verifier")
+
+
 def check_catalog(apps):
     """Verify the public card, served icon and platform helpers, not just the package."""
     expected = {a["account"]: (OUT/"accounts"/a["account"]/"appstore/img/icon.svg")
                 for a in apps if a.get("lists") == "yes"}
+    for row in tomllib.loads(Path("formula.toml").read_text())["base"]:
+        if "source" in row:
+            expected[row["account"]] = ROOT/row["source"]/"appstore/img/icon.svg"
     expected["fuel"] = ROOT/"fuel/listing/appstore/img/icon.svg"
     expected["auth-multi"] = ROOT/"branding/shared-accounts.svg"
     expected["tokens"] = ROOT/"psibase/packages/user/Tokens/listing/appstore/img/icon.svg"
