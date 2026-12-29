@@ -12,8 +12,17 @@ const p = await person();
 const { page } = p;
 const name = "ps" + rand();
 const apps = ["chat", "forum", "teamlab", "git", "github", "pside"];
-const icons = ["civility", "devstore", "auth-multi", ...apps];
+const icons = [
+    "ai", "appstore", "auth-multi", "civility", "config", "contacts", "devstore",
+    "fuel", "invite", "ipfs", "oply", "tokens", "verify-384", ...apps,
+];
 const failures = [];
+let introduced = false;
+// Record only the status. The session token and the returned ticket stay in Home.
+page.context().on("response", (reply) => {
+    if (reply.url() === originOf("x-intro") + "/ticket" && reply.request().method() === "POST" && reply.ok())
+        introduced = true;
+});
 const bound = { timeout: T };
 
 await step(p, "The sign-in page has Psinet's name and logo", async () => {
@@ -83,7 +92,8 @@ await step(p, "Get more apps opens the Store with all catalog icons and both fea
     for (const app of icons) await icon(card(app), app);
     for (const app of ["chat", "pside"]) await icon(store.locator(`[data-testid="feature"][data-app="${app}"]`), app);
     check(!failures.length, failures.join("; "));
-    return icons.map((app) => "@" + app).join(", ");
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/store.png" });
+    return icons.length + " decoded icons";
 });
 
 // Wait for application-specific content. A delivered HTML shell and a
@@ -126,7 +136,12 @@ for (const app of apps) {
         await ready(app);
         await page.locator("#net").click(bound);
         check((await icon(page.locator(`#panel-net [data-open="${app}"]`), app, true)) === version, "Menu uses the wrong version");
+        if (app === "pside" && process.env.SHOTS)
+            await page.screenshot({ path: process.env.SHOTS + "/pside.png" });
         check(!failures.length, failures.join("; "));
     }, false);
 }
+await step(p, "A signed-in Home can obtain a local peer introduction ticket", async () => {
+    check(introduced, "No authenticated XIntro ticket response");
+});
 await done();
