@@ -3,6 +3,10 @@
 # chain is psinet's: the account `fuel` bills.
 #
 #   tools/signup.sh [<argument of psibase's open-signup.sh>...]
+#   tools/signup.sh --billing-only                    steps 1 to 3 and 5: the
+#                                                     token, the fuel, the
+#                                                     switch; SIGN-UP IS LEFT
+#                                                     AS IT IS
 #   tools/boot.sh ... --set-folder --signup <set>     the boot, then this
 #                                                     with --dev-provider
 #
@@ -51,7 +55,8 @@
 # the token's acts are left out, and where billing is on the fuel is not
 # bought again and the switch is not sent. Step 4 runs each time (psibase's
 # script sets the whole configuration anew, and pays the inviting account
-# again).
+# again). So a chain whose billing was switched on with --billing-only has
+# sign-up opened later by this script run again without it.
 #
 # THIS IS A TEST CHAIN'S TOOL. It sends as psi, as fuel and as the producer
 # with no key, which works where the producer's account is anybody's (a
@@ -94,6 +99,12 @@ fail() {
 }
 have() { command -v "$1" > /dev/null 2>&1; }
 
+billing_only=0
+if [ "${1:-}" = --billing-only ]; then
+    billing_only=1
+    shift
+    [ $# -eq 0 ] || refuse "--billing-only takes no argument more: sign-up is not opened by it"
+fi
 case $host in
     "" | *[!a-z0-9.-]*) refuse "'$host' is not a host name" ;;
 esac
@@ -123,7 +134,11 @@ mkdir -p "$kept" "$top/out/tmp" || refuse "could not make $kept"
 # ---- what is sent, and what the chain answered ------------------------------
 
 # Actions sent as one transaction, with its record kept: <name> <the actions>
-number=0
+# (The records are numbered on from those of a run before on this chain, so
+# that a second run writes over none of them.)
+number=$(ls "$kept" 2> /dev/null | sed -n 's/^\([0-9][0-9]\)-.*/\1/p' | sort | tail -n 1)
+number=${number#0}
+number=${number:-0}
 sent() {
     number=$((number + 1))
     last=$kept/$(printf '%02d' "$number")-$1
@@ -253,7 +268,10 @@ esac
 
 # ---- 4. sign-up, opened by psibase's own script ------------------------------
 
-if TMPDIR="$top/out/tmp" bash "$opener" --from "$producer" "$@" \
+if [ "$billing_only" = 1 ]; then
+    say "4. SIGN-UP IS LEFT AS IT IS (--billing-only): this script, run again without it," \
+        "opens it"
+elif TMPDIR="$top/out/tmp" bash "$opener" --from "$producer" "$@" \
         "$chain/socket" "$host" "$tool" -a "http://$host/" --proxy "unix:$chain/socket" \
         > "$kept/open.log" 2>&1; then
     say "4. psibase's script opened sign-up (tools/signup/open-signup.sh --from $producer $*)." \
@@ -281,6 +299,7 @@ status=$(curl -sS --max-time 20 --cacert "$ca/ca.pem" \
     --resolve "x-signup.$host:$port:127.0.0.1" "https://x-signup.$host:$port/status" 2>&1) ||
     fail "the sign-up service did not answer through the port: $status"
 say "the sign-up service answers a visitor: $status"
+[ "$billing_only" = 0 ] || exit 0
 case $status in
     *'"open":true'*) ;;
     *) fail "the sign-up service does not say that it is open" ;;
