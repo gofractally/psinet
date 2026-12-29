@@ -303,7 +303,42 @@ def branding_actions(home):
     ]
 
 
-def network_archive(meta, store, home):
+# Only these reviewed files may join a platform package. The shared
+# moderation code executes on the origin of each app that imports it.
+SITE_ASSETS = {
+    "MultiAuth": {
+        "site/auth-multi/appstore/img/icon.svg": "branding/shared-accounts.svg",
+    },
+    "CommonApi": {
+        "site/common-api/common/civility.js": "apps/civility/common/civility.js",
+        "site/common-api/common/civility.css": "apps/civility/common/civility.css",
+        "site/common-api/common/veil.js": "apps/veil/common/veil.js",
+        **{"site/common-api/common/veil/" + n: "apps/veil/common/veil/" + n
+           for n in ("engine.mjs", "formats.mjs", "inference.mjs", "policy.mjs", "worker.mjs")},
+    },
+}
+
+
+def add_site_assets(package, additions):
+    """Work on a verified copy. Refuse collisions with files in a newer base."""
+    compress = runpy.run_path(os.path.join(HERE, "app_package.py"))["compress"]
+    with zipfile.ZipFile(package, "a") as z:
+        paths = {name.removesuffix(".br").lower() for name in z.namelist()}
+        for dest, source in sorted(additions.items()):
+            if dest.lower() in paths:
+                refuse(f"base already provides {dest}. Review network assets")
+            paths.add(dest.lower())
+            path = os.path.join(TOP, source)
+            if os.path.islink(path) or not os.path.isfile(path):
+                refuse(f"expected a regular asset at {source}")
+            with open(path, "rb") as f:
+                raw = f.read()
+            encoded = compress(raw)
+            name = dest + (".br" if len(encoded) < len(raw) else "")
+            z.writestr(zipfile.ZipInfo(name), encoded)
+
+
+def network_archive(meta, store, home, featured=()):
     """Network choices applied once after all packages have run."""
     with zipfile.ZipFile(store) as z:
         initial = json.loads(z.read("script/postinstall.json"))
@@ -317,6 +352,9 @@ def network_archive(meta, store, home):
         dict(sender="vserver", service="appstore", method="unlist", data={}),
     ]
     actions += branding_actions(home)
+    if featured:
+        actions.append(dict(sender="appstore", service="appstore", method="setFeatured",
+                            data={"apps": list(featured)}))
     result = io.BytesIO()
     with zipfile.ZipFile(result, "w") as z:
         z.writestr(zipfile.ZipInfo("meta.json"), meta.encode("utf-8"))
@@ -329,6 +367,7 @@ def fingerprint(source):
     """Ignore unrelated source commits. Bind the set to its actual inputs."""
     parts = [os.path.join(TOP, file) for file in ("formula.toml", "psibase.lock", "tools/set-folder.py")]
     parts += [os.path.join(source, "index.json")]
+    parts.extend(os.path.join(TOP, path) for group in SITE_ASSETS.values() for path in group.values())
     return hashlib.sha256("".join(map(sha256_of, parts)).encode()).hexdigest()
 
 
@@ -523,8 +562,14 @@ def make(source_given, tool):
                        + [{"name": o[0], "version": "*"} for o in own])
     meta["accounts"] = list(ACCOUNTS_NAMED)
     set_meta = json.dumps(meta, separators=(",", ":"), ensure_ascii=False)
+    with open(os.path.join(TOP, "formula.toml"), "rb") as f:
+        formula = tomllib.load(f)
+    featured = formula["store"]["featured"]
+    listed = {a["account"] for a in formula["account"] if a.get("lists") == "yes"}
+    if len(featured) > 4 or len(set(featured)) != len(featured) or not set(featured) <= listed:
+        refuse("featured apps must be up to four distinct listed apps")
     set_bytes = network_archive(set_meta, os.path.join(source, "AppStore.psi"),
-                                os.path.join(OUT, "packages", "Home.psi"))
+                                os.path.join(OUT, "packages", "Home.psi"), featured)
 
     # ---- written: beside its place first, put there when it is whole ----
     stamp = "%s.%d" % (time.strftime("%Y%m%d-%H%M%S"), os.getpid())
@@ -539,6 +584,14 @@ def make(source_given, tool):
         if sha256_of(to) != digest:
             refuse("the copy %s is not the file it was copied from (what was written stays "
                    "in %s)" % (short(to), short(work)))
+    augmented = {}
+    for name, assets in SITE_ASSETS.items():
+        if name not in taken:
+            refuse(f"cannot attach assets to absent base package {name}")
+        path = os.path.join(folder, name + ".psi")
+        add_site_assets(path, assets)
+        meta, _ = meta_text(path)
+        augmented[name] = entry_text(meta, name + ".psi", sha256_of(path), handles(tool, [path])[path])
     set_file = os.path.join(folder, SET + ".psi")
     with open(set_file, "wb") as f:
         f.write(set_bytes)
@@ -555,6 +608,8 @@ def make(source_given, tool):
             _, _, _, digest, placed_meta, _ = placed_names[e["name"]]
             texts.append(entry_text(placed_meta, e["file"], digest,
                                     handle[os.path.join(folder, e["file"])]))
+        elif e["name"] in augmented:
+            texts.append(augmented[e["name"]])
         elif e["name"] in taken:
             texts.append(by_name[e["name"]]["_text"])
     for (name, _, _, digest, own_meta, _), path in zip(own, new_paths[1:]):
@@ -586,6 +641,8 @@ def make(source_given, tool):
     note += ["in-place %s.psi sha256 %s (account %s, tree %s), where the base has sha256 %s"
              % (name, digest, account, tree, by_name[name]["sha256"])
              for name, account, _, digest, _, tree in placed]
+    note += [f"added to {name}.psi: {', '.join(sorted(assets))}"
+             for name, assets in SITE_ASSETS.items()]
     note += ["made %s.psi sha256 %s, handle %s" % (SET, set_digest, handle[set_file]),
              "made-meta %s" % set_meta,
              "index %d entries, sha256 %s"

@@ -441,6 +441,31 @@ def verify(apps, report, pin):
     return network
 
 
+def check_catalog(apps):
+    """Verify the public card, served icon and platform helpers, not just the package."""
+    expected = {a["account"]: (OUT/"accounts"/a["account"]/"appstore/img/icon.svg")
+                for a in apps if a.get("lists") == "yes"}
+    expected["auth-multi"] = ROOT/"branding/shared-accounts.svg"
+    store = query("appstore", "{apps(first:100){edges{node{account name icon}} hasNextPage} featured{account}}")
+    require(not store["apps"]["hasNextPage"], "extend the Store check for pagination")
+    cards = {e["node"]["account"]: e["node"] for e in store["apps"]["edges"]}
+    require([c["account"] for c in store["featured"]] ==
+            tomllib.loads(Path("formula.toml").read_text())["store"]["featured"], "wrong featured apps")
+    icons = {}
+    for account, path in expected.items():
+        require(cards.get(account, {}).get("icon"), f"missing Store icon for {account}")
+        icon = request("appstore", f"/listing/{account}/icon")
+        require(icon == path.read_bytes(), f"Store returned the wrong icon for {account}")
+        icons[account] = digest(icon)
+    helpers = runpy.run_path(str(ROOT/"tools/set-folder.py"))["SITE_ASSETS"]["CommonApi"]
+    for item, path in helpers.items():
+        url = item.removeprefix("site/common-api")
+        for name in ("forum", "teamlab", "chat"):
+            require(request(name, url) == (ROOT/path).read_bytes(), f"wrong resource at {name}{url}")
+    print(f"Store: {len(cards)} listings, {len(icons)} icon assets matched and shared helpers verified")
+    return icons
+
+
 def check_branding(pin):
     """Compare the network profile, both Files chunks and the direct logo with Home."""
     build = runpy.run_path(str(ROOT/"tools/set-folder.py"))
@@ -594,6 +619,7 @@ def main():
         receipt["network"] = verify(apps, report, pin)
         receipt["billing"] = check_network(pin, packages)
         receipt["branding"] = check_branding(pin)
+        receipt["icons"] = check_catalog(apps)
         LIVE.write_text(json.dumps(receipt, indent=2)+"\n")
         print(f"Open https://home.{HOST}:{PORT}/@oply/")
     inputs(False)

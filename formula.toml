@@ -296,3 +296,7 @@ account = "dns"
 source = "apps/dns"
 pin = "e5b7bc31e6f3280d2d0e5d98979a2ce734377550"
 new = "accounts"
+
+# Show both on the Store front page without adding either to personal grids.
+[store]
+featured = ["chat", "pside"]
