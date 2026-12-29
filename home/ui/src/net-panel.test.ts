@@ -70,13 +70,14 @@ for (const narrow of [false, true]) {
         it("WITH NO APP OPEN that part is not there: Home and the store, and not a word more", () => {
             const nodes = drawn({ narrow });
             expect(nodes.map((node) => (typeof node === "string" ? node : `${node.tag}${node.attrs.id ? `#${node.attrs.id}` : ""}.${cls(node).join(".")}`))).toEqual(["button.item.on", "button#net-store.item"]);
-            expect(nodes.map(text)).toEqual(["⌂Home", "＋Get more apps"]);
+            expect(nodes.map(text)).toEqual(["⌂Home", "Get more apps"]);
+            expect((nodes[1] as Made).kids[0]).toMatchObject({ tag: "mark", attrs: { of: "appstore" } });
             expect(all(nodes).filter((node) => node.attrs.id === "net-open" || node.tag === "p")).toEqual([]);
         });
         it("Home and the store are there with apps open too, each once, the store last", () => {
             const nodes = drawn({ narrow, open: [MAIL] });
             expect(home(nodes)).toHaveLength(1);
-            expect(all(nodes).filter((node) => node.attrs["data-do"] === "net-store").map((node) => [node.tag, node.attrs.id, text(node)])).toEqual([["button", "net-store", "＋Get more apps"]]);
+            expect(all(nodes).filter((node) => node.attrs["data-do"] === "net-store").map((node) => [node.tag, node.attrs.id, text(node)])).toEqual([["button", "net-store", "Get more apps"]]);
             expect((nodes.at(-1) as Made).attrs.id).toBe("net-store");
         });
         it("the rows of the installed app come before everything else", () => {

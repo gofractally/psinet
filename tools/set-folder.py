@@ -39,7 +39,7 @@
 #   - THE TESTED SDK APPS from formula.toml. Each package is bound to its
 #     own Git tree and content hashes in out/playground-build.json.
 #   - ProdDefault.psi, MADE HERE: meta.json plus a postboot script that
-#     replaces the Resources defaults. It needs what the base's needs, the
+#     sets the network brand and Resources defaults. It needs what the base's needs, the
 #     packages of the base that formula.toml names besides (`[[base]]`),
 #     and psinet's own packages; and it names the account `psi`. A boot
 #     makes an account that a package names and that is no service of the
@@ -260,8 +260,51 @@ def sdk_packages(by_name):
     return apps
 
 
-def network_archive(meta, store):
-    """The network chooses its own Resources card after all packages have run."""
+def network_brand(home):
+    """Use the very assets built by Home. A cached set needs no Vite or PSIO compiler."""
+    with open(os.path.join(TOP, "home/ui/src/network-brand.json"), encoding="utf-8") as f:
+        name = json.load(f)["network"]
+    if not re.fullmatch(r"[a-z][a-z0-9]{0,9}", name):
+        refuse("invalid branding account name")
+    with zipfile.ZipFile(home) as z:
+        def asset(file, limit):
+            path = "site/home/" + file
+            if path in z.namelist():
+                data = z.read(path)
+            elif path + ".br" in z.namelist():
+                data = subprocess.run(["brotli", "-dc"], input=z.read(path + ".br"),
+                                      check=True, stdout=subprocess.PIPE).stdout
+            else:
+                refuse(f"Home.psi lacks {file}. Rebuild Home before assembling the set")
+            if not 0 < len(data) <= limit:
+                refuse(f"invalid size for {file} in Home.psi")
+            return data
+        logo = asset("psinet.png", 32768)
+        profile = asset("network-profile.pjson", 16384)
+    if not logo.startswith(b"\x89PNG\r\n\x1a\n"):
+        refuse("expected a PNG network logo in Home.psi")
+    return name, logo, profile
+
+
+def branding_actions(home):
+    name, logo, profile = network_brand(home)
+    # Short names require approval by Accounts in the same transaction.
+    # Branding.setLogo stores the logo in Files. The pinned Config and
+    # Tokens clients also ask Branding.logo, which still reads Sites.
+    # Byte vectors in a package's script are hex in the installer only.
+    return [
+        dict(sender="accounts", service="accounts", method="preapproveAcc", data={"name": name}),
+        dict(sender="branding", service="branding", method="setNetworkName", data={"name": name}),
+        dict(sender="branding", service="branding", method="setLogo", data={"content": logo.hex()}),
+        dict(sender="branding", service="branding", method="setProfile", data={"document": profile.hex()}),
+        dict(sender="branding", service="sites", method="storeSys",
+             data=dict(path="/network_logo", contentType="image/png", contentEncoding=None,
+                       content=logo.hex())),
+    ]
+
+
+def network_archive(meta, store, home):
+    """Network choices applied once after all packages have run."""
     with zipfile.ZipFile(store) as z:
         initial = json.loads(z.read("script/postinstall.json"))
     groups = [a["data"]["apps"] for a in initial
@@ -273,6 +316,7 @@ def network_archive(meta, store):
         dict(sender="appstore", service="appstore", method="setPreAdded", data={"apps": apps}),
         dict(sender="vserver", service="appstore", method="unlist", data={}),
     ]
+    actions += branding_actions(home)
     result = io.BytesIO()
     with zipfile.ZipFile(result, "w") as z:
         z.writestr(zipfile.ZipInfo("meta.json"), meta.encode("utf-8"))
@@ -479,7 +523,8 @@ def make(source_given, tool):
                        + [{"name": o[0], "version": "*"} for o in own])
     meta["accounts"] = list(ACCOUNTS_NAMED)
     set_meta = json.dumps(meta, separators=(",", ":"), ensure_ascii=False)
-    set_bytes = network_archive(set_meta, os.path.join(source, "AppStore.psi"))
+    set_bytes = network_archive(set_meta, os.path.join(source, "AppStore.psi"),
+                                os.path.join(OUT, "packages", "Home.psi"))
 
     # ---- written: beside its place first, put there when it is whole ----
     stamp = "%s.%d" % (time.strftime("%Y%m%d-%H%M%S"), os.getpid())

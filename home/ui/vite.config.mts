@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 import { createHash } from "crypto";
 import fs from "fs";
 import path from "path";
@@ -8,10 +9,26 @@ import {
     createSharedViteConfig,
     verifyViteCache,
 } from "../../../vite.shared";
+import { PjsonObject, pjsonEncodeChecked } from "../../../../external/psio/js/src/pjson";
+import { cidText, rawCid } from "../../CommonApi/common/packages/common-lib/src/cid";
 import { pqlPrepared } from "./pql-prepared.vite";
 
 const appDirectory = path.resolve(__dirname);
 verifyViteCache(appDirectory);
+
+// Build the document once from the same name and picture used by the
+// visitor's Home. ProdDefault takes the bytes directly from Home.psi.
+const networkProfile = (): Plugin => ({
+    name: "psinet-profile",
+    apply: "build",
+    async generateBundle() {
+        const { name, description } = JSON.parse(fs.readFileSync(path.resolve(appDirectory, "src/network-brand.json"), "utf8"));
+        const logo = fs.readFileSync(path.resolve(appDirectory, "public/psinet.png"));
+        const icon = cidText(await rawCid(logo));
+        const source = pjsonEncodeChecked(new PjsonObject([["name", name], ["description", description], ["icon", icon]]));
+        this.emitFile({ type: "asset", fileName: "network-profile.pjson", source });
+    },
+});
 
 const WORKER_OFF = process.env.HOME_WORKER === "off";
 
@@ -75,6 +92,7 @@ export default defineConfig((config) => ({
     },
     plugins: [
         pqlPrepared(),
+        networkProfile(),
         createSharedViteConfig({ manualChunks: {} }),
         createPsibaseConfig(config, { appDirectory }),
         homeWorker(),

@@ -91,7 +91,7 @@ import { type Slot, WORD_BYTES, type Served, askPage, canonicalOf, goRuling, key
 import { forgetFragment, keptPlaceOf, placeForRound as roundPlace, takeFragment, withoutFragment } from "./kept-fragment";
 import { keyNote, keyRound } from "./key-round";
 import { type Opened, OPENED_BACK, OPENED_CLOSE, backOf, openedAfter, openedStill, openedWords } from "./opened";
-import { type Desk, type HomeSettings, type Named, type WelcomeKnown, welcomeOnStart, ownPagePaints, waitsPlain, comesBack, HOME_SETTINGS, MEDIA_DEFAULT, mayUseMedia, frameAllow, cleanSettings, settingsKeyOf, closed, emptyDesk, isWelcomeRoute, welcomeAsked, arrivalWelcome, welcomeUnderWay, welcomeEnds, waitingWelcomeFires, nextAsked, nextKept, welcomeSteps, ICONS_KEY, MAX_ROUTE, STORE_KEY, isShown, makeFront, address, appsOf, fuelPercent, isIcon, readIcons, markPicture, whyNotShown, KEYS_APP, KEYS_NAME, appAt, appMayLeave, leaveInDock, linkWay, tabAddress, keepsOwnAddress, keysBack, keysElsewhere, keysLine, keysMayGo, keysPage, parted, partedNote, noteLines, isApp, isRoute, opened, originOf, parse, placeInDock, read, said, widthClass, mayReachClosed, REACH_DEFAULT, mayAsk, asksBlocking, asksAllowing, goneApps, MAX_APPS } from "./desk";
+import { type Desk, type HomeSettings, type Named, type WelcomeKnown, welcomeOnStart, ownPagePaints, waitsPlain, comesBack, HOME_SETTINGS, MEDIA_DEFAULT, mayUseMedia, frameAllow, cleanSettings, settingsKeyOf, closed, emptyDesk, isWelcomeRoute, welcomeAsked, arrivalWelcome, welcomeUnderWay, welcomeEnds, waitingWelcomeFires, nextAsked, nextKept, welcomeSteps, ICONS_KEY, MAX_ROUTE, STORE_KEY, isShown, makeFront, address, appsOf, fuelPercent, isIcon, readIcons, whyNotShown, KEYS_APP, KEYS_NAME, appAt, appMayLeave, leaveInDock, linkWay, tabAddress, keepsOwnAddress, keysBack, keysElsewhere, keysLine, keysMayGo, keysPage, parted, partedNote, noteLines, isApp, isRoute, opened, originOf, parse, placeInDock, read, said, widthClass, mayReachClosed, REACH_DEFAULT, mayAsk, asksBlocking, asksAllowing, goneApps, MAX_APPS } from "./desk";
 import { NET_CLOSE, netPanel as netPanelOf } from "./net-panel";
 import { openApps } from "./open-apps";
 import { stageUnderPanel } from "./panel-stage";
@@ -110,10 +110,11 @@ import { ENTER_ACCOUNT, enterAsked, enterHeard, listedRow, makeLoadNotes } from 
 import { allowStep, domainOf, hasLine, hostOf, linesKept, linesOf, ownHosts, pressedNow, questionStep, isHostDomain, underRoot, withApproval, withoutApproval } from "./hosts-core";
 // (The dock as an installed app: the worker, the install, no network. All of it is in that file; it is called in `draw`, in the two panels, and once below them.)
 import { brand } from "./brand";
+import defaults from "./network-brand.json";
 import { pwa } from "./pwa";
 // (The app store: what the dock makes of its answers. Who asks is below, "the store".)
 import { paintAvatar } from "./avatar";
-import { resourceCandidates } from "./billing";
+import { appPicture, startingApps } from "./psinet-apps";
 import { listingTarget, storeAdd, type Choice } from "./store-add";
 import { type DockApp, type StoreCard, STORE_APP, calledBy, categoryLabel, namedOf, searchOf, storePage } from "./store";
 // (The apps on the account's home screen: one of its own settings. What the dock makes of that list.)
@@ -1208,8 +1209,8 @@ let stopPortrait: (() => void) | undefined;
 
 /** An app's own icon where its page told one; otherwise the first letter of its name on a colour made from its account. */
 const mark = (name: string, label: string, cls = "mark") => {
-    // (The listing's own picture, where the app has one in the store; else what its page told the dock: desk.ts `markPicture`.)
-    const icon = cls.startsWith("mark") ? markPicture(appOf(name) as App | undefined, icons, name) : undefined;
+    // The bar, open-app rows, launcher and permission prompts use the same artwork.
+    const icon = cls.startsWith("mark") ? appPicture(appOf(name) as App | undefined, icons, name) : undefined;
     const letter = () => {
         let hue = 0;
         for (const c of name) hue = (hue * 31 + c.charCodeAt(0)) % 360;
@@ -1659,23 +1660,27 @@ let featuredAgain: (() => void) | undefined;
 let listSoon: ReturnType<typeof setTimeout> | undefined;
 
 const noteCards = (cards: readonly StoreCard[]) => {
-    let mine = false;
+    const changed = new Set<string>();
     for (const card of cards) {
         const named = namedOf(card, who);
         if (!named) continue;
+        const old = storeKnown.get(named.app);
+        if (old?.name === named.name && old.icon === named.icon && old.about === named.about) continue;
         storeKnown.set(named.app, named);
-        mine ||= list.has(named.app);
+        changed.add(named.app);
     }
-    // (An app of the account's own list is called by its listing's name from here on: the home screen shows it so.)
-    if (mine) {
+    // A frame can open before the listing arrives. Refresh its mark without
+    // waiting for another navigation or rebuilding every card on every event.
+    if (changed.has(STORE_APP) || list.names().some((app) => changed.has(app))) {
         takeList();
         drawLauncher();
     }
+    if (active && changed.has(active)) drawTop();
     // (The store has named the app the balance is asked of: it is watched from now on, where the figures are shown
     // already and the fuel has named its token. The chain is not asked here: the store's answers are no reason to.)
     if (figuresShown) openMoney();
     // (The store has named the app that bills: its row of the account's panel is a link from now on. `fuelRows`)
-    if (figuresShown && cards.some((card) => card.account === fuelApp())) drawPanels();
+    if ((figuresShown && changed.has(fuelApp())) || (changed.size && (panel || settingsPage.up))) drawPanels();
 };
 
 /**
@@ -1838,7 +1843,7 @@ const askStart = () => {
         async () => {
             asks++;
             const provider = await billed.read();
-            return roles.startingGrid(resourceCandidates(CANDIDATES.map((named) => named.app), provider));
+            return roles.startingGrid(startingApps(CANDIDATES, provider));
         },
         () => who === as && asks < STORE_ASKS,
         (asked) => new Promise((go) => window.setTimeout(go, nextWait(asked - 1))),
@@ -2038,7 +2043,7 @@ const drawLauncher = () => {
     }
     // (An app's picture: the listing's own, where it has one in the store; else what its page told the dock. As `mark`.)
     const pictured = (app: App): App => {
-        const icon = app.icon ?? icons[app.app];
+        const icon = appPicture(app, icons, app.app);
         return icon ? { ...app, icon } : app;
     };
     const store = appOf(STORE_APP);
@@ -2807,7 +2812,11 @@ const placeForRound = () => roundPlace(tabKeeper(), hereNow(), Date.now());
     const back = location.hash.length < 2 ? takeFragment(tabKeeper(), `${location.pathname}${location.search}`, Date.now()) : "";
     if (back) history.replaceState(history.state, "", `${location.pathname}${location.search}${back}`);
 }
-const networkLabel = () => brand.name ?? networkName ?? NETWORK;
+// The public shell and the boot package share a name and logo. Keep the
+// device's verified profile authoritative. A renamed network never inherits
+// this fallback merely because its browser is displaying our page.
+const originalNetwork = () => !networkName || networkName === defaults.network;
+const networkLabel = () => brand.name ?? (originalNetwork() ? defaults.name : networkName ?? NETWORK);
 // (The network's profile was read, or is another: the bar, the landing page and what pwa.ts says are drawn again.)
 brand.onChange(() => {
     drawDesktop();
@@ -2832,7 +2841,8 @@ const fillTop = () => {
     const net = networkLabel();
     const netButton = $("net");
     // (The network's own logo where it has one; else a letter, as for an app with no picture.)
-    const logo = brand.logo ? el("img", { class: "mark net icon", id: "net-logo", alt: "", "aria-hidden": "true", src: brand.logo }) : mark(`network ${NETWORK}`, net, "mark net");
+    const picture = brand.logo ?? (!brand.name && originalNetwork() ? "/psinet.png" : undefined);
+    const logo = picture ? el("img", { class: "mark net icon", id: "net-logo", alt: "", "aria-hidden": "true", src: picture }) : mark(`network ${NETWORK}`, net, "mark net");
     netButton.replaceChildren(logo, el("b", {}, net), el("span", { class: "caret", "aria-hidden": "true" }, "▾"));
     // (Nobody signed in: it opens no list of an account's apps; a press goes to the dock's own first page.)
     netButton.setAttribute("aria-label", who ? `${net}: your apps` : `${net}: the first page`);
@@ -5495,7 +5505,7 @@ const signedSheet = mountSigned($("signed-root"), sheets);
 const backgroundNotice = mountNotices($("bg-notice-root"));
 const backgroundApp = (app: string) => {
     const known = appOf(app) as App | undefined;
-    const icon = known?.icon ?? icons[app];
+    const icon = appPicture(known, icons, app);
     return { name: namedApp(app, known?.name ?? ""), label: known?.name ?? app, ...(icon ? { icon } : {}) };
 };
 /** The switches, watched while Settings shows them; each change of what they show draws Settings again. */

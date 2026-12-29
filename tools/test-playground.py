@@ -25,18 +25,46 @@ class TestNetwork(unittest.TestCase):
                 with ZipFile(store, "w") as package:
                     action = {"service":"appstore", "method":"initpreadded", "data":{"apps":defaults}}
                     package.writestr("script/postinstall.json", json.dumps([action]))
+            home = Path(tmp)/"Home.psi"
+            logo = (TOOLS.parent/"home/ui/public/psinet.png").read_bytes()
+            # PSIO pjsonEncode(PjsonObject([["name", "Psinet"]])).
+            profile = bytes.fromhex("c0006e616d65905073696e6574d500040100")
+            def brand(picture):
+                with ZipFile(home, "w") as z:
+                    z.writestr("site/home/psinet.png", picture)
+                    z.writestr("site/home/network-profile.pjson", profile)
+            brand(logo)
             fixture(["tokens", "vserver", "appstore"])
-            archive = make("{}", store)
-            self.assertEqual(archive, make("{}", store))
+            archive = make("{}", store, home)
+            self.assertEqual(archive, make("{}", store, home))
             with ZipFile(io.BytesIO(archive)) as z:
-                self.assertEqual(json.loads(z.read("script/postboot.json")), [
+                actions = json.loads(z.read("script/postboot.json"))
+                self.assertEqual(actions[:2], [
                     dict(sender="appstore", service="appstore", method="setPreAdded",
                          data={"apps": ["tokens", "fuel", "appstore"]}),
                     dict(sender="vserver", service="appstore", method="unlist", data={}),
                 ])
+            self.assertEqual([(a["sender"], a["service"], a["method"]) for a in actions[2:]], [
+                ("accounts", "accounts", "preapproveAcc"),
+                ("branding", "branding", "setNetworkName"),
+                ("branding", "branding", "setLogo"),
+                ("branding", "branding", "setProfile"),
+                ("branding", "sites", "storeSys"),
+            ])
+            self.assertEqual(actions[2]["data"], {"name": "psinet"})
+            self.assertEqual(actions[3]["data"], actions[2]["data"])
+            self.assertEqual(bytes.fromhex(actions[4]["data"]["content"]), logo)
+            self.assertEqual(bytes.fromhex(actions[5]["data"]["document"]), profile)
+            self.assertEqual(actions[6]["data"], dict(path="/network_logo", contentType="image/png",
+                             contentEncoding=None, content=logo.hex()))
+            for bad in (b"", b"<html>", logo + bytes(32768)):
+                brand(bad)
+                with self.assertRaises(SystemExit):
+                    make("{}", store, home)
+            brand(logo)
             fixture(["tokens", "other"])
             with self.assertRaises(SystemExit):
-                make("{}", store)
+                make("{}", store, home)
 
     def test_local_boot_uses_the_same_network(self):
         start = playground["local_chain"]
@@ -137,6 +165,24 @@ class TestPackage(unittest.TestCase):
 
     def test_refuse_mismatched_service(self):
         (self.folder/"server/example.schema.json").write_text('{"service":"other"}')
+        with self.assertRaises(ValueError):
+            build(self.app, self.folder, self.out)
+
+    def test_encoded_sdk_is_preserved(self):
+        path = self.folder/"site/sdk/tool.wasm.br"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        encoded = subprocess.check_output(["brotli", "-q", "3", "-c"], input=b"input" * 30000)
+        path.write_bytes(encoded)
+        rows = build(self.app, self.folder, self.out)
+        row = next(r for r in rows if r["path"] == "site/sdk/tool.wasm.br")
+        self.assertEqual(row["storedPath"], row["path"])
+        with ZipFile(self.out) as z:
+            self.assertEqual(z.read("site/example/" + row["storedPath"]), encoded)
+        path.with_suffix("").write_bytes(b"other bytes")
+        with self.assertRaises(ValueError):
+            build(self.app, self.folder, self.out)
+        path.with_suffix("").unlink()
+        path.write_bytes(b"not Brotli")
         with self.assertRaises(ValueError):
             build(self.app, self.folder, self.out)
 

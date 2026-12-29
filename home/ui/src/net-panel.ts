@@ -12,6 +12,8 @@
 //
 // Built with the dock's own `el` and `mark`, handed in: this file touches no page, and is tested without one.
 
+import { STORE_APP } from "./store";
+
 type El = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs?: Record<string, string>, ...kids: (Node | string)[]) => HTMLElementTagNameMap[K];
 
 /** An app as the dock names it: its account, the name a person reads, and its one line. */
@@ -49,6 +51,6 @@ export const netPanel = (el: El, mark: (app: string, name: string) => Node, pane
         ...panel.first,
         ...apps,
         // (More apps are in the store: its own page, like any app's. While that page is open it is one of the rows above, and marked there.)
-        el("button", { class: "item", type: "button", id: "net-store", "data-do": "net-store", title: "Find apps and add them" }, el("span", { class: "mark plain", "aria-hidden": "true" }, "＋"), el("span", { class: "name" }, "Get more apps")),
+        el("button", { class: "item", type: "button", id: "net-store", "data-do": "net-store", title: "Find apps and add them" }, mark(STORE_APP, "App Store"), el("span", { class: "name" }, "Get more apps")),
     ];
 };

@@ -35,14 +35,22 @@ def compress(raw):
 
 def stored_file(root, file):
     path = file.relative_to(root).as_posix()
-    require(not file.is_symlink() and not path.endswith(".br"), f"expected a raw file at {path}")
+    require(not file.is_symlink(), f"unexpected symlink at {path}")
+    if path.endswith(".br"):
+        # SDK compiler packs are already encoded. Keep their original bytes
+        # and filenames for reproducibility. Files serves the logical path.
+        require(path.startswith("site/") and not file.name.startswith("_")
+                and not path[:-3].lower().endswith(".br")
+                and not file.with_suffix("").exists(), f"invalid encoded path at {path}")
+        require(subprocess.run(["brotli", "-t", str(file)], stderr=subprocess.DEVNULL).returncode == 0,
+                f"invalid Brotli stream at {path}")
     raw = file.read_bytes()
     # The node, package manager and App Store read controls and manifests as
     # stored. The source tree is a separate namespace, not a live site.
     use_br = (path.startswith(("source/", "appstore/"))
               or path.startswith("site/") and not file.name.startswith("_")
               or path.endswith(".wasm"))
-    data = compress(raw) if use_br and raw else raw
+    data = compress(raw) if use_br and raw and not path.endswith(".br") else raw
     row = dict(path=path, size=len(raw), sha256=sha256(raw).hexdigest(),
                storedPath=path + (".br" if data is not raw else ""),
                storedSize=len(data), storedSha256=sha256(data).hexdigest())

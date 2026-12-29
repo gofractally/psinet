@@ -268,7 +268,7 @@ class LocalHTTP(http.client.HTTPConnection):
         self.sock.connect(str(SOCKET))
 
 
-def request(account, path, body=None, content="application/graphql", method=None):
+def request(account, path, body=None, content="application/graphql", method=None, *, encoded=False):
     conn = LocalHTTP(account+"."+HOST)
     try:
         headers = {"Accept-Encoding": "br"}
@@ -278,7 +278,9 @@ def request(account, path, body=None, content="application/graphql", method=None
         reply = conn.getresponse()
         data = reply.read()
         require(reply.status == 200, f"{account}{path} returned {reply.status}")
-        if reply.getheader("Content-Encoding") == "br":
+        if encoded:
+            require(reply.getheader("Content-Encoding") == "br", f"{account}{path} lost its encoding")
+        elif reply.getheader("Content-Encoding") == "br":
             data = run("brotli", "-dc", input=data, stdout=subprocess.PIPE).stdout
         return data
     finally:
@@ -417,7 +419,11 @@ def verify(apps, report, pin):
                 if not f.is_file() or (prefix == "site" and f.name.startswith("_")):
                     continue
                 path = "/" + str(f.relative_to(folder/"site" if prefix == "site" else folder))
-                data = request(name, path)
+                # An SDK-supplied Brotli stream is itself a release artifact.
+                # Compare its exact bytes at the browser's decoded route.
+                encoded = path.endswith(".br")
+                path = path.removesuffix(".br")
+                data = request(name, path, encoded=encoded)
                 require(data == f.read_bytes(), f"served bytes differ for {name}{path}")
                 deployed[path] = digest(data)
         require(request(name, "/psibase.json") == (folder/"psibase.json").read_bytes(),
@@ -433,6 +439,25 @@ def verify(apps, report, pin):
     require(game["network"].lower() == network and game["sandbox"] is False,
             "Coinopoly did not bind to the running chain")
     return network
+
+
+def check_branding(pin):
+    """Compare the network profile, both Files chunks and the direct logo with Home."""
+    build = runpy.run_path(str(ROOT/"tools/set-folder.py"))
+    name, logo, document = build["network_brand"](OUT/"packages/Home.psi")
+    with tempfile.TemporaryDirectory(dir=OUT, prefix="brand-") as tmp:
+        image, profile = str(Path(tmp)/"logo.png"), str(Path(tmp)/"profile.pjson")
+        Path(image).write_bytes(logo)
+        Path(profile).write_bytes(document)
+        ids = build["handles"](str(binary(pin)), [image, profile])
+    actual = query("branding", "{networkName networkProfile logo}")
+    require(actual == {"networkName": name, "networkProfile": ids[profile], "logo": "/network_logo"},
+            "unexpected network name, profile or logo")
+    require(request("ipfs", "/ipfs/" + ids[profile]) == document, "wrong branding document")
+    require(request("ipfs", "/ipfs/" + ids[image]) == logo and
+            request("branding", actual["logo"]) == logo, "wrong network logo")
+    print(f"@branding: {name}, profile {ids[profile]} and both logo paths matched")
+    return {**actual, "icon": ids[image]}
 
 
 def store_choices():
@@ -568,6 +593,7 @@ def main():
     if start or action == "verify":
         receipt["network"] = verify(apps, report, pin)
         receipt["billing"] = check_network(pin, packages)
+        receipt["branding"] = check_branding(pin)
         LIVE.write_text(json.dumps(receipt, indent=2)+"\n")
         print(f"Open https://home.{HOST}:{PORT}/@oply/")
     inputs(False)
