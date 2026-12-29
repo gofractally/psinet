@@ -1,15 +1,13 @@
 # psinet
 
-psinet is one network made from fixed ingredients, and the commands that build it, boot it and
-(later) test and deploy it as a whole.
+psinet pins the node, system packages and applications for a network. For a local chain
+with Home, Coinopoly, Chat, Contacts and their providers, see [Playground](PLAYGROUND.md).
 
-The ingredients are git submodules, each pinned to one commit. Today there are two:
-[psibase](https://github.com/gofractally/psibase) in `psibase/`, which is the node, the
-consensus, the libraries and the app build; and one app from a repository of its own, the
-[Dev Store](https://github.com/gofractally/devstore) in `apps/devstore/`. The pinned commits
-are the formula. psinet builds what the formula says, keeps what it built in a cache named by
-the pinned commit, and boots a chain from that cache. Two people at the same commit of psinet
-build and boot the same network.
+The node, consensus rules and system libraries come from
+[psibase](https://github.com/gofractally/psibase) at the commit in `psibase.lock`.
+Applications come from their own repositories under `apps/`. Each gitlink names the
+commit to build. The formula selects which accounts to include and in what order.
+Application updates can reuse the verified base cache across psinet revisions.
 
 What a network holds beyond its base is written as accounts: `formula.toml` lists them in
 order, each is built into a folder named for its account, and one file of plain lines deploys
@@ -19,13 +17,9 @@ A submodule is also where a change to an ingredient is tried: edit `psibase/` in
 same two commands build and boot the tree as it stands, in a cache of its own that is never the
 pin's. See "Trying a change to psibase".
 
-psinet is for two things psibase's own repository does not do: tests of a whole network (several
-nodes, the apps a launched network adds), and putting one known formula on machines with one
-command. Neither is here yet; see "What is not here yet". What is here is the build, the cache
-and the boot of one test chain.
-
-psinet holds no node, no consensus code and no build system of its own. Nothing done here can
-change what a block means: it chooses commits and packages, and runs psibase's own tools.
+The Playground command builds and tests local development packages, starts a single
+disposable node and checks the published files and running code. Production billing,
+invitations, launch images and the account deployment tools are described separately below.
 
 ## The rules
 
@@ -56,7 +50,8 @@ and which `sh tools/test-safe-remove.sh` tries on made-up folders.
 | Path | What it is |
 |---|---|
 | `psibase/` | psibase at the pinned commit (a submodule) |
-| `apps/devstore/` | the Dev Store at its pinned commit (a submodule; another keeper's) |
+| `apps/` | Standalone applications at their pinned commits |
+| `tools/playground.py` | Build, test, install and verify the local Playground profile |
 | `fuel/` | the billing service as the account `fuel`: psibase's own, copied, the name turned |
 | `home/` | the dock (the account `home`): psibase's own, copied, with psinet's own changes laid on it |
 | `psibase.lock` | the pin; later also the sha256 of each file of an official package set |
