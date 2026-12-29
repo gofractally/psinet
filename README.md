@@ -541,8 +541,10 @@ fuel bought, the switch.
 **At the pin of today** (psibase 8c1d08e9fd, run 28 Dec 2026): the set folder was made from
 the Linux packages of that commit and the `Fuel` package that carries the client plugin (79
 packages again: 56, 21, `Fuel`, `ProdDefault`); a chain was booted by the name `ProdDefault`
-from it; stage C held on it, and then stage B, with the figures above (10000000 before,
-9996810 after, 418 in fees). The service's code is the same bytes as at the pin before.
+from it, twice that day (the second time with the `Fuel` package as `package.sh` makes it
+now); each time stage C held on it, and then stage B, with the figures above (10000000
+before, 9996810 after, 418 in fees). The service's code is the same bytes as at the pin
+before.
 
 ### `fuel`'s client plugin, and the terminal
 
@@ -555,20 +557,33 @@ signed in, for the app's own view only (in a terminal, `psicl call fuel <method>
 view); and `billing()`, a read of where billing stands. The service takes the two acts from the
 account `fuel` alone, so they come to something only for whoever is signed in as `fuel`.
 
-It reaches a chain in the package: `tools/package.sh fuel` builds it, puts it where the
-service crate's `data` line takes the account's site from, and refuses the package unless it
-then holds `site/fuel/client/client-plugin.wasm.br`. It is not a part named in `fuel/app.toml`
-(psibase's app build refuses an app that names a client plugin at this pin), so the folder a
-deploy takes holds none.
+It reaches a chain in the package: `tools/package.sh fuel` builds it with the pin's
+`cargo-psibase module` (psibase's command for a module that is not a service), puts it where
+the service crate's `data` line takes the account's site from, and refuses the package unless
+it then holds `site/fuel/client/client-plugin.wasm.br`. It is not a part named in
+`fuel/app.toml` (psibase's app build refuses an app that names a client plugin at this pin),
+so the folder a deploy takes holds none.
 
-**Asked of that chain** (the one booted from the set folder at the pin of today, through its
-port, with `curl` and the developer authority the boot signs the host's certificate with):
-`https://fuel.<host>:<port>/client/client-plugin.wasm` answered a visitor 401, "sign-in
-required", as that chain answers a visitor for any app's file (psibase's own `vserver` plugin
-and a name that is no file got the same). With the token `psibase login prod` gives, and
-`Accept-Encoding: br`: status 200, `application/wasm`, `Content-Encoding: br`, 69322 bytes,
-which are the bytes the package holds for it; inflated they are the 257063 bytes of the
-module `package.sh` built (one sha256). Without `Accept-Encoding: br` the node answers 406
+**No folder of the machine that built it is named in it.** A client plugin is sent to every
+client that asks for it. Built by plain cargo, this one held the builder's home folder by
+name in nine places (the path of a source file, for the message of a failure): seven under
+the copy it was built in, two under cargo's home. Built by `cargo-psibase module` it holds
+none: a file of psibase's reads `psio-0.1.0/src/...`, one of cargo's home
+`/cargo/registry/...`. And it was the same 256828 bytes (one sha256) built in the copy and
+in a second copy, in a folder of another name and length, on this machine. `package.sh`
+refuses a module that holds the name of the home folder, of psinet's folder, of cargo's home
+or of the copy: with the plugin built by plain cargo instead (a planted fault) it refused,
+"holds, in 9 places, the name of the home folder on this machine", and packed nothing.
+
+**Asked of that chain** (the second one booted from the set folder at the pin of today,
+through its port, with `curl` and the developer authority the boot signs the host's
+certificate with): `https://fuel.<host>:<port>/client/client-plugin.wasm` answered a visitor
+401, "sign-in required" (on the first chain of that day psibase's own `vserver` plugin and a
+name that is no file got the same from a visitor). With the token `psibase login prod` gives,
+and `Accept-Encoding: br`: status 200, `application/wasm`, `Content-Encoding: br`, 69327
+bytes, which are the bytes the package holds for it; inflated they are the 256828 bytes of
+the module `package.sh` built (one sha256), and no name of the builder's home folder is in
+what was sent. Without `Accept-Encoding: br` the node answers 406
 and says why: a file stored compressed is sent only that way. The plugin's one query, sent
 the same way, was answered as its test expects
 (`{"data":{"getBillingConfig":{"enabled":true,"token":1,"feeReceiver":"psi"}}}`). None of the
