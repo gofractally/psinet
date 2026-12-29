@@ -8,11 +8,11 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { chromium } = createRequire(path.join(process.env.PLAYWRIGHT ?? here, "x.js"))("playwright-core");
 const mark = fs.readFileSync(path.join(here, "artwork/psinet-logo.svg"), "utf8");
-// Use a white knockout on green for launchers. The 64% square keeps the
+// Use the amber bars on a dark screen for launchers. The 64% square keeps the
 // outer edges of the three bars inside the maskable icon's safe circle.
 const tile = (radius, inset) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-    <rect width="100" height="100" rx="${radius}" fill="#04704f"/>
-    ${mark.replace('<svg ', `<svg x="${inset}" y="${inset}" width="${100 - 2 * inset}" height="${100 - 2 * inset}" `).replace('#04704f', '#fff')}
+    <rect width="100" height="100" rx="${radius}" fill="#201911"/>
+    ${mark.replace('<svg ', `<svg x="${inset}" y="${inset}" width="${100 - 2 * inset}" height="${100 - 2 * inset}" `).replace(/fill="#[0-9a-f]{6}"/i, 'fill="#ffb125"')}
 </svg>`;
 const icon = tile(22, 13);
 const mask = tile(0, 18);

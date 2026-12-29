@@ -10,8 +10,8 @@
        under it are always one shell. */
     --bg: #0b0d12;
     --bar: #151923;
-    --psinet-ink: #f2faf8;
-    --psinet-filter: brightness(1.82);
+    --psinet-ink: #ffb125;
+    --psinet-filter: brightness(1.7);
     --line: #262c3a;
     --text: #e8eaf0;
     --dim: #8b93a7;
@@ -35,7 +35,7 @@
     :root {
         --bg: #f4f5f8;
         --bar: #ffffff;
-        --psinet-ink: #0d252b;
+        --psinet-ink: #251d14;
         --psinet-filter: none;
         --line: #d5d9e3;
         --text: #14171f;
