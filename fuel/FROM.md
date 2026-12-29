@@ -98,9 +98,10 @@ client loads from `https://fuel.<network>/client/client-plugin.wasm`.
   `enable_billing()`, each one action of the service in a transaction of
   its own, sent by the account that is signed in, for the app's own view
   only (the guard is the one of psibase's billing plugin, `own_view`); and
-  `billing()`, a read of the service's `getBillingConfig`. The service
-  takes the two acts from the account `fuel` alone; that rule is written in
-  the service and nowhere in the plugin.
+  `billing()`, a read of the service's `getBillingConfig`, under the same
+  guard: anybody but the signed-in own view is refused before the service
+  is asked. The service takes the two acts from the account `fuel` alone;
+  that rule is written in the service and nowhere in the plugin.
 - **What it leaves out** of psibase's billing plugin
   (`packages/system/VirtualServer/client-plugin`, 4,659 lines at the pin):
   everything else. No fuel shown, no statement, no prices, no disk, no
@@ -121,9 +122,13 @@ client loads from `https://fuel.<network>/client/client-plugin.wasm`.
       sh tools/check-lock.sh fuel/client-plugin/Cargo.lock \
           psibase/packages/system/VirtualServer/client-plugin/Cargo.lock
 
-- **Its two tests** hold the packed arguments of the two acts to the bytes
-  a psinet chain took for them (from a record of `tools/demo-fuel.sh`), and
-  the reading of the service's answer to the names its schema gives.
+- **Its three tests** hold the packed arguments of the two acts to the
+  bytes a psinet chain took for them (from a record of
+  `tools/demo-fuel.sh`), the reading of the service's answer to the names
+  its schema gives, and the guard of `billing()`: with the host played
+  (psibase's own `rt::testing`) the signed-in own view is answered after
+  one query of the service; nobody signed in, another app's view and
+  another app's plugin are refused with no query made.
 - **Where it is built and how it reaches a chain:** `tools/package.sh fuel`
   builds it in the copy `tools/accounts.sh fuel` made and packs it into
   `Fuel.psi` as the account's site (`service/Cargo.toml`: `site-store`,

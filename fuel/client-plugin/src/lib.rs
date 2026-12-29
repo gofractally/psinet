@@ -13,8 +13,9 @@
 //!   service's and is written there alone: this plugin sends what it is
 //!   asked to, and the chain answers.
 //! - `billing()`: where billing stands (on or not, the token, who the
-//!   fees are owed to), read from the service. No transaction, and
-//!   nobody's own: answered to anybody, signed in or not.
+//!   fees are owed to), read from the service. No transaction. For this
+//!   app's own view, signed in, as the two acts are: anybody else is
+//!   refused before the service is asked.
 //!
 //! WHAT IS NOT HERE: `top_up(tx)`, which a client asks of the app that
 //! keeps a payer's fuel up before it has a transaction signed (psibase's
@@ -52,7 +53,8 @@ interface! {
         /// view. Answers the transaction's id.
         fn enable_billing() -> String;
         /// Where billing stands, read from the service now. Before
-        /// `init_billing`: off, token 0, no fee receiver. Nobody's own.
+        /// `init_billing`: off, token 0, no fee receiver. For this app's
+        /// own view, signed in.
         fn billing() -> Billing;
     }
 }
@@ -60,7 +62,7 @@ interface! {
 /// The one query this plugin makes of its service.
 pub const BILLING_QUERY: &str = "query { getBillingConfig { enabled token feeReceiver } }";
 
-/// A command is this app's own view's to give.
+/// A method of this plugin is this app's own view's to ask, signed in.
 fn own_view() -> Result<()> {
     if host::origin() != host::service() || !envelope::is_view(&host::sender()) {
         return Err(Error::new("this is for fuel's own view"));
@@ -133,6 +135,7 @@ impl ApiHandler for Fuel {
     }
 
     async fn billing(&self) -> Result<Billing> {
+        own_view()?;
         billing_of(&host::query(BILLING_QUERY).await?)
     }
 }
@@ -193,5 +196,94 @@ mod tests {
         assert!(billing_of(r#"{"data":{}}"#).is_err());
         assert!(billing_of(r#"{"data":{"getBillingConfig":{"enabled":true}}}"#).is_err());
         assert!(billing_of("not json").is_err());
+    }
+
+    use psibase_client_plugin::envelope::{Envelope, HOST, OK};
+    use psibase_client_plugin::rt::{self, testing as broker};
+
+    const CHAIN: &str = "0707070707070707070707070707070707070707070707070707070707070707";
+    const ANSWER: &str =
+        r#"{"data":{"getBillingConfig":{"enabled":true,"token":1,"feeReceiver":"psi"}}}"#;
+
+    /// `billing` asked of the module by `from`, in a chain of requests
+    /// that a view of `origin` began, with `user` signed in ("": nobody).
+    /// The host is played: a query the module makes of its service is
+    /// answered with ANSWER. Gives what the module answered (a refusal:
+    /// its words) and how many queries it made of the service.
+    fn billing_asked(
+        user: &str,
+        from: &str,
+        origin: &str,
+    ) -> (std::result::Result<Billing, String>, usize) {
+        broker::reset();
+        broker::login(__dispatcher, user, "fuel", CHAIN);
+        broker::sent();
+        rt::deliver(
+            Envelope {
+                instance: rt::instance(),
+                request: 7,
+                from: from.to_string(),
+                origin: Some(origin.to_string()),
+                method: "billing".to_string(),
+                body: psio::to_pssz(&()),
+                ..Envelope::default()
+            },
+            __dispatcher,
+        );
+        let mut queries = 0;
+        for _ in 0..8 {
+            for envelope in broker::sent() {
+                if envelope.in_reply_to == Some(7) {
+                    let answer = if envelope.method == OK {
+                        Ok(psio::from_pssz::<Billing>(&envelope.body).unwrap())
+                    } else {
+                        Err(psio::from_pssz::<String>(&envelope.body).unwrap())
+                    };
+                    return (answer, queries);
+                }
+                if envelope.to == HOST && envelope.method == "query" {
+                    queries += 1;
+                    let body = psio::to_pssz(&ANSWER.as_bytes().to_vec());
+                    broker::reply(__dispatcher, envelope.request, OK, body);
+                }
+            }
+        }
+        panic!("the module gave no answer to `billing`");
+    }
+
+    /// `billing` is for this app's own view, signed in, as the two acts
+    /// are: anybody else is refused BEFORE the service is asked anything.
+    #[test]
+    fn billing_answers_the_signed_in_own_view_only() {
+        let (answer, queries) = billing_asked("alice", "fuel/view", "fuel");
+        assert_eq!(
+            answer,
+            Ok(Billing {
+                on: true,
+                token: 1,
+                fee_receiver: "psi".to_string()
+            })
+        );
+        assert_eq!(queries, 1);
+
+        // Nobody is signed in.
+        let (answer, queries) = billing_asked("", "fuel/view", "fuel");
+        assert!(answer.unwrap_err().contains("sign in first"));
+        assert_eq!(queries, 0);
+
+        // Another app's view, and another app's plugin for its own view.
+        for from in ["tokens/view", "tokens"] {
+            let (answer, queries) = billing_asked("alice", from, "tokens");
+            assert!(
+                answer.unwrap_err().contains("fuel's own view"),
+                "asked by {from}"
+            );
+            assert_eq!(queries, 0, "asked by {from}");
+        }
+
+        // Fuel's own plugin code, in a chain another app's view began.
+        let (answer, queries) = billing_asked("alice", "fuel", "tokens");
+        assert!(answer.unwrap_err().contains("fuel's own view"));
+        assert_eq!(queries, 0);
     }
 }

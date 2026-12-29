@@ -554,8 +554,11 @@ psibase's own billing plugin is (a workspace and a lock of its own, for
 `wasm32-unknown-unknown`). Three methods: `init_billing(fee_receiver, token)` and
 `enable_billing()`, each one action of `fuel` in a transaction of its own, sent by whoever is
 signed in, for the app's own view only (in a terminal, `psicl call fuel <method>` asks as that
-view); and `billing()`, a read of where billing stands. The service takes the two acts from the
-account `fuel` alone, so they come to something only for whoever is signed in as `fuel`.
+view); and `billing()`, a read of where billing stands, for the same view, signed in. The
+service takes the two acts from the account `fuel` alone, so they come to something only for
+whoever is signed in as `fuel`. (`billing()` was put under that guard after the runs told
+below: the module of those runs answered `billing()` to anybody, and the sizes given there
+are that module's.)
 
 It reaches a chain in the package: `tools/package.sh fuel` builds it with the pin's
 `cargo-psibase module` (psibase's command for a module that is not a service), puts it where
