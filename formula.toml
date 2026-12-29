@@ -159,7 +159,7 @@ lists = "yes"
 [[account]]
 account = "chat"
 source = "apps/chat"
-pin = "c735aef3f11b9a1f6cd72867a7cb551300d8c302"
+pin = "932077be54d129d355010681a8d9be74c1909f2b"
 new = "accounts"
 lists = "yes"
 
