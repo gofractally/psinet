@@ -197,7 +197,7 @@ def network_packages(pin, build):
     _, _, index = packages["read_index"](base)
     result = {}
     # If building both from source, accounts.sh also prepares cargo-psibase for Home.
-    for kind, name in (("account", "Fuel"), ("site", "Home")):
+    for kind, name in (("account", "Fuel"), ("site", "Home"), ("site", "Supervisor")):
         options = [p for p in packages["formula_packages"](kind) if p[0] == name]
         require(len(options) == 1, f"expected one {name} package in formula.toml")
         _, account, source = options[0]
@@ -561,7 +561,8 @@ def check_network(pin, packages):
         tree = verify_files(account, path, binary(pin), "index.html")
         record.update(site=tree["root"], files=len(tree["files"]))
         with zipfile.ZipFile(path) as archive:
-            for asset in ("index.html", "client/client-plugin.wasm"):
+            module = "supervisor.wasm" if name == "Supervisor" else "client/client-plugin.wasm"
+            for asset in ("index.html", module):
                 site_file = f"site/{account}/{asset}"
                 data = request(account, "/"+asset)
                 if tree["files"][asset]["encoding"] == "br":

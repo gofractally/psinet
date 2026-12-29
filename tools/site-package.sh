@@ -162,28 +162,34 @@ else
         refuse "psinet's commit holds no folder $source"
     [ -z "$(git -C "$top" status --porcelain -- "$source")" ] ||
         refuse "$source/ holds a change that is not committed. Commit it first"
-    [ -f "$top/$source/ui/package.json" ] || refuse "$source holds no page (ui/package.json)"
-    # Bring changes in the upstream dock and the shared library to the
-    # maintainer's attention when the platform pin moves. Never overlay
-    # upstream files on psinet's dock automatically.
-    if [ "$source" = home ]; then
-        git -C "$top/psibase" ls-tree "$pin" packages/user/Home packages/user/CommonApi |
-            cmp -s - "$top/home/upstream.trees" ||
-            refuse "upstream Home or CommonApi changed. Review the diff per home/FROM.md"
+    if [ "$source" = supervisor ]; then
+        git -C "$top/psibase" ls-tree "$pin" packages/user/Supervisor packages/user/CommonApi |
+            cmp -s - "$top/supervisor/upstream.trees" ||
+            refuse "review Supervisor and CommonApi changes before applying the site watcher"
+    else
+        [ -f "$top/$source/ui/package.json" ] || refuse "$source holds no page (ui/package.json)"
+        # Bring changes in the upstream dock and the shared library to the
+        # maintainer's attention when the platform pin moves. Never overlay
+        # upstream files on psinet's dock automatically.
+        if [ "$source" = home ]; then
+            git -C "$top/psibase" ls-tree "$pin" packages/user/Home packages/user/CommonApi |
+                cmp -s - "$top/home/upstream.trees" ||
+                refuse "upstream Home or CommonApi changed. Review the diff per home/FROM.md"
+        fi
+        page_name() { sed -n 's/^ *"name": *"\([^"]*\)",*$/\1/p' "$1" | head -n 1; }
+        [ -n "$(page_name "$top/$source/ui/package.json")" ] &&
+            [ "$(page_name "$top/$source/ui/package.json")" = "$(page_name "$src/$place/ui/package.json")" ] ||
+            refuse "$source/ui/package.json does not name the page as the pin's does at $place/ui:" \
+                "psibase's yarn project knows the page by that name, and its lock names it"
+        # Every part this tool does not build must be the pin's.
+        for part in client-plugin site-settings postinstall.json; do
+            [ -e "$top/$source/$part" ] || [ -e "$src/$place/$part" ] || continue
+            diff -rq "$top/$source/$part" "$src/$place/$part" > /dev/null 2>&1 ||
+                refuse "$source/$part is not the pin's $place/$part. This tool compiles the page" \
+                    "and takes every other part of the package from the pin's own package: a" \
+                    "change to $part needs a tool that builds it"
+        done
     fi
-    page_name() { sed -n 's/^ *"name": *"\([^"]*\)",*$/\1/p' "$1" | head -n 1; }
-    [ -n "$(page_name "$top/$source/ui/package.json")" ] &&
-        [ "$(page_name "$top/$source/ui/package.json")" = "$(page_name "$src/$place/ui/package.json")" ] ||
-        refuse "$source/ui/package.json does not name the page as the pin's does at $place/ui:" \
-            "psibase's yarn project knows the page by that name, and its lock names it"
-    # Every part this tool does not build must be the pin's.
-    for part in client-plugin site-settings postinstall.json; do
-        [ -e "$top/$source/$part" ] || [ -e "$src/$place/$part" ] || continue
-        diff -rq "$top/$source/$part" "$src/$place/$part" > /dev/null 2>&1 ||
-            refuse "$source/$part is not the pin's $place/$part. This tool compiles the page" \
-                "and takes every other part of the package from the pin's own package: a" \
-                "change to $part needs a tool that builds it"
-    done
 fi
 
 # ---- the page, compiled in the place of its source ----
@@ -194,6 +200,12 @@ mkdir -p "$aside" "$top/out/packages.before" || refuse "could not make $aside"
     refuse "could not move what stands at $tree/$place aside"
 if [ -n "$as_the_pin" ]; then
     cp -R "$src/$place" "$tree/$place" || refuse "could not put the pin's $place in the page tree"
+elif [ "$source" = supervisor ]; then
+    cp -R "$src/$place" "$tree/$place" || refuse "could not stage Supervisor"
+    git -C "$top" apply --no-index --whitespace=error --directory="out/pages/$pin" \
+        --include="out/pages/$pin/$place/ui/src/*" "$source/sites.patch" &&
+        grep -q 'dock-sites' "$tree/$place/ui/src/host/frame.ts" ||
+        refuse "the site watcher does not apply cleanly to the pinned Supervisor"
 else
     mkdir -p "$tree/$place" &&
         git -C "$top" archive "HEAD:$source" | tar -x -C "$tree/$place" ||
@@ -203,6 +215,12 @@ what=$source/ui
 [ -z "$as_the_pin" ] || what="the pin's own $place/ui"
 say "$account: building the page ($what) in the place of $place/ui of the page tree, the" \
     "network off for yarn${run:+ (through '$run')}"
+# The stand-alone query tool contains the word "inline". Keep its output
+# outside Tailwind's scan, as the platform build does.
+if [ "$account" = supervisor ]; then
+    (cd "$tree/$place/ui" && YARN_ENABLE_NETWORK=0 YARN_ENABLE_TELEMETRY=0 $run yarn queries &&
+        mv .tmp "$aside/queries.$stamp") || refuse "could not prepare Supervisor queries"
+fi
 (cd "$tree/$place/ui" && export YARN_ENABLE_NETWORK=0 YARN_ENABLE_TELEMETRY=0 && $run yarn build) ||
     refuse "the page was not built. What the build said is above"
 dist=$tree/$place/ui/dist
@@ -245,6 +263,11 @@ if [ -d "$settings" ]; then
     done
 fi
 plugin=site/$account/client/client-plugin.wasm
+if [ "$account" = supervisor ]; then
+    # Only the host UI changes. Keep the platform broker exactly as shipped.
+    plugin=site/supervisor/supervisor.wasm
+    [ -f "$staged/base/$plugin.br" ] || refuse "missing pinned broker"
+fi
 if [ -f "$staged/base/$plugin.br" ]; then
     mkdir -p "$site/client" && node -e '
         const fs = require("fs"), zlib = require("zlib");

@@ -115,6 +115,13 @@ source = "home"
 package = "Home"
 place = "packages/user/Home"
 
+# Small audited listener for the dock, applied to the pinned sources at build time.
+[[site]]
+account = "supervisor"
+source = "supervisor"
+package = "Supervisor"
+place = "packages/user/Supervisor"
+
 # Sign-up by invitation. psibase's ProdDefault does not name the invite
 # service (its DevDefault does: "a network that wants sign-up by invitation
 # names the package in its own set", CMakeLists.txt of the pin). psinet's
