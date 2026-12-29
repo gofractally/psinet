@@ -251,6 +251,7 @@ export interface HomeHooks extends BackgroundHooks, SignedHooks, EraseHooks {
     /** One app's card. Null: the store does not list it. */
     app(account: string): Watch<StoreCard | null>;
     membership(account: string): Watch<boolean>;
+    portrait: Watch<string>;
     /** The store's categories: the same for everybody, read once. */
     categories(): Promise<string[]>;
 

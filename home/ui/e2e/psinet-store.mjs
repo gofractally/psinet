@@ -10,7 +10,7 @@ check(!SHIM, "This check requires the real frame handshake");
 await needsNewAccounts("psinet-store");
 const p = await person();
 const { page } = p;
-const name = rand();
+const name = "ps" + rand(); // An invitation requires at least eight characters.
 await step(p, "Sign up in a fresh browser profile", async () => {
     await page.goto(`${HOME}/`);
     await page.locator("#me").click({ timeout: T });
@@ -84,7 +84,9 @@ await step(p, "After reload, Coinopoly joins Home without a second prompt", asyn
 });
 
 await step(p, "Revoke App Store permission in Settings → Apps", async () => {
-    await page.goto(`${HOME}/#settings/apps`);
+    await page.locator("#me").click({ timeout: T });
+    await page.locator('#panel-me [data-do="me-settings"]').click({ timeout: T });
+    await page.locator('#settings [data-settings-go="apps"]').click({ timeout: T });
     await page.locator(`${trust}[aria-checked="true"]`).click({ timeout: T });
     await page.locator(`${trust}[aria-checked="false"]`).waitFor({ timeout: T });
     await page.waitForFunction(() => !window.__home.settings.unwritten, undefined, { timeout: T });

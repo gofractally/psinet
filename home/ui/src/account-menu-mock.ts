@@ -79,7 +79,7 @@ export const accountMenuState = (hash: string, el: El, mark: Mark): void => {
             el("div", { class: "line" }, el("span", {}, "Fuel ", el("span", { class: "dim", id: "fuel-percent" }, `${percent}%`)), el("span", { class: "dim" }, "Get resources ›")),
             el("span", { class: "fuel", title: `Fuel: ${percent}%` }, filled),
         ),
-        el("button", { class: "item", type: "button", id: "me-money", "data-open": WALLET_APP }, el("span", { class: "name" }, held ? `${held.amount} ${held.label}` : " "), el("span", { class: "grow" }), el("span", { class: "dim" }, "Wallet ›")),
+        el("button", { class: "item", type: "button", id: "me-money", "data-open": WALLET_APP }, el("span", { class: "name" }, held ? `${held.amount} ${held.label}` : " "), el("span", { class: "grow" }), el("span", { class: "dim" }, "Tokens ›")),
         el("div", { class: "rule" }),
         ...(long ? [el("div", { class: "head" }, el("span", {}, "Switch account")), ...OTHERS.map((name) => el("button", { class: "item", type: "button", "data-switch": name }, mark(name, name, "avatar"), acct(name)))] : []),
         // (The sample network has both services that make an account, and Home would frame each one's page: both rows.)

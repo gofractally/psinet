@@ -112,6 +112,7 @@ import { allowStep, domainOf, hasLine, hostOf, linesKept, linesOf, ownHosts, pre
 import { brand } from "./brand";
 import { pwa } from "./pwa";
 // (The app store: what the dock makes of its answers. Who asks is below, "the store".)
+import { paintAvatar } from "./avatar";
 import { resourceCandidates } from "./billing";
 import { listingTarget, storeAdd, type Choice } from "./store-add";
 import { type DockApp, type StoreCard, STORE_APP, calledBy, categoryLabel, namedOf, searchOf, storePage } from "./store";
@@ -1202,6 +1203,8 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
 
 /** The icons the apps' own pages told the dock (desk.ts `isIcon`), kept for the next visit (by network: read in `filedBy`). */
 let icons = readIcons(null);
+let portrait = "";
+let stopPortrait: (() => void) | undefined;
 
 /** An app's own icon where its page told one; otherwise the first letter of its name on a colour made from its account. */
 const mark = (name: string, label: string, cls = "mark") => {
@@ -1221,7 +1224,9 @@ const mark = (name: string, label: string, cls = "mark") => {
         image.src = icon;
         return image;
     }
-    return letter();
+    const badge = letter();
+    if (cls.startsWith("avatar") && name && who) paintAvatar(badge, name, name === who ? portrait : "");
+    return badge;
 };
 
 /** An account's name as the dock says it, everywhere it says one: the mark in front, whole. ONE FUNCTION. */
@@ -3856,7 +3861,7 @@ const moneyRows = (): Node[] =>
         ? []
         : placeShows(moneyCant, link.dark(WALLET_APP)) === "cant"
           ? [cantRow(CANT.money, "money", "me-money")]
-          : [el("button", { class: "item", type: "button", id: "me-money", "data-open": WALLET_APP }, el("span", { class: "name" }, money ?? "\u00a0"), el("span", { class: "grow" }), el("span", { class: "dim" }, "Wallet ›"))];
+          : [el("button", { class: "item", type: "button", id: "me-money", "data-open": WALLET_APP }, el("span", { class: "name" }, money ?? "\u00a0"), el("span", { class: "grow" }), el("span", { class: "dim" }, "Tokens ›"))];
 
 const mePanel = (): (Node | string)[] => {
     if (!who) return [];
@@ -5948,7 +5953,19 @@ const start = (account_: string | null) => {
     answered = true;
     // (The dock's hooks are told before anything is asked: a question still on its way for the account before is over,
     // answered to nobody, as the supervisor's channels of that account are closed above.)
+    stopPortrait?.();
+    stopPortrait = undefined;
+    portrait = "";
     hooks.began(who);
+    const viewer = who;
+    if (viewer) stopPortrait = hooks.portrait((now) => {
+        if (viewer !== who || now.pending || (now.data === undefined && !now.error)) return;
+        const photo = now.data ?? "";
+        if (portrait === photo) return;
+        portrait = photo;
+        drawTop();
+        drawPanels();
+    });
     // (The dock's channel to its own plugin is open from here on: the host's state is said on it, `onHostState`.)
     if (who) carry?.listen(DOCK_APP);
     void readSessionAuth();

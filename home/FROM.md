@@ -31,12 +31,11 @@ To compare the copy with its source, from the top of psinet, with
 
     diff -r psibase/packages/user/Home home
 
-It prints `Only in home: FROM.md` and the files listed under "psinet's
-own changes", nothing else.
+The tables below record the first two patches. Later changes are described separately.
 
 ## psinet's own changes
 
-Each was written as a patch against psibase at the commit above and laid
+Each of the first two changes was written as a patch against psibase at the commit above and laid
 here with git's own patch tool (`git apply`), every hunk at the same path
 under `home/`. Each patch also changed one comment line of psibase's root
 `CMakeLists.txt` (a line number of `ui/src/asks.ts`); psinet holds no copy
@@ -134,6 +133,25 @@ members of one answer.
 
 268 lines added, 91 removed.
 
+### 3. Adding an app from the Store
+
+The public App Store record and the personal Home launcher are separate.
+Home watches the current listing through the Store plugin while the owner
+is viewing it. A confirmed addition can put that app on Home. The owner can
+allow one addition or remember the choice in Home's private settings.
+Settings → Apps revokes future additions. Visiting an existing listing
+does not restore removed apps. This permission grants no authority to
+sign, change a public record or open arbitrary pages.
+
+### 4. Account images
+
+Home draws the same account robot and rim as Contacts. The parts and
+credits come from CommonApi at `6afecc2e62b4407041487a98641a3f7696f3f13a`.
+The page uses Web Crypto and loads the artwork on demand. A current photo
+from Profiles replaces the robot inside the rim. Only the signed-in
+account's own versioned path through Home is accepted. No external image
+service receives account names.
+
 ## Its tests
 
 The dock's own unit suite (`ui/src/**/*.test.ts`, vitest; the source's
@@ -154,9 +172,14 @@ And seen to fail: with one word of `ui/src/billing.ts` 18 changed (the
 read's name, `billingService`, misspelt) 1 test of `ui/src/billing.test.ts`
 failed and 2701 passed; with the word back, 2702.
 
-NOT RUN: every walk under `ui/e2e` (77 files; they take a chain and a
-browser), `ui/e2e/live.mjs` with the step the first change turns among
-them, and the mock pages (`yarn mock`).
+With launcher permissions and account pictures, 2,724 unit tests pass
+and 10 are skipped. For the two integration checks use a disposable
+signup-enabled local chain. Both create test accounts and require
+Chromium, playwright-core and a local development CA. See the comments
+at the top of each script.
+
+    node home/ui/e2e/psinet-account.mjs <port>
+    node home/ui/e2e/psinet-store.mjs <port>
 
 ## How it is built and reaches a chain
 
@@ -198,18 +221,23 @@ place of the base's `Home.psi`: the base's file is not copied, psinet's is
 at its place in the index, and it is taken only while its `meta.json` is
 the base's byte for byte. Nothing else of the set changes.
 
-NOT SHOWN: the dock on a chain. No chain was booted from a set that holds
-this package, and no browser opened it.
+The Playground build prepares the pinned page tree on demand using
+`tools/prepare-pages.sh`. It verifies the Home package against the base
+before assembling the single psinet set.
 
 ## When the pin moves
 
-The copy does not follow. Compare the source at the new pin with the
-source at the commit above:
+`upstream.trees` records the two reviewed upstream source trees. A change
+to either stops packaging. Unrelated changes in psibase need no update
+to this file. Compare the previously reviewed pin with the new one.
 
-    git -C psibase diff 6674213528 <new pin> -- packages/user/Home
+    git -C psibase diff 7c5cb13a14 HEAD -- packages/user/Home packages/user/CommonApi
 
-Bring each change across to the same path under `home/` (a change to a
-line psinet changed is laid by hand, and the tables above brought up to
-it), write the new commit here, make the page tree of the new pin
-(`tools/page-tree.sh`), and run there: `sh tools/site-package.sh home
---as-the-pin` first, then the dock's tests, then the package.
+Apply relevant fixes under `home/`, retain the network-specific behavior,
+and record the new reviewed commit here. After review, refresh the tree
+IDs using the exact submodule checkout.
+
+    git -C psibase ls-tree HEAD packages/user/Home packages/user/CommonApi > home/upstream.trees
+
+Prepare the new pin, run `sh tools/site-package.sh home --as-the-pin`,
+then run Home's tests and rebuild the psinet package from committed source.

@@ -163,6 +163,14 @@ else
     [ -z "$(git -C "$top" status --porcelain -- "$source")" ] ||
         refuse "$source/ holds a change that is not committed. Commit it first"
     [ -f "$top/$source/ui/package.json" ] || refuse "$source holds no page (ui/package.json)"
+    # Bring changes in the upstream dock and the shared library to the
+    # maintainer's attention when the platform pin moves. Never overlay
+    # upstream files on psinet's dock automatically.
+    if [ "$source" = home ]; then
+        git -C "$top/psibase" ls-tree "$pin" packages/user/Home packages/user/CommonApi |
+            cmp -s - "$top/home/upstream.trees" ||
+            refuse "upstream Home or CommonApi changed. Review the diff per home/FROM.md"
+    fi
     page_name() { sed -n 's/^ *"name": *"\([^"]*\)",*$/\1/p' "$1" | head -n 1; }
     [ -n "$(page_name "$top/$source/ui/package.json")" ] &&
         [ "$(page_name "$top/$source/ui/package.json")" = "$(page_name "$src/$place/ui/package.json")" ] ||

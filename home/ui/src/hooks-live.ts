@@ -36,6 +36,7 @@ import type { BackgroundActed, BackgroundAsked, BackgroundOver, BackgroundRow, C
 import { claimantsOf } from "./hosts-core";
 import { MEMBERS_CHANGED, SESSION_ENDED } from "./roles-core";
 import { rolesAnswered } from "./roles-hooks";
+import { portraitPath } from "./avatar";
 import { STORE_APP, type StoreCard, cardOf, cardsOf, categoriesOf } from "./store";
 
 /** How many cards of the store's list are asked for. */
@@ -62,6 +63,7 @@ export type Queries = {
     featured: Prepared<object, { featured: unknown[] | null }>;
     categories: Prepared<object, { categories: unknown[] | null }>;
     apps: Prepared<{ first: number; category: string; search: string }, { apps: { edges: ({ node?: unknown } | null)[]; hasNextPage: boolean } | null }>;
+    portrait: Prepared<object, { me: { account: string; picture: string; pictureBlock: number } | null }>;
     membership: Prepared<{ account: string }, { user: string; app: { mine: boolean; card: { account: string } } | null }>;
     app: Prepared<{ account: string }, { app: { card?: unknown } | null }>;
 };
@@ -535,6 +537,13 @@ export const hooksLive = (prepared: () => Promise<Queries> = PREPARED): HomeHook
         featured: fetched((queries) => lively(STORE_APP, queries.featured, {}, ofAll(["featured"], (data) => cardsOf(data.featured)))),
         // LIVE, AND IT IS: appstore's own view, `app` (queries/appstore/app.graphql). Null with no reason among the
         // answer's errors: the store does not list the account. Null with one: it failed, and nothing is concluded.
+        portrait: fetched((queries) =>
+            lively(PROFILE_APP, queries.portrait, {}, (answer): Said<string> => {
+                const me = answer.data?.me;
+                if (!account || me?.account !== account || answer.errors?.length) return { reason: OF_ANOTHER };
+                return { data: portraitPath(account, me.picture, me.pictureBlock) };
+            }),
+        ),
         membership: (of) =>
             fetched((queries) =>
                 lively(STORE_APP, queries.membership, { account: of }, (answer): Said<boolean> | typeof ON_ITS_WAY => {
