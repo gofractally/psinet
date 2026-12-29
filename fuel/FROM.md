@@ -21,6 +21,19 @@ is and what bringing it across takes.
   the service (`packages/system/Cargo.lock`) does not differ either. So
   nothing was brought over, and the copy is the source of the pin as much
   as of the commit above.
+- **The pin now:** `667421352818a4148d87aa33d0eacd1963769065` (28 Dec
+  2026). Between `8c1d08e9fd` and it NOTHING under
+  `packages/system/VirtualServer` differs: not a file of `service`,
+  `client-plugin`, `cli-view`, `listing`, `site-settings`, `ui` or
+  `plugin` (`git -C psibase diff --stat 8c1d08e9fd 6674213528 --
+  packages/system/VirtualServer` prints nothing). psibase's two locks for
+  its services, the crates the copies link (`rust/psibase`,
+  `rust/psibase_client_plugin`, `rust/psibase_service`,
+  `rust/psibase_macros`), `rust/cargo-psibase` and `external` do not
+  differ either. So nothing was brought across for this move, and every
+  copy told below is the source of this pin as much as of the commit its
+  own section names. Run again at this pin: the three lock checks, the
+  plugin's 46 tests and the view's 19.
 - **Not copied with the service:** `src/tests` (the service's tests) and
   `service/cpp`. The package's other folders are told below.
 

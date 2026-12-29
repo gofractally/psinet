@@ -544,7 +544,7 @@ the run above. So a chain booted from the set folder needs no line for `fuel`, a
 acts of stage B in their order: the token by `psi`, half to the producer, `init_billing`,
 fuel bought, the switch.
 
-**At the pin of today** (psibase 8c1d08e9fd, run 28 Dec 2026): the set folder was made from
+**At the pin before today's** (psibase 8c1d08e9fd, run 28 Dec 2026): the set folder was made from
 the Linux packages of that commit and the `Fuel` package that carries the client plugin (79
 packages again: 56, 21, `Fuel`, `ProdDefault`); a chain was booted by the name `ProdDefault`
 from it, twice that day (the second time with the `Fuel` package as `package.sh` made it
@@ -811,13 +811,20 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
 5. `sh tools/build.sh` fills the cache of the new commit. The caches of older commits stay under
    `out/` until somebody removes them.
 
-**The pin today is psibase 8c1d08e9fd** (28 Dec 2026). The package set the cache takes was
+**The pin today is psibase 6674213528** (28 Dec 2026). The package set the cache takes was
 built from that commit and says so in its `BUILT-FROM`; `build.sh` takes a set only when that
-commit is the pin. On the machine this was run on, the node and the tool of that cache were
-taken too, from a build made there at the same commit (`--programs-from`); it holds no
-terminal client and no image programs, so no image of this pin has been made. What this file
-says of images, and of stages A and B of the demo on a chain from one, was run at the pin
-before, c255d855f1.
+commit is the pin (`sh tools/build.sh packages --packages-from <the set>`: 94 packages). The
+five programs of that cache were built on the machine this was run on, from the copy of the
+pin (`sh tools/build.sh programs`). NO CHAIN WAS STARTED AT THIS PIN: what was run at it is
+the three lock checks of `fuel`, its plugin's 46 tests and its view's 19. Nothing under
+`packages/system/VirtualServer` differs between this pin and the one before, so `fuel/` took
+no change (`fuel/FROM.md`, "The pin now").
+
+**The pin before, psibase 8c1d08e9fd** (28 Dec 2026): the node and the tool of its cache were
+taken from a build made on the same machine at that commit (`--programs-from`); it held no
+terminal client and no image programs, so no image of that pin was made. What this file says
+of images, and of stages A and B of the demo on a chain from one, was run at the pin before
+that, c255d855f1.
 
 ## What is not here yet
 
