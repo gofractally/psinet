@@ -95,11 +95,8 @@
 # itself (the meta.json inside it). The file before is moved to
 # out/packages.before/ and stays there. THIS SCRIPT REMOVES NOTHING.
 #
-# A BOOT TAKES IT AS A FILE: `tools/boot.sh --with out/packages/<Name>.psi
-# <set>`. psibase's `boot` reads a package file named on its command line
-# as it reads a package of the set. IT IS IN NO INDEX: the folder a node's
-# admin page reads its packages from has an index.json, and nothing here
-# adds to one.
+# tools/set-folder.py adds this package to the verified ProdDefault.
+# The node's admin page and tools/boot.sh consume that same index.
 #
 # PSINET_RUN, as in tools/accounts.sh, is put in front of each command that
 # starts cargo (cargo-psibase, for the two modules and for the package)

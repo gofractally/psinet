@@ -1,11 +1,13 @@
 """Offline package and cache regressions. Run python3 -I tools/test-playground.py."""
 import hashlib
+import io
 import json
 from pathlib import Path
 import runpy
+import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from zipfile import ZipFile
 
 TOOLS = Path(__file__).resolve().parent
@@ -15,52 +17,46 @@ playground = runpy.run_path(str(TOOLS/"playground.py"))
 
 
 class TestNetwork(unittest.TestCase):
-    def test_select_resources_once(self):
-        select = playground["store_actions"]
-        previous = ["tokens", "vserver", "appstore"]
-        expected = ["tokens", "fuel", "appstore"]
-        self.assertEqual(select(previous, True), [
-            dict(sender="appstore", service="appstore", method="setPreAdded", data={"apps": expected}),
-            dict(sender="vserver", service="appstore", method="unlist", data={}),
-        ])
-        self.assertEqual(select(expected, False), [])
-        self.assertEqual(select(["tokens", "appstore"], None)[0]["data"]["apps"],
-                         ["tokens", "appstore", "fuel"])
-        self.assertEqual(select([*expected, "vserver"], None)[0]["data"]["apps"], expected)
+    def test_network_sets_resources_at_boot(self):
+        make = runpy.run_path(str(TOOLS/"set-folder.py"))["network_archive"]
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Path(tmp)/"AppStore.psi"
+            def fixture(defaults):
+                with ZipFile(store, "w") as package:
+                    action = {"service":"appstore", "method":"initpreadded", "data":{"apps":defaults}}
+                    package.writestr("script/postinstall.json", json.dumps([action]))
+            fixture(["tokens", "vserver", "appstore"])
+            archive = make("{}", store)
+            self.assertEqual(archive, make("{}", store))
+            with ZipFile(io.BytesIO(archive)) as z:
+                self.assertEqual(json.loads(z.read("script/postboot.json")), [
+                    dict(sender="appstore", service="appstore", method="setPreAdded",
+                         data={"apps": ["tokens", "fuel", "appstore"]}),
+                    dict(sender="vserver", service="appstore", method="unlist", data={}),
+                ])
+            fixture(["tokens", "other"])
+            with self.assertRaises(SystemExit):
+                make("{}", store)
 
-    def test_never_fall_back_to_free_mode(self):
+    def test_local_boot_uses_the_same_network(self):
         start = playground["local_chain"]
-        events = []
-        def command(*args, **kwargs):
-            events.append(args[1])
-            if "push" in args:
-                self.assertEqual(json.loads(kwargs["input"])[0]["method"], "setPreAdded")
-        def response(account, path, *args):
-            return b'{"open":true}' if account == "x-signup" else b''
-        def query(account, document):
-            if account == "transact":
-                return {"billingService": billing}
-            return {"preAdded": ["vserver"], "app": {"card": {}}}
-        with patch.dict(start.__globals__, run=command, query=query, request=response,
-                        deploy=lambda *args: events.append("install")):
-            for billing in (None, "vserver"):
-                with self.assertRaisesRegex(SystemExit, "did not boot with Fuel"):
-                    start([], "pin", {"Fuel": {}, "Home": {}})
-                self.assertNotIn("push", events)
-            events.clear()
-            billing = "fuel"
-            start([], "pin", {"Fuel": {}, "Home": {}})
-            self.assertEqual(events, ["install", "push", "tools/signup.sh"])
+        with patch.dict(start.__globals__, run=Mock(), request=Mock()):
+            start()
+            start.__globals__["run"].assert_called_once_with("sh", "tools/boot.sh", "--signup")
 
-    def test_verify_rejects_mismatched_mode(self):
+    def test_no_ad_hoc_sets_and_no_keyed_dev_signup(self):
+        for arguments in (["DevDefault"], ["--with", "extra.psi"], ["--signup"]):
+            result = subprocess.run(["sh", TOOLS/"boot.sh", *arguments], env={"BOOT_KEY": "test", "HOME": "/"},
+                                    capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("unsigned local" if arguments == ["--signup"] else "usage:", result.stderr)
+
+    def test_verify_rejects_other_billing_services(self):
         verify = playground["check_network"]
-        with patch.dict(verify.__globals__, query=lambda *_: {"billingService": "fuel"}):
-            with self.assertRaisesRegex(SystemExit, "without a billing service"):
-                verify("pin", {})
-        with patch.dict(verify.__globals__, query=lambda *_: {"billingService": None}):
-            with self.assertRaisesRegex(SystemExit, "must name @fuel"):
-                verify("pin", {"Fuel": {}, "Home": {}})
-            self.assertIsNone(verify("pin", {}))
+        for billing in (None, "vserver"):
+            with patch.dict(verify.__globals__, query=lambda *_: {"billingService": billing}):
+                with self.assertRaisesRegex(SystemExit, "must name @fuel"):
+                    verify("pin", {"Fuel": {}, "Home": {}})
 
 
 class TestPackage(unittest.TestCase):
@@ -98,6 +94,9 @@ class TestPackage(unittest.TestCase):
         build(self.app, self.folder, self.out)
         self.assertEqual(self.out.read_bytes(), original)
         with ZipFile(self.out) as z:
+            meta = json.loads(z.read("meta.json"))
+            self.assertEqual(meta["name"], "PsinetExample")
+            self.assertEqual(meta["version"], "0.1.0+" + self.app["pin"])
             self.assertEqual(z.read("service/example.wasm"), self.files["server/example.wasm"])
             self.assertEqual(json.loads(z.read("service/example.json"))["server"], "example")
             self.assertEqual(z.read("script/postinstall.json"), z.read("script/postboot.json"))

@@ -36,8 +36,10 @@
 #     exactly what the base's says (the same meta.json, byte for byte:
 #     name, version, what it needs, its accounts), so that nothing else
 #     of the set changes, and only where the set needs that package.
-#   - ProdDefault.psi, MADE HERE: a package that holds only meta.json, as
-#     the base's ProdDefault does. It needs what the base's needs, the
+#   - THE TESTED SDK APPS from formula.toml. Each package is bound to its
+#     own Git tree and content hashes in out/playground-build.json.
+#   - ProdDefault.psi, MADE HERE: meta.json plus a postboot script that
+#     replaces the Resources defaults. It needs what the base's needs, the
 #     packages of the base that formula.toml names besides (`[[base]]`),
 #     and psinet's own packages; and it names the account `psi`. A boot
 #     makes an account that a package names and that is no service of the
@@ -46,7 +48,7 @@
 #     on purpose: the admin page knows the sets by fixed names and
 #     preselects by name. That is a choice made for psinet, not something
 #     psibase asks for; the description inside the package says whose it
-#     is. The file is written byte by byte here (one stored member, the
+#     is. The file is written byte by byte here (two stored members, the
 #     date 1980-01-01), so it is the same file wherever it is made.
 #   - index.json, WRITTEN ANEW: for each package its meta.json, its file,
 #     the file's sha256 and its IPFS handle, as psibase's
@@ -80,7 +82,7 @@
 #
 # `check` reads out/set again: every file the index names is there with
 # the sha256 it says, the folder holds no other package, and every package
-# a package needs is in it. tools/boot.sh --set-folder asks it first.
+# a package needs is in it. tools/boot.sh asks it first.
 #
 # Run with -I: nothing beside this file is loaded, and no setting of the
 # caller's is read.
@@ -89,12 +91,13 @@ import json
 import os
 import re
 import shutil
-import struct
+import io
+import runpy
+import tomllib
 import subprocess
 import sys
 import time
 import zipfile
-import zlib
 
 SET = "ProdDefault"
 ACCOUNTS_NAMED = ["psi"]
@@ -214,18 +217,75 @@ def handles(tool, paths):
     return got
 
 
-def one_member_zip(name, data):
-    """A zip file of one stored member, dated 1980-01-01 00:00: the same
-    bytes wherever it is written."""
-    crc = zlib.crc32(data) & 0xFFFFFFFF
-    n = name.encode("ascii")
-    local = struct.pack("<4sHHHHHIIIHH", b"PK\x03\x04", 20, 0, 0, 0, 0x21, crc, len(data),
-                        len(data), len(n), 0) + n
-    central = struct.pack("<4sHHHHHHIIIHHHHHII", b"PK\x01\x02", (3 << 8) | 20, 20, 0, 0, 0, 0x21,
-                          crc, len(data), len(data), len(n), 0, 0, 0, 0, 0o100644 << 16, 0) + n
-    end = struct.pack("<4sHHHHIIH", b"PK\x05\x06", 0, 0, 1, 1, len(central),
-                      len(local) + len(data), 0)
-    return local + data + central + end
+def sdk_packages(by_name):
+    """Only the tested, formula-pinned Git trees belong in the network set."""
+    with open(os.path.join(TOP, "formula.toml"), "rb") as f:
+        required = [a for a in tomllib.load(f)["account"] if a["source"].startswith("apps/")]
+    receipt = os.path.join(OUT, "playground-build.json")
+    if not os.path.isfile(receipt):
+        refuse("missing SDK test receipts. Run python3 -I tools/playground.py build")
+    with open(receipt, encoding="utf-8") as f:
+        tested = json.load(f)
+    recipe = {f: sha256_of(os.path.join(TOP, f)) for f in
+              ("psinet.lock", "tools/accounts.sh", "tools/app_package.py")}
+    reports = tested.get("apps", {})
+    if (tested.get("recipe") != recipe or tested.get("psibase") != pinned_commit()
+            or set(reports) != {a["account"] for a in required}):
+        refuse("the SDK package inputs changed. Run python3 -I tools/playground.py build")
+    identity = runpy.run_path(os.path.join(HERE, "app_package.py"))["identity"]
+    apps = []
+    for app in required:
+        account, source, pin = app["account"], app["source"], app["pin"]
+        if (not re.fullmatch(r"[a-z][a-z0-9-]*", account)
+                or not re.fullmatch(r"apps/[a-z0-9-]+", source)
+                or git("ls-tree", "HEAD", source) != f"160000 commit {pin}\t{source}"
+                or git("-C", source, "rev-parse", "HEAD") != pin
+                or git("-C", source, "status", "--porcelain")):
+            refuse(f"{source} must be a clean gitlink at {pin}")
+        state = reports[account]
+        if (state.get("formula") != app or state.get("commit") != pin or not state.get("passed")):
+            refuse(f"{account} has not passed its tests at {pin}")
+        for folder, ext in (("accounts", ".from"), ("playground", ".json"), ("playground", ".psi")):
+            path = os.path.join(OUT, folder, account + ext)
+            if (not os.path.isfile(path) or os.path.islink(path)
+                    or sha256_of(path) != state.get(account + ext)):
+                refuse(f"stale or missing {short(path)}. Run python3 -I tools/playground.py build")
+        name, version = identity(app)
+        meta, _ = meta_text(path)
+        item = json.loads(meta)
+        if (name in by_name or item.get("name") != name or item.get("version") != version
+                or account not in item.get("accounts", [])):
+            refuse(f"{short(path)}: wrong package identity for {account} at {pin}")
+        apps.append((name, account, path, state[account+".psi"], meta, pin))
+    return apps
+
+
+def network_archive(meta, store):
+    """The network chooses its own Resources card after all packages have run."""
+    with zipfile.ZipFile(store) as z:
+        initial = json.loads(z.read("script/postinstall.json"))
+    groups = [a["data"]["apps"] for a in initial
+              if a["service"] == "appstore" and a["method"].lower() == "initpreadded"]
+    if len(groups) != 1 or groups[0].count("vserver") != 1 or "fuel" in groups[0]:
+        refuse("the base App Store changed its defaults; review the Resources choice")
+    apps = ["fuel" if a == "vserver" else a for a in groups[0]]
+    actions = [
+        dict(sender="appstore", service="appstore", method="setPreAdded", data={"apps": apps}),
+        dict(sender="vserver", service="appstore", method="unlist", data={}),
+    ]
+    result = io.BytesIO()
+    with zipfile.ZipFile(result, "w") as z:
+        z.writestr(zipfile.ZipInfo("meta.json"), meta.encode("utf-8"))
+        z.writestr(zipfile.ZipInfo("script/postboot.json"), json.dumps(
+            actions, separators=(",", ":")).encode("utf-8"))
+    return result.getvalue()
+
+
+def fingerprint(source):
+    """Ignore unrelated source commits. Bind the set to its actual inputs."""
+    parts = [os.path.join(TOP, file) for file in ("formula.toml", "psibase.lock", "tools/set-folder.py")]
+    parts += [os.path.join(source, "index.json")]
+    return hashlib.sha256("".join(map(sha256_of, parts)).encode()).hexdigest()
 
 
 def formula_packages(kind="account"):
@@ -236,19 +296,8 @@ def formula_packages(kind="account"):
     base's package of the same name. `base`: a package of the base that
     psinet's set names besides (it has a name, and no account or folder
     here)."""
-    tables, table = [], None
-    with open(os.path.join(TOP, "formula.toml"), encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if line.startswith("["):
-                table = None
-                if line == "[[%s]]" % kind:
-                    table = {}
-                    tables.append(table)
-                continue
-            m = re.fullmatch(r'([a-z_]+)\s*=\s*"([^"]*)"', line)
-            if m and table is not None:
-                table[m.group(1)] = m.group(2)
+    with open(os.path.join(TOP, "formula.toml"), "rb") as f:
+        tables = tomllib.load(f).get(kind, [])
     return [(t["package"], t.get("account", ""), t.get("source", "")) for t in tables
             if "package" in t]
 
@@ -261,16 +310,8 @@ def git(*args):
 
 
 def pinned_commit():
-    table = None
-    with open(os.path.join(TOP, "psibase.lock"), encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if line.startswith("["):
-                table = line
-            m = re.fullmatch(r'commit\s*=\s*"([0-9a-f]+)"', line)
-            if m and table == "[pin]":
-                return m.group(1)
-    refuse("psibase.lock names no pinned commit")
+    with open(os.path.join(TOP, "psibase.lock"), "rb") as f:
+        return tomllib.load(f)["pin"]["commit"]
 
 
 def own_package(name, account, source, by_name, in_place=False):
@@ -295,6 +336,10 @@ def own_package(name, account, source, by_name, in_place=False):
             key, _, value = line.rstrip("\n").partition(" ")
             said[key] = value
     digest = sha256_of(file)
+    if (said.get("package") != name or said.get("account") != account
+            or said.get("source") != source or said.get("against") != pinned_commit()
+            or (in_place and by_name[name]["sha256"] not in said.get("in-place-of", ""))):
+        refuse("%s is not the expected package at this pin. %s" % (short(note), first))
     if said.get("sha256", "").split(" ")[0] != digest:
         refuse("%s is not the file its note describes. %s" % (short(file), first))
     tree = git("rev-parse", "HEAD:" + source)
@@ -340,7 +385,13 @@ def make(source_given, tool):
     if not own:
         refuse("formula.toml names no account with a package: there is nothing of psinet's "
                "to put in the set")
+    sdk = sdk_packages(by_name)
+    own += sdk
     own_names = {o[0]: o for o in own}
+    if "AuthAny" in own_names:
+        refuse("AuthAny is reserved for unsigned local tests")
+    if len(own_names) != len(own):
+        refuse("two installed apps have the same package name")
     of_base_set, missing = all_needed([SET], by_name)
     of_set, lacking = all_needed([SET] + added, by_name)
     missing += [m for m in lacking if m not in missing]
@@ -380,6 +431,8 @@ def make(source_given, tool):
              if e["name"] != SET and e["name"] not in placed_names
              and e["name"] in set(of_set + of_node + own_needs)]
 
+    if "AuthAny" in taken:
+        refuse("AuthAny cannot be part of the production package set")
     base_file = os.path.join(source, SET + ".psi")
     base_meta_text, members = meta_text(base_file)
     if members != ["meta.json"]:
@@ -420,12 +473,13 @@ def make(source_given, tool):
     meta["description"] = DESCRIPTION % (
         DESCRIPTION_BASE % ", ".join(added) if added else "") + (
         DESCRIPTION_SITES % ", ".join(p[0] for p in placed) if placed else "")
+    meta["description"] += " Apps: " + ", ".join(o[1] for o in sdk) + "."
     meta["depends"] = (list(base_meta["depends"])
                        + [{"name": n, "version": "*"} for n in added]
                        + [{"name": o[0], "version": "*"} for o in own])
     meta["accounts"] = list(ACCOUNTS_NAMED)
     set_meta = json.dumps(meta, separators=(",", ":"), ensure_ascii=False)
-    set_bytes = one_member_zip("meta.json", set_meta.encode("utf-8"))
+    set_bytes = network_archive(set_meta, os.path.join(source, "AppStore.psi"))
 
     # ---- written: beside its place first, put there when it is whole ----
     stamp = "%s.%d" % (time.strftime("%Y%m%d-%H%M%S"), os.getpid())
@@ -443,7 +497,7 @@ def make(source_given, tool):
     set_file = os.path.join(folder, SET + ".psi")
     with open(set_file, "wb") as f:
         f.write(set_bytes)
-    if meta_text(set_file) != (set_meta, ["meta.json"]):
+    if meta_text(set_file) != (set_meta, ["meta.json", "script/postboot.json"]):
         refuse("%s does not read back as it was written" % short(set_file))
     set_digest = sha256_of(set_file)
     new_paths = [set_file] + [os.path.join(folder, o[0] + ".psi") for o in own + placed]
@@ -470,7 +524,7 @@ def make(source_given, tool):
     in_added = [n for n in taken if n in of_set and n not in of_base_set]
     in_node = [n for n in taken if n in of_node]
     extra = [n for n in taken if n in own_needs]
-    note = ["set %s" % SET,
+    note = ["set %s" % SET, "inputs " + fingerprint(source),
             "psinet %s" % (git("rev-parse", "HEAD") or "unknown"),
             "base %s" % source,
             "base-index sha256 %s" % hashlib.sha256(index_text.encode("utf-8")).hexdigest(),
@@ -523,7 +577,7 @@ def make(source_given, tool):
     say("      sha256 %s" % set_digest)
     say("%s: %d packages and index.json" % (short(os.path.join(MADE, INSIDE)), len(texts)))
     say("what it was made of: %s" % short(os.path.join(MADE, "FROM")))
-    say("to boot a test chain from it: sh tools/boot.sh --set-folder %s" % SET)
+    say("to boot a test chain from it: sh tools/boot.sh")
 
 
 def check():
@@ -544,6 +598,25 @@ def check():
     listed = {e["file"] for e in entries} | {"index.json"}
     wrong += ["%s is in the folder and not in its index" % f
               for f in sorted(os.listdir(folder)) if f not in listed]
+    source = os.path.join(OUT, "cache", pinned_commit(), INSIDE)
+    with open(os.path.join(MADE, "FROM"), encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    if "inputs " + fingerprint(source) not in lines:
+        wrong.append("the formula, base index or set builder changed. Rebuild the set")
+    index_digest = sha256_of(os.path.join(folder, "index.json"))
+    if f"index {len(entries)} entries, sha256 {index_digest}" not in lines:
+        wrong.append("the index differs from its build receipt")
+    base = read_index(source)[2]
+    expected = sdk_packages(base)
+    for kind in ("account", "site"):
+        for name, account, src in formula_packages(kind):
+            expected.append((name, account) + own_package(name, account, src, base, kind == "site"))
+    for name, account, _, digest, _, tree in expected:
+        if (by_name.get(name, {}).get("sha256") != digest
+                or not any(f"{name}.psi sha256 {digest} (account {account}, tree {tree})" in line for line in lines)):
+            wrong.append(f"{name} is not the current tested package")
+    if "AuthAny" in by_name:
+        wrong.append("AuthAny belongs only in unsigned local tests")
     if SET not in by_name:
         wrong.append("the index names no package %s" % SET)
     if wrong:

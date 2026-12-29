@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and verify the local Playground profile. Requires Python 3.11+."""
+"""Build psinet’s production package set and verify it on a disposable local chain."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import runpy
@@ -64,8 +64,8 @@ def inputs(prepare):
     require(not git("status", "--porcelain", "--ignore-submodules=none"),
             "start with a clean checkout, including submodules")
     formula = tomllib.loads(Path("formula.toml").read_text())
-    apps = formula["playground"]["account"]
-    declared = formula["account"] + apps + formula["catalog"]["account"]
+    apps = [a for a in formula["account"] if a["source"].startswith("apps/")]
+    declared = formula["account"] + formula["catalog"]["account"]
     require(len(set(a["account"] for a in declared)) == len(declared), "duplicate profile account")
     links = {p: info.split()[2] for row in git("ls-tree", "-r", "HEAD", "apps").splitlines()
              for info, p in [row.split("\t", 1)] if info.startswith("160000 ")}
@@ -196,15 +196,17 @@ def network_packages(pin, build):
     return result
 
 
-def validate(apps, pin, packages=()):
+def validate(apps, pin, packages, assembled=False):
     # Compare the consumer with the providers that will actually run. The
     # SDK's own catalog is a different snapshot, including for Transact.
     receipts = {}
-    base = OUT/"cache"/pin/"share/psibase/packages"
+    base = (OUT/"set" if assembled else OUT/"cache"/pin)/"share/psibase/packages"
     with tempfile.TemporaryDirectory(dir=OUT, prefix="playground-") as work:
         target = Path(work)
         entries = {r["name"]: r for r in read(base/"index.json")}
-        pending = ["DevDefault"]
+        pending = ["ProdDefault"]
+        if not assembled:
+            pending += [b["package"] for b in tomllib.loads(Path("formula.toml").read_text())["base"]]
         seen = set()
         while pending:
             package_name = pending.pop()
@@ -222,7 +224,7 @@ def validate(apps, pin, packages=()):
                         require(path == f'service/{schema["service"]}.json', f"unexpected service in {path}")
                         (target/Path(path).name).write_text(json.dumps(schema))
         # Home has no service. Include the deployed billing provider's service schema.
-        if "Fuel" in packages:
+        if not assembled and "Fuel" in packages:
             with zipfile.ZipFile(OUT/"packages/Fuel.psi") as package:
                 schema = json.loads(package.read("service/fuel.json"))["schema"]
                 require(schema["service"] == "fuel", "wrong billing schema")
@@ -433,33 +435,6 @@ def verify(apps, report, pin):
     return network
 
 
-def deploy(apps, pin):
-    # The stock package installer compresses the executable and authorizes
-    # its exact stored hash. It stages Files separately from the code.
-    # Files.deploy on this pin wraps a *raw* executable in a stored stream.
-    source = OUT / "cache" / pin / "share/psibase/packages"
-    for app in apps:
-        name = app["account"]
-        run(binary(pin), "install", "--yes", "--api", f"http://{HOST}/",
-            "--proxy", "unix:"+str(SOCKET), "--package-source", source,
-            PACKAGES/(name+".psi"))
-
-
-def store_actions(previous, listed):
-    """Select the active Resources app, preserving the Store's other defaults."""
-    current = [a for a in previous if a != "vserver"]
-    if "fuel" not in current:
-        current.insert(previous.index("vserver") if "vserver" in previous else len(current), "fuel")
-    actions = []
-    if current != previous:
-        actions.append(dict(sender="appstore", service="appstore", method="setPreAdded",
-                            data={"apps": current}))
-    # VirtualServer is still a dependency of the base. Keep the package, drop only its card.
-    if listed:
-        actions.append(dict(sender="vserver", service="appstore", method="unlist", data={}))
-    return actions
-
-
 def store_choices():
     return query("appstore", '{preAdded app(account:"vserver"){card{version}}}')
 
@@ -467,9 +442,6 @@ def store_choices():
 def check_network(pin, packages):
     """Read back the real boot choices. Never change an existing chain during verify."""
     service = query("transact", "{billingService}")["billingService"]
-    if not packages:
-        require(service is None, "expected a chain without a billing service")
-        return None
     require(service == "fuel", "Transact must name @fuel")
     config = query("fuel", "{getBillingConfig{enabled token feeReceiver}}")["getBillingConfig"]
     require(config and config["enabled"] and config["feeReceiver"] == "psi" and
@@ -479,7 +451,8 @@ def check_network(pin, packages):
     require(signup["open"] and signup["unit"] == "psi" and float(signup["fuel"]) > 0,
             "signup does not grant test fuel")
     store = store_choices()
-    require(not store_actions(store["preAdded"], store["app"]), "wrong Resources defaults")
+    require("fuel" in store["preAdded"] and "vserver" not in store["preAdded"]
+            and not store["app"], "wrong Resources defaults")
     card = query("appstore", '{app(account:"fuel"){card{version}}}')["app"]
     folder = query("ipfs", '{folder(account:"fuel",path:"/site/listing"){id}}')["folder"]
     require(card and folder and card["card"]["version"] == folder["id"], "wrong Fuel listing")
@@ -512,42 +485,26 @@ def check_network(pin, packages):
     return {"service": service, **config, "signupFuel": signup["fuel"]}
 
 
-def local_chain(apps, pin, packages):
-    # Only called immediately after boot.sh created this checkout's new
-    # loopback chain. Never reconfigure an existing operator's host.
-    tool = OUT / "cache" / pin / "rust/release/psibase"
-    args = ["-a", f"http://{HOST}/", "--proxy", "unix:" + str(SOCKET)]
+def local_chain():
+    run("sh", "tools/boot.sh", "--signup")
     request("x-http", "/identity_gate", b'{"required":false}', "application/json", "PUT")
-    if packages:
-        require(query("transact", "{billingService}")["billingService"] == "fuel",
-                "the new chain did not boot with Fuel")
-        # Install with the package authorities before the switch. After it, each sender pays.
-        deploy(apps, pin)
-        store = store_choices()
-        changes = store_actions(store["preAdded"], store["app"])
-        if changes:
-            run(tool, "push", "-", *args, input=json.dumps(changes).encode())
-        run("sh", "tools/signup.sh", "--dev-provider")
-    elif not json.loads(request("x-signup", "/status"))["open"]:
-        # DevDefault supplies Invite but does not issue a billing token.
-        # Select Transact's no-billing mode for disposable test accounts.
-        action = {"sender":"transact", "service":"transact", "method":"setBillingService",
-                  "data":{"service":""}}
-        run(tool, "push", "-", *args, input=json.dumps([action]).encode())
-        run("bash", "psibase/tools/signup/open-signup.sh", "--from", "prod", "--dev-provider",
-            SOCKET, HOST, tool, *args)
-    require(json.loads(request("x-signup", "/status"))["open"], "local signup did not open")
-    if not packages:
-        deploy(apps, pin)
+
+
+def assemble(pin, refresh):
+    source = OUT/"cache"/pin/"share/psibase/packages"
+    script = [sys.executable, "-I", "tools/set-folder.py"]
+    if refresh and run(*script, "check", stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                       check=False).returncode:
+        run(*script, source)
+    run(*script, "check")
+    return digest((OUT/"set/share/psibase/packages/index.json").read_bytes())
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["build", "start", "verify", "run"], nargs="?", default="run",
-                        help="run builds, tests, starts a new chain, deploys and verifies it")
+                        help="run builds, tests, boots the full set and verifies it")
     parser.add_argument("--rebuild", action="store_true", help="ignore previous app build receipts")
-    parser.add_argument("--unbilled", action="store_true",
-                        help="use stock DevDefault Home with billing off for isolated application tests")
     parser.add_argument("--jobs", type=int, choices=(1, 2), default=2, help="concurrent app builds")
     args = parser.parse_args()
     action = args.action
@@ -576,7 +533,7 @@ def main():
         run("sh", "tools/fetch.sh")
         run("sh", "tools/build.sh")
     run("sh", "tools/check-outputs.sh")
-    packages = {} if args.unbilled else network_packages(pin, build)
+    packages = network_packages(pin, build)
     if build:
         build_apps(apps, args.jobs, args.rebuild)
     require(SDK.is_file() and digest(SDK.read_bytes()) == digest(
@@ -597,12 +554,17 @@ def main():
         for name, item in report.items():
             item["passed"] = previous["apps"][name]["passed"]
         require(report == previous["apps"], "outputs differ from tested artifacts; run build")
+    receipt["setIndexSha256"] = assemble(pin, build or start)
+    checked = validate(apps, pin, packages, assembled=True)
+    for name, item in checked.items():
+        item["passed"] = report[name]["passed"]
+    require(checked == report, "the prepared network differs from the checked app providers")
+    if build:
+        BUILD.write_text(json.dumps(receipt, indent=2)+"\n")
     if start:
         require(not any(os.environ.get(k) for k in ("PSINET_SIGNUP", "PSIBASE_TLS_KEY", "PSIBASE_TLS_CERT")),
                 "use dedicated Playground settings")
-        extra = [arg for name in packages for arg in ("--with", OUT/"packages"/(name+".psi"))]
-        run("sh", "tools/boot.sh", *extra, "DevDefault")
-        local_chain(apps, pin, packages)
+        local_chain()
     if start or action == "verify":
         receipt["network"] = verify(apps, report, pin)
         receipt["billing"] = check_network(pin, packages)

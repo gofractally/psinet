@@ -147,14 +147,14 @@ run=${PSINET_RUN:-$(in_file PSINET_RUN)}
 
 # The tables of the formula, a line each: account, source, pin.
 tables() {
-    # Only build opt-in profiles when named. Catalog entries have no deploy plan.
+    # Catalog entries are explicit build checks and never enter the set.
     awk -v asked="$asked" '
         function out() {
             if (seen) print (account == "" ? "-" : account), (source == "" ? "-" : source),
                 (pin == "" ? "-" : pin)
             account = source = pin = ""
         }
-        $0 == "[[playground.account]]" || $0 == "[[catalog.account]]" { out(); seen = (asked != ""); next }
+        $0 == "[[catalog.account]]" { out(); seen = (asked != ""); next }
         /^\[\[account\]\]/ { out(); seen = 1; next }
         /^\[/ { out(); seen = 0; next }
         seen && /^[a-z]+ *= *"/ {

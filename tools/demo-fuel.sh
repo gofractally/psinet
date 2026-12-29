@@ -105,14 +105,8 @@
 # NOT HOLD: <why>". The exit status is 0 only when every stage run held.
 #
 # STAGE C: fuel FROM THE BOOT, AS A PACKAGE. NO LINE IS SENT.
-#   First, by hand: sh tools/accounts.sh fuel; sh tools/package.sh fuel;
-#   then a boot that is given the package. Either as a file beside a set
-#   of the base's:  sh tools/boot.sh --with out/packages/Fuel.psi <set>
-#   or by the set's name from psinet's own set folder, which holds the
-#   package and a ProdDefault that needs it:
-#       python3 -I tools/set-folder.py <folder of the base's packages>
-#       sh tools/boot.sh [--with <the base's AuthAny.psi>] --set-folder \
-#           ProdDefault
+#   First: python3 -I tools/playground.py build
+#          sh tools/boot.sh
 #   1. Who bills, asked before this script has sent anything else: fuel.
 #      On a chain booted from the base's folder WITHOUT the package the
 #      answer is vserver and the stage does not hold: run it there once to
@@ -1035,8 +1029,7 @@ stage_c() {
         "$billed_by"
     [ "$billed_by" = fuel ] || {
         why="the chain is billed by '$billed_by', not by fuel: it was not booted with the"
-        why="$why package Fuel (tools/boot.sh --with out/packages/Fuel.psi <set>, or"
-        why="$why tools/boot.sh --set-folder ProdDefault)"
+        why="$why package Fuel (sh tools/boot.sh)"
         return 1
     }
     say ""

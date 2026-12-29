@@ -1,7 +1,7 @@
 #!/bin/sh
 # Makes an image of a test chain, and starts a chain from an image.
 #
-#   tools/image.sh make <name> <set> [<account>...]
+#   tools/image.sh make <name>
 #   tools/image.sh start <name>
 #   tools/boot.sh stop          stops and removes the chain `start` left
 #
@@ -11,11 +11,8 @@
 # chain id and the same blocks up to the image's block, and whoever has the
 # folder has the key. A REAL NETWORK IS NEVER STARTED FROM A TEST IMAGE.
 #
-# MAKE boots a new test chain from the cache of the pin with the package set
-# <set>, runs the deploy lines of the accounts (tools/deploy-lines.sh makes
-# them and tools/run-lines.sh runs them; with no account named, every
-# account of formula.toml), has the chain sign its state at a block after
-# the last line, stops the node by its process id, and cuts the image with
+# MAKE boots the same verified psinet ProdDefault as tools/boot.sh,
+# has the chain sign its state, stops the node, and cuts the image with
 # the pin's own program, psinode-rs-create-snapshot, which reads the stopped
 # node's database and takes the newest state the producer signed. It prints
 # the chain id, the image's block, the file's length and sha256, and the
@@ -23,7 +20,6 @@
 #
 #   out/images/<name>/snapshot    the image: the file the pin's program wrote
 #   out/images/<name>/block.key   the key, which only its owner can read
-#   out/images/<name>/lines       the deploy lines that were run
 #   out/images/<name>/IMAGE       what the image is of: the pin, the set, the
 #                                 chain id, the block, the file's sha256 and
 #                                 the code of each account
@@ -39,13 +35,12 @@
 # script gives the node the key on its command line.
 # The key signs blocks and nothing else. The producer's ACCOUNT has no key
 # (the chain is booted without one), so anybody may send as any account, as
-# on every chain of tools/boot.sh, and the deploy lines run as they are,
-# with no signer.
+# on an unsigned local chain of tools/boot.sh.
 #
 # THE SIGNED STATE. The pin's program writes only a state the producer
 # signed, and a chain signs one only at the blocks its snapshot interval
 # schedules; psibase has no request for one signed state. So this script
-# sets the interval after the last line (transact's setSnapTime, the seconds
+# sets the interval after boot (transact's setSnapTime, the seconds
 # of `interval` below) and waits until the node's log says that a state is
 # signed. THE INTERVAL STAYS IN THE IMAGE: a chain started from it signs a
 # state that often until it is told otherwise.
@@ -89,26 +84,15 @@
 # same calls in the same order (the function node_things names the lines):
 # a one-time password for the admin page, which the node is given in its
 # environment; the sign-up service, installed on the node; the number of the
-# network's token in a file beside the chain, where the chain names one;
-# sign-up opened by psibase's own script (psibase/tools/signup/
-# open-signup.sh, sent as the producer and with its development provider,
-# as the boot script calls it), which makes the inviting account and, on a
-# chain that bills in a token, pays it out of the producer's balance; and
+# network's token and local development Fuel via tools/signup.sh, and
 # the rule that sends a visitor to sign in. THE ONE-TIME PASSWORD is made
 # here and is in the chain's
 # folder, in a file only its owner can read
 # (out/chain/psinet-first/admin-enroll-password.txt). It is never printed and
 # is on no command line, and `boot.sh stop` removes it with the folder.
 # For this `start` needs bash and python3, which psibase's script needs.
-# WHO BILLS IS THE CHAIN'S TO SAY (psibase 7c5cb13a14): the token is asked
-# of the account `transact` names as the billing service
-# (getBillingService, then that account's get_billing_token), and psibase's
-# script that opens sign-up asks the same. Where nobody bills there is no
-# token, no file is written, and sign-up opens with nothing paid. WHERE A
-# SERVICE BILLS THAT HAS NAMED NO TOKEN YET (psinet's `fuel`, until
-# fuel.init_billing) psibase's script does not open sign-up: `start` says
-# so and goes on. psinet's own order for such a chain (the token, fuel,
-# the switch, then that script) is tools/signup.sh.
+# An image is taken before enrolling any development users. Each restore
+# starts the local development provider with the network's billing policy.
 #
 # NOTHING OF TWO COMMITS IS MIXED: an image is of the pin it was made at,
 # and is started only with the cache of that pin.
@@ -228,7 +212,7 @@ fail() {
     exit 1
 }
 
-usage="usage: image.sh make <name> <set> [<account>...]   |   image.sh start <name>"
+usage="usage: image.sh make <name>   |   image.sh start <name>"
 [ $# -ge 2 ] || refuse "$usage"
 verb=$1
 name=$2
@@ -237,9 +221,13 @@ case $name in
     "" | -* | *[!a-z0-9-]*) refuse "'$name' is no name for an image (small letters, digits, -)" ;;
 esac
 case $host in
-    "" | *[!a-z0-9.-]*) refuse "'$host' is not a host name" ;;
+    *[!a-z0-9.-]*) refuse "invalid test host" ;;
+    ?*.localhost) ;;
+    *) refuse "test image host must end in .localhost" ;;
 esac
+[ "$#" = 0 ] || refuse "$usage"
 image=$top/out/images/$name
+packages=$top/out/set/share/psibase/packages
 
 # ---- the pin and its cache --------------------------------------------------
 
@@ -331,7 +319,7 @@ start_node() { # [<option of the node>...]
             PSIBASE_ADMIN_ENROLL_PASSWORD=$(cat "$password")
             export PSIBASE_ADMIN_ENROLL_PASSWORD
         fi
-        PSINODE_RS_PREFIX=$cache
+        PSINODE_RS_PREFIX=$top/out/set
         export PSINODE_RS_PREFIX
         exec nohup "$node" "$chain" --producer "$producer" --host "$host" \
             --listen "https://127.0.0.1:$port" --listen "$chain/socket" \
@@ -382,35 +370,23 @@ signed_block() {
 # ---- make -------------------------------------------------------------------
 
 make_image() {
-    [ $# -ge 1 ] || refuse "$usage"
-    set_name=$1
-    shift
-    case $set_name in
-        -*) refuse "$usage" ;;
-    esac
+    set_name=ProdDefault
     [ ! -e "$image" ] || refuse "there is an image $name already (out/images/$name), and an" \
         "image is not made over. Choose another name, or remove that folder yourself"
     [ ! -e "$image.part" ] || refuse "out/images/$name.part is there: an earlier run did" \
         "not finish. Look at it, remove it, and run this again"
     sh "$here/check-outputs.sh" "$cache" "$lock" ||
         refuse "the cache is not what its manifest says"
-    # The lines first: nothing is booted for an account the formula lacks.
-    PSINET_HOST=$host sh "$here/deploy-lines.sh" "$@" > /dev/null ||
-        refuse "the deploy lines were not made"
-    accounts=$(awk '$2 == "files" && $3 == "deploy" {
-        for (i = 4; i < NF; i++) if ($i == "--sender") print $(i + 1) }' "$top/out/deploy.lines")
-    for account in $accounts; do
-        [ -f "$top/out/accounts/$account/psibase.json" ] ||
-            refuse "there is no folder of $account (out/accounts/$account)." \
-                "First: sh tools/accounts.sh $account"
-    done
-
+    accounts=$(python3 -I -c '
+import sys, tomllib
+with open(sys.argv[1],"rb") as f:
+    print(" ".join(a["account"] for a in tomllib.load(f)["account"]))
+' "$top/formula.toml") || refuse "cannot read formula accounts"
     mkdir -p "$top/out/chain" "$top/out/tmp" "$image.part" || refuse "could not make $image.part"
     echo "an image ($name) that is being made, of the pin $pin" > "$kind"
     : > "$log"
     "$tool" key generate -o "$image.part/block.key" >> "$log" 2>&1 ||
         fail "the psibase tool made no key"
-    cp "$top/out/deploy.lines" "$image.part/lines" || fail "could not keep the lines"
     certificate
     mkdir "$chain" || fail "could not make $chain"
     node_config "$image.part/block.key"
@@ -419,7 +395,7 @@ make_image() {
         "(the output is in out/boot.log)"
     "$tool" boot -a "http://$host/" --proxy "unix:$chain/socket" -p "$producer" \
         --block-key "$image.part/block.key" \
-        --package-source "$cache/share/psibase/packages" "$set_name" >> "$log" 2>&1 ||
+        --package-source "$packages" "$set_name" "$cache/share/psibase/packages/AuthAny.psi" >> "$log" 2>&1 ||
         fail "the boot failed"
     first=$(head_block)
     sleep 4
@@ -427,8 +403,6 @@ make_image() {
     [ -n "$first" ] && [ -n "$second" ] && [ "$first" != "$second" ] ||
         fail "the chain's head did not move in 4 seconds (block '$first', then '$second')"
     say "the chain's head moves: the node signs blocks with the key"
-
-    (cd "$top" && sh "$here/run-lines.sh" "$image.part/lines") || fail "a deploy line failed"
 
     before=$(head_block)
     [ -n "$before" ] || fail "the chain did not say where its head is"
@@ -440,7 +414,7 @@ make_image() {
     # SAFE: the one file written a few lines above, out/tmp/snapshot-interval.json;
     # safe_remove takes a plain file of that name below this psinet's out/ only.
     safe_remove file "$order" snapshot-interval.json
-    say "the head was block $before after the last line. Waiting for the node to sign a" \
+    say "the head was block $before after boot. Waiting for the node to sign a" \
         "state after it (at most $patience s)"
     n=0
     signed=
@@ -471,7 +445,7 @@ make_image() {
     echo "$cut" >> "$log"
     block=$(echo "$cut" | sed -n 's/^Snapshot of block \([0-9][0-9]*\) written.*/\1/p')
     [ -n "$block" ] && [ "$block" -gt "$before" ] ||
-        fail "the image is of block '$block', which is not after the last line (block $before)"
+        fail "the image is of block '$block', which is not after boot (block $before)"
     bytes=$(wc -c < "$image.part/snapshot" | tr -d ' ')
     hash=$(sum "$image.part/snapshot")
     {
@@ -479,6 +453,7 @@ make_image() {
         echo "# tools/image.sh. A real network is never started from it."
         echo "pin $pin"
         echo "set $set_name"
+        echo "set-index-sha256 $set_digest"
         echo "producer $producer"
         echo "chain $id"
         echo "block $block"
@@ -517,85 +492,15 @@ node_things() {
     say "the node's own things, put on it as psibase's boot script puts them on a node:"
 
     # The sign-up service, a service of the node (:168).
-    tool_at install -a "http://$host/" --package-source "$cache/share/psibase/packages" \
+    tool_at install -a "http://$host/" --package-source "$packages" \
         --local -y XSignup > "$chain/signup-install.log" 2>&1 ||
         fail "the sign-up service (XSignup) was not installed on the node:" \
             "out/chain/psinet-first/signup-install.log says why"
     say "    the sign-up service (XSignup) is on the node. psibase's tool, asked to install" \
         "it there, said: $(tail -n 1 "$chain/signup-install.log" | cut -c1-200)"
 
-    # The number of the network's token, in a file beside the chain, where
-    # psibase's browser tests and demo scripts look for it (:170-220). IT IS
-    # ASKED OF THE SERVICE THE CHAIN NAMES AS THE ONE THAT BILLS, as that
-    # script asks: `transact` says which account bills (getBillingService),
-    # and that account says which token (get_billing_token). No billing
-    # account is named here. WHERE THERE IS NO TOKEN NO FILE IS WRITTEN (a
-    # reader finds no file, not an empty one): nobody bills, the service
-    # that bills has named no token, or the chain did not say who bills,
-    # which is said as what it is and is not taken for "nobody bills".
-    answered() { # <method>: what a pushed transaction's record shows it answered, as JSON
-        tool_at push -a "http://$host/" --trace json - 2>> "$log" | python3 -c '
-import json, sys
-def walk(x):
-    if isinstance(x, dict):
-        a = x.get("action")
-        if isinstance(a, dict) and a.get("method") == sys.argv[1] and "retval" in x:
-            print(json.dumps(x["retval"])); sys.exit(0)
-        for v in x.values(): walk(v)
-    elif isinstance(x, list):
-        for v in x: walk(v)
-try:
-    walk(json.load(sys.stdin))
-except ValueError:
-    pass
-sys.exit(1)' "$1"
-    }
-    who=$(printf '[{"sender":"%s","service":"transact","method":"getBillingService","data":{}}]\n' \
-        "$producer" | answered getBillingService) || who=
-    case $who in
-        '""') say "    nobody bills on this chain (transact names no billing service), so it" \
-            "has no token: no file psi-token is written" ;;
-        '"'*'"')
-            billing=${who#\"}
-            billing=${billing%\"}
-            case $billing in
-                *[!a-z0-9-]*) say "    THE CHAIN'S ANSWER TO WHO BILLS IS NO ACCOUNT'S NAME:" \
-                    "no file psi-token is written" ;;
-                *)
-                    token=$(printf '[{"sender":"%s","service":"%s","method":"%s","data":{}}]\n' \
-                        "$producer" "$billing" get_billing_token | answered get_billing_token) ||
-                        token=
-                    case $token in
-                        "" | *[!0-9]*) say "    the service that bills, $billing, HAS NAMED NO" \
-                            "TOKEN: no file psi-token is written" ;;
-                        *)
-                            echo "$token" > "$chain/psi-token"
-                            say "    the network's token is number $token, the token $billing" \
-                                "bills in (kept in the chain's folder: psi-token)" ;;
-                    esac ;;
-            esac ;;
-        *) say "    THE CHAIN DID NOT SAY WHO BILLS (transact.getBillingService, sent by" \
-            "$producer): no file psi-token is written" ;;
-    esac
-
-    # Sign-up opened by psibase's own script (:228-243), called as the boot
-    # script calls it: sent as the producer (--from), with the development
-    # provider asked for in so many words (--dev-provider), and no billing
-    # account named: the script asks the chain who bills. It sets the
-    # configuration and makes the inviting account with the key this node
-    # signs as it with; on a chain that bills in a token the producer pays
-    # that account its fuel and what it gives. Its scratch folder is made
-    # under out/tmp and removed by the script itself. As in the boot
-    # script, a failure is said and the start goes on (a chain whose
-    # billing service has named no token is one: tools/signup.sh).
-    if TMPDIR="$top/out/tmp" bash "$opener" --from "$producer" --dev-provider \
-            "$chain/socket" "$host" "$tool" -a "http://$host/" --proxy "unix:$chain/socket" \
-            > "$chain/signup-open.log" 2>&1; then
-        say "    sign-up is opened, by psibase's own script (tools/signup/open-signup.sh)"
-    else
-        say "    SIGN-UP WAS NOT OPENED: psibase's script failed" \
-            "(out/chain/psinet-first/signup-open.log says why)"
-    fi
+    PSINET_HOST=$host PSINET_PORT=$port sh "$here/signup.sh" --dev-provider ||
+        fail "could not open the billed test chain"
 
     # The rule that sends a visitor to sign in (:244-245): asked of the node
     # as its admin, which on a test node its own socket is.
@@ -638,8 +543,10 @@ start_image() {
     note=$image/IMAGE
     for f in IMAGE snapshot block.key; do
         [ -f "$image/$f" ] || refuse "there is no image $name: out/images/$name/$f is not there." \
-            "First: sh tools/image.sh make $name <set>"
+            "First: sh tools/image.sh make $name"
     done
+    [ "$(awk '$1 == "set-index-sha256" {print $2}' "$note")" = "$set_digest" ] ||
+        refuse "this image did not boot the current psinet package set. Make a new image"
     of=$(awk '$1 == "pin" { print $2; exit }' "$note")
     [ "$of" = "$pin" ] || refuse "the image $name is of the pin $of; psibase.lock pins $pin." \
         "Nothing of two commits is mixed"
@@ -723,6 +630,9 @@ start_image() {
     [ "$wrong" -eq 0 ] || exit 1
 }
 
+python3 -I "$here/set-folder.py" check || refuse "psinet's package set is not current"
+set_digest=$(sum "$packages/index.json")
+[ -n "$set_digest" ] || refuse "cannot read package index"
 case $verb in
     make) make_image "$@" ;;
     start) start_image "$@" ;;

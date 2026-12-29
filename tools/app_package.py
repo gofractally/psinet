@@ -49,6 +49,12 @@ def stored_file(root, file):
     return row, data
 
 
+def identity(app):
+    """The account identifies the package. The full Git revision identifies its sources."""
+    require(re.fullmatch("[0-9a-f]{40}", app["pin"]), "expected a Git commit id")
+    return "Psinet" + app["account"].title().replace("-", ""), "0.1.0+" + app["pin"]
+
+
 def build_package(app, root, dest):
     """Return the stored inventory. The uncompressed SDK build is never edited."""
     version = subprocess.check_output(["brotli", "--version"], text=True).strip()
@@ -91,9 +97,10 @@ def build_package(app, root, dest):
         actions = [dict(sender=name, service="appstore", method="listIfReady", data=listing)]
         for event in ("postinstall", "postboot"):
             files["script/"+event+".json"] = json_bytes(actions)
+    package, version = identity(app)
     files["meta.json"] = json_bytes(dict(
-        name="Playground" + name.title().replace("-", ""), version="0.1.0",
-        description=f"Playground {name} at {app['pin']}", scope="network",
+        name=package, version=version,
+        description=f"psinet {name} at {app['pin']}", scope="network",
         depends=[dict(name=n, version="^0.29.0") for n in needs],
         accounts=list(dict.fromkeys([name] + [name+t for t in targets])),
         services=[name+t for t in targets], exports=[]))

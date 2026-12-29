@@ -7,7 +7,7 @@
 #                                                     token, the fuel, the
 #                                                     switch; SIGN-UP IS LEFT
 #                                                     AS IT IS
-#   tools/boot.sh ... --set-folder --signup <set>     the boot, then this
+#   tools/boot.sh --signup     the boot, then this
 #                                                     with --dev-provider
 #
 # WHY PSINET HAS A STEP OF ITS OWN. psibase's boot script (tools/page-load/
@@ -65,7 +65,7 @@
 # every sender on the chain needs fuel, and tools/demo-fuel.sh stage B,
 # which shows the switch, has nothing left to show on that chain.
 #
-# NEEDS: a chain of tools/boot.sh --set-folder (psinet's set: the package
+# NEEDS: a chain of tools/boot.sh (psinet's set: the package
 # Fuel, the account psi), bash and python3 (psibase's script needs them).
 # What is sent and what the chain answered is kept in the chain's folder
 # (out/chain/psinet-first/signup/), which `boot.sh stop` removes with it.
@@ -121,7 +121,7 @@ for t in bash python3 curl; do
 done
 [ -S "$chain/socket" ] ||
     refuse "no chain runs (there is no socket $chain/socket)." \
-        "First: sh tools/boot.sh --set-folder <set>"
+        "First: sh tools/boot.sh"
 [ -e "$top/psibase/.git" ] || refuse "psibase/ is empty"
 at=$(git -C "$top/psibase" rev-parse HEAD) || refuse "psibase/ is not a git tree"
 [ "$at" = "$pin" ] || refuse "psibase/ is at $at; psibase.lock pins $pin"
@@ -202,7 +202,7 @@ sent who-bills "[$(act "$producer" transact getBillingService '{}')]" ||
 billed_by=$(answer getBillingService) || fail "the record names no answer to who bills"
 [ "$billed_by" = fuel ] ||
     refuse "the chain is billed by '$billed_by', not by fuel: this script is for a chain of" \
-        "psinet's set (tools/boot.sh --set-folder). On a chain of psibase's own sets" \
+        "psinet's set (tools/boot.sh). On a chain of psibase's own sets" \
         "psibase's boot script opens sign-up itself"
 sent state "[$(act "$producer" fuel get_billing_token '{}'),\
 $(act "$producer" fuel is_billing_enabled '{}')]" ||

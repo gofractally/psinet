@@ -122,7 +122,6 @@ node="--api http://$host/ --proxy unix:out/chain/psinet-first/socket"
 # The tables of the formula, a line each: account, new, pin, source, flags,
 # bills, lists, http ("-" for what a table does not say).
 tables() {
-    # Keep [[playground.account]] out of the default image and deploy.
     awk -v asked="$asked" '
         function word(text) { return text == "" ? "-" : text }
         function out() {
@@ -130,7 +129,6 @@ tables() {
                 word(bills), word(lists), word(http)
             account = new = pin = source = flags = bills = lists = http = ""
         }
-        $0 == "[[playground.account]]" { out(); seen = (asked != ""); next }
         /^\[\[account\]\]/ { out(); seen = 1; next }
         /^\[/ { out(); seen = 0; next }
         seen && /^[a-z]+ *= *"/ {

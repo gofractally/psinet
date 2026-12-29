@@ -43,8 +43,9 @@
 # nowhere else (tools/deploy-lines.sh says it at its top).
 #
 # tools/accounts.sh builds each into out/accounts/<account>/.
-# tools/deploy-lines.sh makes the lines that deploy them, in this order;
-# tools/run-lines.sh runs them.
+# tools/playground.py build verifies the apps and assembles ProdDefault
+# through tools/set-folder.py. tools/boot.sh and tools/image.sh use it.
+# tools/deploy-lines.sh is for individual development updates only.
 #
 # A SITE PSINET HOLDS A COPY OF is not an account of this list: psinet
 # builds no service for it and sends no line for it. It has a table
@@ -80,11 +81,8 @@
 # this pin: its description names pages that a bundler makes ([pages]
 # entry), and that build runs no bundler.
 
-# Compresses and inflates for other services. One Rust service, no pages.
-[[account]]
-account = "brotli-svc"
-source = "psibase/packages/user/BrotliSvc"
-pin = "7c5cb13a14bc1841c935dbe57b0d503233a7c828"
+# BrotliSvc, including the brotli-svc service, is already part of the
+# pinned ProdDefault dependency closure. Never deploy a second copy.
 
 # The Dev Store, from its own repository: a service, a query service, a
 # client plugin and pages, built by the SDK its lock names.
@@ -93,14 +91,12 @@ account = "devstore"
 source = "apps/devstore"
 pin = "b814aff62d1232b7ff03f0c90997019dbe0af48b"
 new = "yes"
+lists = "yes"
 
 # The billing service: psibase's own (the account vserver, package
 # VirtualServer), copied into psinet's tree with the account's name turned
 # (fuel/FROM.md lists every change). The chain a boot makes is billed by
-# vserver; the last line of this account names fuel in its place.
-# An image made with no account named (`tools/image.sh make <name> <set>`)
-# takes every account of this file, this one too: such a chain is billed
-# by fuel from the image on. Name the other accounts there to leave it out.
+# vserver at the base. The Fuel package postinstall selects @fuel.
 [[account]]
 account = "fuel"
 source = "fuel"
@@ -130,46 +126,44 @@ package = "InviteService"
 [[base]]
 package = "Invite"
 
-# Local Playground accounts, in deployment order. These do not change the
-# default image or billing configuration. Select them by name or with
-# python3 tools/playground.py. DevDefault reserves contacts. Veil is a client
-# dependency, installed without a store listing (category "utilities").
+# The remaining applications in the boot set. ReservedNames already owns
+# contacts. Veil is a client dependency without a supported Store category.
 
-[[playground.account]]
+[[account]]
 account = "ai"
 source = "apps/ai"
 pin = "be82d89ca4bfb0677de1c933174e9c8e464d39f0"
 new = "accounts"
 lists = "yes"
 
-[[playground.account]]
+[[account]]
 account = "civility"
 source = "apps/civility"
 pin = "8e1cd8aa973f4f9d69bed93d8cb4670b3f23ff01"
 new = "accounts"
 lists = "yes"
 
-[[playground.account]]
+[[account]]
 account = "veil"
 source = "apps/veil"
 pin = "075df4d20481c01395d7d3dc20b6869d133da565"
 new = "accounts"
 
-[[playground.account]]
+[[account]]
 account = "contacts"
 source = "apps/contacts"
 pin = "8d6aa24833c85d334b9c0f4c06dc259ace900cb2"
 http = "self"
 lists = "yes"
 
-[[playground.account]]
+[[account]]
 account = "chat"
 source = "apps/chat"
 pin = "c735aef3f11b9a1f6cd72867a7cb551300d8c302"
 new = "accounts"
 lists = "yes"
 
-[[playground.account]]
+[[account]]
 account = "oply"
 source = "apps/coinopoly"
 pin = "2c899e7dc641cf9bb9881ac95c99390a4214baf9"
@@ -179,7 +173,7 @@ lists = "yes"
 # Additional build candidates from the trial at bd5d7814f0. These are
 # opt-in inputs to accounts.sh, never part of the default image or deploy
 # plan. A successful build alone does not establish runtime compatibility.
-# In particular, keep the Relay supplied by the base on this network.
+# The trial Relay is a build candidate only. The network does not use it.
 
 [[catalog.account]]
 account = "psi"

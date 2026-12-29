@@ -1085,7 +1085,7 @@ summary() {
     elif [ "$edited" = 1 ]; then
         say "the cache is whole. To boot a chain from it: sh tools/boot.sh --edited <set>"
     else
-        say "the cache is whole. To boot a chain from it: sh tools/boot.sh <set>"
+        say "the platform cache is whole. For psinet: python3 -I tools/playground.py build"
     fi
 }
 

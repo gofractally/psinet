@@ -2,26 +2,13 @@
 # Boots one test chain on this machine from a cache, with psibase's own boot
 # script, and asks it three questions.
 #
-#   tools/boot.sh <set> [<package>...]            from the cache of the pin
-#   tools/boot.sh --edited <set> [<package>...]   from the cache of the
-#                                                 edited tree
-#   tools/boot.sh --with <file> <set> ...         the set, and one package
-#                                                 more IN THE BOOT
-#   tools/boot.sh --set-folder <set> ...          from PSINET'S SET FOLDER
-#   tools/boot.sh --set-folder --signup <set> ... the same, and SIGN-UP
-#                                                 OPENED at the end
-#   tools/boot.sh stop                            either kind
+#   sh tools/boot.sh                 psinet's verified ProdDefault
+#   sh tools/boot.sh --signup        as above, open test sign-up with Fuel
+#   sh tools/boot.sh stop
 #
-#   <set>      the package set the chain is booted with (Minimal, ...)
-#   <file>     a package file of psinet's own (out/packages/<Name>.psi,
-#              which tools/package.sh makes), booted with the set: psibase's
-#              `boot` takes a package file named beside the set's name, and
-#              installs it in its place among the set's packages (after
-#              what it depends on). --with may be said more than once,
-#              after --edited and before the set.
-#   <package>  packages of the cache installed after the boot, one at a
-#              time. One that is refused is named, the others go on, and
-#              the exit status is 1.
+# Explicit platform diagnostics only, separate from the psinet network.
+#   sh tools/boot.sh --base <set>      cached pinned psibase packages
+#   sh tools/boot.sh --edited <set>    edited psibase cache
 #
 # THE PIN. The cache is out/cache/<pinned commit>/, which tools/build.sh
 # fills. The boot script is the pinned tree's own,
@@ -32,31 +19,17 @@
 # is what the manifest says (tools/check-outputs.sh); and unless the boot
 # scripts of psibase/ are as that commit has them.
 #
-# PSINET'S SET FOLDER (--set-folder, after --with and before the set). The
-# packages are read from out/set/share/psibase/packages, which
-# tools/set-folder.py makes, and from nowhere else: the set by its name
-# (there it is psinet's ProdDefault), every package it needs, and the
-# node's own packages. The programs are still the cache's. psibase's boot
-# script takes one folder that holds both, so out/set gets a link `rust`
-# to the cache's programs; the link stays. The folder is checked against
-# its own index first (`set-folder.py check`). Not with --edited.
-# A SET WITHOUT THE PACKAGE AuthAny (ProdDefault is one) is not booted here
-# as it is: a boot with no key puts the producer's account on auth-any,
-# and the boot fails with "unknown service account: auth-any". Given the
-# package as a file (`--with <the cache's AuthAny.psi>`) it boots, as a
-# test chain whose accounts are anybody's. (The other way is a key,
-# BOOT_KEY, which psibase's script describes.)
+# PSINET'S SET FOLDER. All apps come from the verified package index in
+# out/set. Read programs and configuration from the checked pin. No app
+# installs are tacked onto a boot. For an unsigned test producer only, the
+# pin's AuthAny.psi file accompanies ProdDefault on the boot command line.
+# This service is excluded from the network package set.
 #
-# SIGN-UP OPENED (--signup, after --set-folder and before the set). psinet's
-# chain is billed by `fuel`, which names no token at the boot, so psibase's
-# boot script leaves sign-up closed there. With --signup the boot ends with
-# psinet's own order, tools/signup.sh: the token psi, fuel for the accounts
-# that send, billing switched on, and sign-up opened by psibase's own
-# script with its development provider (`--dev-provider`: anybody who asks
-# is given an account; for a chain on this machine). PSINET_SIGNUP, where
-# it is set, is more arguments for that script, split at spaces (a
-# provider's settings, the limits). ONE COMMAND THEN ENDS WITH SIGN-UP
-# OPEN ON A TEST CHAIN. tools/signup.sh says every step.
+# Sign-up stays closed unless requested. --signup activates Fuel and opens
+# a development provider on an unsigned loopback test node. PSINET_SIGNUP
+# can supply extra settings for tools/signup.sh. A BOOT_KEY selects a keyed
+# producer without AuthAny or development sign-up. For a real deployment use
+# psinet's checked package directory with a production node and its own keys.
 #
 # THE EDITED TREE (--edited). The cache is out/cache/edited/, which
 # `tools/build.sh --edited` fills from psibase/ as it stood; it is used only
@@ -223,50 +196,34 @@ if [ "${1:-}" = stop ]; then
     exit 0
 fi
 
-usage="usage: boot.sh [--edited] [--with <file>]... [--set-folder [--signup]] <set>"
-usage="$usage [<package>...]"
-usage="$usage   |   boot.sh stop"
+usage="usage: boot.sh [--signup] | --base <set> | --edited <set> | stop"
 edited=0
-if [ "${1:-}" = --edited ]; then
-    edited=1
-    shift
-fi
-# The package files booted with the set, each by its whole path. psibase's
-# boot script hands its list on split at spaces, so a path with a space in
-# it is refused here.
-with_files=
-while [ "${1:-}" = --with ]; do
-    with_file=${2:?$usage}
-    shift 2
-    case $with_file in
-        /*) ;;
-        *) with_file=$PWD/$with_file ;;
-    esac
-    case $with_file in
-        *[[:space:]]*) refuse "--with: the path '$with_file' has a space in it" ;;
-        *.psi) ;;
-        *) refuse "--with: '$with_file' is not a package file (.psi)" ;;
-    esac
-    [ -f "$with_file" ] || refuse "--with: there is no $with_file"
-    with_files="$with_files $with_file"
-done
-own_set=0
-if [ "${1:-}" = --set-folder ]; then
-    own_set=1
-    shift
-    [ "$edited" = 0 ] || refuse "--set-folder is not for a chain of the edited tree"
-fi
+own_set=1
 open_signup=0
-if [ "${1:-}" = --signup ]; then
-    open_signup=1
-    shift
-    [ "$own_set" = 1 ] || refuse "--signup goes with --set-folder, before it: on a chain of" \
-        "psibase's own sets psibase's boot script opens sign-up itself"
-fi
-set_name=${1:?$usage}
-shift
-case $set_name in
-    -*) refuse "$usage" ;;
+with_files=
+set_name=ProdDefault
+case ${1:-} in
+    --base|--edited)
+        [ "$#" = 2 ] || refuse "$usage"
+        [ "$1" != --edited ] || edited=1
+        own_set=0
+        set_name=$2
+        case $set_name in
+            "" | -* | *[!a-zA-Z0-9-]*) refuse "$usage" ;;
+        esac
+        say "PLATFORM DIAGNOSTIC ONLY: $set_name is not psinet's network"
+        ;;
+    --signup)
+        [ "$#" = 1 ] || refuse "$usage"
+        [ -z "${BOOT_KEY:-}" ] || refuse "--signup is for unsigned local tests only"
+        open_signup=1 ;;
+    "") [ "$#" = 0 ] || refuse "$usage" ;;
+    *) refuse "$usage" ;;
+esac
+case $host in
+    *[!a-z0-9.-]*) refuse "invalid local host" ;;
+    ?*.localhost) ;;
+    *) refuse "test chain host must end in .localhost" ;;
 esac
 
 lock=$top/psibase.lock
@@ -348,6 +305,19 @@ if [ "$own_set" = 1 ]; then
     command -v python3 > /dev/null 2>&1 ||
         refuse "the tool 'python3' is not on PATH (it checks the set folder)"
     python3 -I "$here/set-folder.py" check || refuse "psinet's set folder is not fit to boot from"
+    if [ -z "${BOOT_KEY:-}" ]; then
+        auth=$cache/share/psibase/packages/AuthAny.psi
+        in_manifest share/psibase/packages/AuthAny.psi || refuse "AuthAny missing from base"
+        case $auth in *[[:space:]]*) refuse "test package path contains spaces" ;; esac
+        with_files=" $auth"
+        say "UNSIGNED LOCAL TEST: AuthAny permits anyone to act as the producer"
+    fi
+    config=$install/share/psibase/config.in
+    [ ! -L "$config" ] || refuse "set config.in must not be a symlink"
+    if [ ! -e "$config" ]; then
+        cp "$cache/share/psibase/config.in" "$config" || refuse "could not copy pinned config"
+    fi
+    cmp -s "$cache/share/psibase/config.in" "$config" || refuse "set configuration differs from pin"
     if [ -L "$install/rust" ]; then
         [ "$(readlink "$install/rust")" = "$cache/rust" ] ||
             refuse "out/set/rust is a link to $(readlink "$install/rust"), not to the" \
@@ -395,17 +365,7 @@ if ! TMPDIR="$top/out/tmp" PSIBASE_HOST="$host" BOOT_PACKAGES="$set_name$with_fi
     refuse "the boot failed; out/boot.log says why. Then: boot.sh stop"
 fi
 pid=$(cat "$chain/psinode.pid")
-tool() { "$cache/rust/release/psibase" "$@" -a "http://$host/" --proxy "unix:$chain/socket"; }
 failed=0
-for package in "$@"; do
-    if tool install --package-source "$packages" -y "$package" \
-            >> "$log" 2>&1; then
-        say "installed $package"
-    else
-        say "NOT INSTALLED: $package (out/boot.log says why)"
-        failed=$((failed + 1))
-    fi
-done
 
 # The first question, over the node's own socket (plain http; the service is
 # named by the host of the address): the head, asked twice. The answer is one
@@ -429,6 +389,10 @@ say "the chain's head moves"
 answer=$(curl -sS --max-time 20 --cacert "$ca/ca.pem" \
     --resolve "x-signup.$host:$port:127.0.0.1" "https://x-signup.$host:$port/status" 2>&1) ||
     refuse "the sign-up service did not answer through the port: $answer. Then: boot.sh stop"
+if [ "$own_set" = 1 ]; then
+    printf '%s' "$answer" | python3 -I -c 'import json,sys; sys.exit(json.load(sys.stdin).get("open") is not False)' ||
+        refuse "unexpected initial test sign-up state. Stop this chain"
+fi
 say "the sign-up service answers: $answer"
 
 # The third question, through the cache's own terminal client (always by its
