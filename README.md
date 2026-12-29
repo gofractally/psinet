@@ -538,6 +538,12 @@ the run above. So a chain booted from the set folder needs no line for `fuel`, a
 acts of stage B in their order: the token by `psi`, half to the producer, `init_billing`,
 fuel bought, the switch.
 
+**At the pin of today** (psibase 8c1d08e9fd, run 28 Dec 2026): the set folder was made from
+the Linux packages of that commit and the `Fuel` package that carries the client plugin (79
+packages again: 56, 21, `Fuel`, `ProdDefault`); a chain was booted by the name `ProdDefault`
+from it; stage C held on it, and then stage B, with the figures above (10000000 before,
+9996810 after, 418 in fees). The service's code is the same bytes as at the pin before.
+
 ### `fuel`'s client plugin, and the terminal
 
 `fuel/client-plugin/` is the module a client loads from
@@ -554,6 +560,19 @@ service crate's `data` line takes the account's site from, and refuses the packa
 then holds `site/fuel/client/client-plugin.wasm.br`. It is not a part named in `fuel/app.toml`
 (psibase's app build refuses an app that names a client plugin at this pin), so the folder a
 deploy takes holds none.
+
+**Asked of that chain** (the one booted from the set folder at the pin of today, through its
+port, with `curl` and the developer authority the boot signs the host's certificate with):
+`https://fuel.<host>:<port>/client/client-plugin.wasm` answered a visitor 401, "sign-in
+required", as that chain answers a visitor for any app's file (psibase's own `vserver` plugin
+and a name that is no file got the same). With the token `psibase login prod` gives, and
+`Accept-Encoding: br`: status 200, `application/wasm`, `Content-Encoding: br`, 69322 bytes,
+which are the bytes the package holds for it; inflated they are the 257063 bytes of the
+module `package.sh` built (one sha256). Without `Accept-Encoding: br` the node answers 406
+and says why: a file stored compressed is sent only that way. The plugin's one query, sent
+the same way, was answered as its test expects
+(`{"data":{"getBillingConfig":{"enabled":true,"token":1,"feeReceiver":"psi"}}}`). None of the
+plugin's methods was run: that takes a client.
 
 **It has no `top_up`, and a terminal on psinet names no fuel app.** Before a transaction is
 signed `psicl` asks the client plugin of one app, `top_up(tx)`, what to put in front of it to
