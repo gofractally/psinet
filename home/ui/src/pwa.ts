@@ -608,6 +608,11 @@ document.addEventListener("click", (event) => {
 const row = (act: string, title: string, about: string, attrs: Record<string, string> = {}) => el("button", { class: "item", type: "button", "data-pwa": act, ...attrs }, el("div", {}, title, el("small", {}, about)));
 
 export const pwa = {
+    /** Check the new site promptly. The normal safe takeover rules still apply. */
+    check() {
+        checkedAt = 0;
+        check();
+    },
     /** This load's chain id is in, or is not had: what was kept by network can be read (main.ts `filedBy`). Once for a load. */
     filed: () => resume(),
     /** The dock drew itself: who is signed in, which app is in front, the network's name as the bar has it. */
@@ -685,8 +690,5 @@ export const pwa = {
         return !!watcher;
     },
     /** Asks the node now whether there is a new build. */
-    check() {
-        checkedAt = 0;
-        check();
-    },
+    check: pwa.check,
 };
