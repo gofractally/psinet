@@ -6,12 +6,20 @@ account's name turned from `vserver` to `fuel`.
 - **Copied from:** `packages/system/VirtualServer/service/src` of psibase
   at commit `c255d855f15b2c345da4afbfe7f49a38ade9e2f8` (psinet's pin when
   the copy was made, 28 Dec 2026).
+- **The pin since:** `8c1d08e9fdf2a0924dd9e20c8519f0a117854064`. Between
+  the two commits `packages/system/VirtualServer` differs in three files of
+  `service/src/tests` (`chain.rs`, `credit.rs`, `helpers.rs`: the tests,
+  which are not copied) and in nothing else: not the service's other
+  sources, not its `Cargo.toml`, not its client plugin. psibase's lock for
+  the service (`packages/system/Cargo.lock`) does not differ either. So
+  nothing was brought over, and the copy is the source of the pin as much
+  as of the commit above.
 - **Not copied:** `src/tests` (the service's tests), `service/cpp`, and the
   rest of the package: its pages (`ui`), its client plugin, its terminal
   view, its listing, its test service.
 
 To compare the copy with its source, from the top of psinet, with
-`psibase/` at that commit:
+`psibase/` at either commit:
 
     diff -r psibase/packages/system/VirtualServer/service/src fuel/service/src
 

@@ -173,6 +173,24 @@ file that is taken must have the sha256 that `SHA256SUMS` gives, and each packag
 `index.json` gives. Only `index.json`, the packages it names and `config.in` are copied. The
 manifest then says that the part was taken, not built here.
 
+A machine that is not to compile the programs again takes the two a boot cannot do without
+from a build somebody made on the same machine:
+
+```sh
+sh tools/build.sh programs --programs-from <folder> <commit>
+```
+
+`<folder>` holds `psinode-rs` and `psibase`, laid out as a cache is or in `bin/`; `<commit>`
+is the commit of psibase the caller says that build was made at. **What a program was built
+from cannot be read off it: the commit is the caller's word, and the manifest says so.** What
+is checked: a `BUILT-FROM` of the folder must name the commit and a `SHA256SUMS` of the folder
+must give each program's sha256; and the commit is the pin, or one the pin descends from since
+which no file under `rust/` changed but the terminal client's own (`rust/psicl/`), nor
+`external/`, nor the file that names the commit of `external/psio`. Each file of the pin that
+differs is named. The terminal client and the two image programs are not taken: `build.sh
+programs` builds them later, and until then a boot does not ask its third question and no
+image is made. The copy of the pin is made all the same (`tools/accounts.sh` builds from it).
+
 ### `tools/boot.sh`: one test chain
 
 ```sh
@@ -193,7 +211,9 @@ socket); what the node's sign-up service answers a visitor through the port; and
 cache's `psicl`, which key checkers the chain names (a read that needs no sign-in). `psicl`
 is the terminal client's name since this pin. It ends with status 2 while a variable of its
 earlier name is set ("psicl: CLPSI_HOME is set, and its name is PSICL_HOME now. Rename it, or
-unset it."), so on a machine that still sets one this question gets no answer.
+unset it."), so on a machine that still sets one this question gets no answer. From a cache
+whose programs were taken (`build.sh programs --programs-from`) the boot says where they are
+from, and that the third question is not asked: such a cache holds no `psicl`.
 
 The chain is a test node at `https://psinet-first.localhost:8921` (`PSINET_HOST`,
 `PSINET_PORT`), in `out/chain/psinet-first`. There is one chain at a time: a second boot is
@@ -681,9 +701,13 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
 5. `sh tools/build.sh` fills the cache of the new commit. The caches of older commits stay under
    `out/` until somebody removes them.
 
-**The pin today is psibase c255d855f1**, the head of its branch on 28 Dec 2026. The package
-set the cache takes was built from that commit and says so in its `BUILT-FROM`; `build.sh`
-takes a set only when that commit is the pin.
+**The pin today is psibase 8c1d08e9fd** (28 Dec 2026). The package set the cache takes was
+built from that commit and says so in its `BUILT-FROM`; `build.sh` takes a set only when that
+commit is the pin. On the machine this was run on, the node and the tool of that cache were
+taken too, from a build made there at the same commit (`--programs-from`); it holds no
+terminal client and no image programs, so no image of this pin has been made. What this file
+says of images, and of stages A and B of the demo on a chain from one, was run at the pin
+before, c255d855f1.
 
 ## What is not here yet
 
