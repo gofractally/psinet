@@ -5,12 +5,62 @@ from pathlib import Path
 import runpy
 import tempfile
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 TOOLS = Path(__file__).resolve().parent
 build = runpy.run_path(str(TOOLS/"app_package.py"))["build_package"]
 restore = runpy.run_path(str(TOOLS/"restore-app.py"))["restore"]
 playground = runpy.run_path(str(TOOLS/"playground.py"))
+
+
+class TestNetwork(unittest.TestCase):
+    def test_select_resources_once(self):
+        select = playground["store_actions"]
+        previous = ["tokens", "vserver", "appstore"]
+        expected = ["tokens", "fuel", "appstore"]
+        self.assertEqual(select(previous, True), [
+            dict(sender="appstore", service="appstore", method="setPreAdded", data={"apps": expected}),
+            dict(sender="vserver", service="appstore", method="unlist", data={}),
+        ])
+        self.assertEqual(select(expected, False), [])
+        self.assertEqual(select(["tokens", "appstore"], None)[0]["data"]["apps"],
+                         ["tokens", "appstore", "fuel"])
+        self.assertEqual(select([*expected, "vserver"], None)[0]["data"]["apps"], expected)
+
+    def test_never_fall_back_to_free_mode(self):
+        start = playground["local_chain"]
+        events = []
+        def command(*args, **kwargs):
+            events.append(args[1])
+            if "push" in args:
+                self.assertEqual(json.loads(kwargs["input"])[0]["method"], "setPreAdded")
+        def response(account, path, *args):
+            return b'{"open":true}' if account == "x-signup" else b''
+        def query(account, document):
+            if account == "transact":
+                return {"billingService": billing}
+            return {"preAdded": ["vserver"], "app": {"card": {}}}
+        with patch.dict(start.__globals__, run=command, query=query, request=response,
+                        deploy=lambda *args: events.append("install")):
+            for billing in (None, "vserver"):
+                with self.assertRaisesRegex(SystemExit, "did not boot with Fuel"):
+                    start([], "pin", {"Fuel": {}, "Home": {}})
+                self.assertNotIn("push", events)
+            events.clear()
+            billing = "fuel"
+            start([], "pin", {"Fuel": {}, "Home": {}})
+            self.assertEqual(events, ["install", "push", "tools/signup.sh"])
+
+    def test_verify_rejects_mismatched_mode(self):
+        verify = playground["check_network"]
+        with patch.dict(verify.__globals__, query=lambda *_: {"billingService": "fuel"}):
+            with self.assertRaisesRegex(SystemExit, "without a billing service"):
+                verify("pin", {})
+        with patch.dict(verify.__globals__, query=lambda *_: {"billingService": None}):
+            with self.assertRaisesRegex(SystemExit, "must name @fuel"):
+                verify("pin", {"Fuel": {}, "Home": {}})
+            self.assertIsNone(verify("pin", {}))
 
 
 class TestPackage(unittest.TestCase):

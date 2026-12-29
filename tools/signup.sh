@@ -216,9 +216,12 @@ say "THIS IS A TEST CHAIN'S TOOL: it sends as psi, as fuel and as the producer (
 
 case $token in
     null)
-        sent create "[$(act psi tokens createNamed "{\"precision\":4,\
-\"max_issued\":{\"value\":$supply},\"settings\":7,\"may_proxy\":0,\"name\":\"psi\"}"),\
-$(act psi tokens getNamed '{"issuer":"psi","name":"psi"}')]" ||
+        # Keep action arguments outside nested double quotes. On macOS,
+        # /bin/sh can expand the commas of a JSON object inside "$(...)"
+        # as separate arguments, leaving just the first field as data.
+        create=$(act psi tokens createNamed "{\"precision\":4,\
+\"max_issued\":{\"value\":$supply},\"settings\":7,\"may_proxy\":0,\"name\":\"psi\"}")
+        sent create "[$create,$(act psi tokens getNamed '{"issuer":"psi","name":"psi"}')]" ||
             fail "the token was not made (tokens.createNamed, sent as psi): $(said)"
         token=$(answer createNamed) || fail "the record names no answer of tokens.createNamed"
         case $token in
@@ -226,16 +229,17 @@ $(act psi tokens getNamed '{"issuer":"psi","name":"psi"}')]" ||
         esac
         [ "$(answer getNamed)" = "$token" ] ||
             fail "psi's token named psi (tokens.getNamed) is not the token just made"
-        sent issue "[$(act psi tokens mint "{\"token_id\":$token,\
-\"amount\":{\"value\":$half},\"memo\":\"half of the supply\"}")]" ||
-            fail "half was not issued (tokens.mint, sent as psi): $(said)"
-        sent accept "[$(act "$producer" tokens accept "{\"token_id\":$token}"),\
-$(act "$producer" tokens setState "{\"token_id\":$token,\"state\":1}")]" ||
+        issue=$(act psi tokens mint "{\"token_id\":$token,\
+\"amount\":{\"value\":$half},\"memo\":\"half of the supply\"}")
+        sent issue "[$issue]" || fail "half was not issued (tokens.mint, sent as psi): $(said)"
+        accept=$(act "$producer" tokens accept "{\"token_id\":$token}")
+        state=$(act "$producer" tokens setState "{\"token_id\":$token,\"state\":1}")
+        sent accept "[$accept,$state]" ||
             fail "the producer did not accept the token: $(said)"
         sent send "[$(transfer psi "$token" "$(own_of psi)" "$(own_of "$producer")" "$half" \
             "the producers' half")]" || fail "the half was not sent to the producer: $(said)"
-        sent init "[$(act fuel fuel init_billing "{\"fee_receiver\":\"psi\",\"token\":$token}"),\
-$(act fuel fuel get_billing_token '{}')]" ||
+        init=$(act fuel fuel init_billing "{\"fee_receiver\":\"psi\",\"token\":$token}")
+        sent init "[$init,$(act fuel fuel get_billing_token '{}')]" ||
             fail "fuel did not take the token (fuel.init_billing, sent as fuel): $(said)"
         [ "$(answer get_billing_token)" = "$token" ] ||
             fail "fuel names another token than the one it was told ($token)"
