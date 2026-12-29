@@ -120,15 +120,17 @@ tool=out/cache/$pin/rust/release/psibase
 node="--api http://$host/ --proxy unix:out/chain/psinet-first/socket"
 
 # The tables of the formula, a line each: account, new, pin, source, flags,
-# bills, lists ("-" for what a table does not say).
+# bills, lists, http ("-" for what a table does not say).
 tables() {
-    awk '
+    # Keep [[playground.account]] out of the default image and deploy.
+    awk -v asked="$asked" '
         function word(text) { return text == "" ? "-" : text }
         function out() {
             if (seen) print word(account), word(new), word(pin), word(source), word(flags),
-                word(bills), word(lists)
-            account = new = pin = source = flags = bills = lists = ""
+                word(bills), word(lists), word(http)
+            account = new = pin = source = flags = bills = lists = http = ""
         }
+        $0 == "[[playground.account]]" { out(); seen = (asked != ""); next }
         /^\[\[account\]\]/ { out(); seen = 1; next }
         /^\[/ { out(); seen = 0; next }
         seen && /^[a-z]+ *= *"/ {
@@ -143,6 +145,7 @@ tables() {
             if (key == "flags") flags = value
             if (key == "bills") bills = value
             if (key == "lists") lists = value
+            if (key == "http") http = value
         }
         END { out() }' "$formula"
 }
@@ -175,7 +178,7 @@ mkdir -p "$top/out" || refuse "could not make $top/out"
 [ ! -e "$lines" ] || mv "$lines" "$lines.before" ||
     refuse "could not move the lines of the run before aside ($lines.before)"
 : > "$lines.part" || refuse "could not write $lines.part"
-while read -r account new at_pin source flags bills lists; do
+while read -r account new at_pin source flags bills lists http; do
     [ -n "$account" ] || continue
     wanted "$account" || continue
     found=$((found + 1))
@@ -255,6 +258,16 @@ while read -r account new at_pin source flags bills lists; do
         } > "$top/$action" || refuse "could not write $action"
         echo "$tool push $action $node"
     }
+    # A combined service and query server has no +1 to register.
+    case $http in
+        self)
+            action=out/deploy.actions/$account.register-server.json
+            printf '[{"sender":"%s","service":"http","method":"registerServer","data":{"server":"%s"}}]\n' \
+                "$account" "$account" > "$top/$action" || refuse "could not write $action"
+            echo "$tool push $action $node" ;;
+        -) ;;
+        *) refuse "$account: http must be self or omitted" ;;
+    esac
     case $bills in
         yes)
             action=out/deploy.actions/$account.bills.json

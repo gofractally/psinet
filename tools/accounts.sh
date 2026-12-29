@@ -147,12 +147,14 @@ run=${PSINET_RUN:-$(in_file PSINET_RUN)}
 
 # The tables of the formula, a line each: account, source, pin.
 tables() {
-    awk '
+    # Keep [[playground.account]] out of the default image and deploy.
+    awk -v asked="$asked" '
         function out() {
             if (seen) print (account == "" ? "-" : account), (source == "" ? "-" : source),
                 (pin == "" ? "-" : pin)
             account = source = pin = ""
         }
+        $0 == "[[playground.account]]" { out(); seen = (asked != ""); next }
         /^\[\[account\]\]/ { out(); seen = 1; next }
         /^\[/ { out(); seen = 0; next }
         seen && /^[a-z]+ *= *"/ {
