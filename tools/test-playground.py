@@ -196,6 +196,30 @@ class TestPackage(unittest.TestCase):
         self.assertEqual({p.relative_to(restored).as_posix(): p.read_bytes()
                           for p in restored.rglob("*") if p.is_file()}, self.files)
 
+    def test_only_a_packaging_change_can_skip_recompilation(self):
+        build(self.app, self.folder, self.out)
+        receipt = {f.name: hashlib.sha256(f.read_bytes()).hexdigest()
+                   for f in (self.folder.with_suffix(".from"), self.out, self.out.with_suffix(".json"))}
+        receipt.update(formula=self.app)
+        run_build = playground["build_apps"]
+        current = playground["recipe"]()
+        history = self.root/"previous.json"
+        compiler, packager = Mock(), Mock(return_value=[])
+        with patch.dict(run_build.__globals__, OUT=self.root, PACKAGES=self.out.parent,
+                        BUILD=history, SDK=self.out, run=compiler, pack=packager):
+            for changed, compiles, packs in [
+                (None, 0, 0), ("tools/app_package.py", 0, 1),
+                ("tools/accounts.sh", 1, 1), ("psinet.lock", 1, 1), ("extra", 1, 1)
+            ]:
+                with self.subTest(changed=changed):
+                    recipe = current if not changed else {**current, changed: "old"}
+                    history.write_text(json.dumps(dict(recipe=recipe, apps={"example": receipt})))
+                    compiler.reset_mock()
+                    packager.reset_mock()
+                    run_build([self.app], 1, False)
+                    self.assertEqual(compiler.call_count, compiles)
+                    self.assertEqual(packager.call_count, packs)
+
     def test_cache_rejects_drift(self):
         build(self.app, self.folder, self.out)
         check = playground["reusable"]

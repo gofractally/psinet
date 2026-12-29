@@ -69,7 +69,8 @@ The SDK download URLs can move. The hashes in `psinet.lock` must match.
 
 `out/playground-build.json` records the source pins, packaging recipe, output inventories,
 checksums and test counts. Cache hits recheck every original file and both package artifacts.
-Tests and dependency checks run again. `out/set/FROM` records the package hashes,
+If only the packager changed, the build repacks those verified outputs without
+running the compilers again. Tests and dependency checks still run. `out/set/FROM` records the package hashes,
 Home and Fuel source trees and index hash. `python3 -I tools/set-folder.py check`
 verifies the assembled set. A successful live check writes `out/playground-live.json`.
 

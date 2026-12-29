@@ -132,14 +132,28 @@ def reusable(app, last):
 
 def build_apps(apps, jobs, rebuild):
     previous = read(BUILD) if BUILD.exists() and not rebuild else {}
-    old = previous.get("apps", {}) if previous.get("recipe") == recipe() and SDK.is_file() else {}
-    pending = [a for a in apps if not reusable(a, old.get(a["account"]))]
-    print(f"App builds: {len(pending)} required, {len(apps)-len(pending)} verified cache hits", flush=True)
+    # Only the packager consumes compiler output. When it alone changes,
+    # validate the previous inventory, repack, then rerun the full suite.
+    before = previous.get("recipe", {})
+    current = recipe()
+    repack = before != current and before.keys() == current.keys() and all(
+        before[k] == v for k, v in current.items() if k != "tools/app_package.py")
+    old = previous.get("apps", {}) if (repack or before == current) and SDK.is_file() else {}
+    pending = []
+    for app in apps:
+        cached = reusable(app, old.get(app["account"]))
+        if not cached or repack:
+            pending.append((app, cached))
+    repacks = sum(cached for _, cached in pending)
+    print(f"App builds: {len(pending)-repacks} required, {repacks} repacks, "
+          f"{len(apps)-len(pending)} verified cache hits", flush=True)
 
-    def build_one(app):
+    def build_one(job):
+        app, cached = job
         name = app["account"]
-        run("sh", "tools/accounts.sh", name)
-        check_files(app)
+        if not cached:
+            run("sh", "tools/accounts.sh", name)
+            check_files(app)
         rows = pack(app, OUT/"accounts"/name, PACKAGES/(name+".psi"))
         print(f"@{name} Files payload: {sum(r['size'] for r in rows)} -> "
               f"{sum(r['storedSize'] for r in rows)} bytes", flush=True)
