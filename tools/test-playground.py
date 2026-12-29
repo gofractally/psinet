@@ -7,7 +7,7 @@ import runpy
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 from zipfile import ZipFile
 
 TOOLS = Path(__file__).resolve().parent
@@ -99,8 +99,15 @@ class TestNetwork(unittest.TestCase):
     def test_local_boot_uses_the_same_network(self):
         start = playground["local_chain"]
         with patch.dict(start.__globals__, run=Mock(), request=Mock()):
-            start()
-            start.__globals__["run"].assert_called_once_with("sh", "tools/boot.sh", "--signup")
+            start("pin")
+            self.assertEqual(start.__globals__["run"].call_args_list, [
+                call("sh", "tools/boot.sh", "--signup"),
+                call(playground["binary"]("pin"), "install", "-a", f"http://{playground['HOST']}/",
+                     "--package-source", playground["OUT"]/"set/share/psibase/packages",
+                     "--local", "-y", "XIntro", "--proxy", "unix:" + str(playground["SOCKET"])),
+            ])
+            start.__globals__["request"].assert_called_once_with(
+                "x-http", "/identity_gate", b'{"required":false}', "application/json", "PUT")
 
     def test_no_ad_hoc_sets_and_no_keyed_dev_signup(self):
         for arguments in (["DevDefault"], ["--with", "extra.psi"], ["--signup"]):
