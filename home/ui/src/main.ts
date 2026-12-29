@@ -1404,7 +1404,8 @@ const draw = () => {
     storeInstalls.sync();
     const known = active ? appOf(active) : undefined;
     const title = active ? titles.get(active) : undefined;
-    document.title = active ? `${known?.name ?? active}${title ? `: ${title}` : ""}` : settingsPage.up ? "Settings" : `${networkLabel()} Home`;
+    const appName = known?.name ?? active;
+    document.title = active ? `${appName}${title && title !== appName ? `: ${title}` : ""}` : settingsPage.up ? "Settings" : `${networkLabel()} Home`;
     // What is on top of an app belongs to that app's place on the stage: shown only while it is in front.
     $("ask").hidden = !asking || asking.askerApp !== active;
     drawBar();
