@@ -158,20 +158,20 @@ new = "accounts"
 [[playground.account]]
 account = "contacts"
 source = "apps/contacts"
-pin = "7ed7bd9de2ed775eba96eb214862b7f278344184"
+pin = "8d6aa24833c85d334b9c0f4c06dc259ace900cb2"
 http = "self"
 lists = "yes"
 
 [[playground.account]]
 account = "chat"
 source = "apps/chat"
-pin = "78fb388b09c780865b3235d62fe822edcad337f1"
+pin = "c735aef3f11b9a1f6cd72867a7cb551300d8c302"
 new = "accounts"
 lists = "yes"
 
 [[playground.account]]
 account = "oply"
 source = "apps/coinopoly"
-pin = "6f0c0ad9877f06e5c62dc7a9fb3277136da478b0"
+pin = "8d988a351fb8667e05377000efd3268c1ac210f5"
 new = "accounts"
 lists = "yes"
