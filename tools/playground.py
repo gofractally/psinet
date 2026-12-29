@@ -115,6 +115,15 @@ def store_previews(folder):
     return shots
 
 
+def teams_schema():
+    # TeamsWire v3 has a little-endian version and an app name in the PSSZ header.
+    # A legacy package can have exactly the same public Store title.
+    schema = (ROOT/"apps/teams/site/message-schema").read_bytes()
+    require(len(schema) >= 25 and int.from_bytes(schema[8:12], "little") == 3
+            and schema[20:25] == b"teams", "expected TeamsWire v3 for @teams")
+    return schema
+
+
 def check_files(app):
     name = app["account"]
     folder = OUT/"accounts"/name
@@ -129,6 +138,9 @@ def check_files(app):
             actual[str(f.relative_to(folder))] = digest(f.read_bytes())
     require(actual and actual == expected, f"file inventory changed for {name}")
     require(read(folder/"psibase.json")["account"] == name, f"wrong account for {name}")
+    if name == "teams":
+        require((folder/"site/message-schema").read_bytes() == teams_schema(),
+                "compiled TeamsWire does not match the pinned Teams source")
     if app.get("lists") == "yes":
         store_previews(folder/"appstore/img")
     return len(actual)
@@ -531,11 +543,7 @@ def check_catalog(apps):
                            ("activity", "Activity"), ("relay", "Psibase Relay"),
                            ("git", "Git"), ("github", "GitHub"), ("teams", "Teams")):
         require(cards.get(account, {}).get("name") == title, f"unexpected Store name for {account}")
-    # A legacy build can have the right Store title and an incompatible wire format.
-    schema = (ROOT/"apps/teams/site/message-schema").read_bytes()
-    require(len(schema) >= 25 and int.from_bytes(schema[8:12], "little") == 3
-            and schema[20:25] == b"teams", "expected TeamsWire v3 for @teams")
-    require(request("teams", "/message-schema") == schema,
+    require(request("teams", "/message-schema") == teams_schema(),
             "served TeamsWire does not match the pinned Teams source")
     icons = {}
     screenshots = 0

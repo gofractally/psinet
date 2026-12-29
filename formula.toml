@@ -123,7 +123,7 @@ source = "home"
 package = "Home"
 place = "packages/user/Home"
 
-# Small audited listener for the dock, applied to the pinned sources at build time.
+# Site listener, packed browser broker and device sync applied to the pinned source.
 [[site]]
 account = "supervisor"
 source = "supervisor"
