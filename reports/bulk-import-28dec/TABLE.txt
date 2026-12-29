@@ -1,0 +1,133 @@
+THE WHOLE SET: 31 app repositories and the Dev Store, built by psinet's own tool
+================================================================================
+
+32 of 32 as psinet's main stands (the Dev Store at b814aff62d12, its pin on main
+since 22:35); 31 of 32 by the rows as run (row 28 ran at the old pin).
+  All 27 app repositories build at the commits the submodules name, and so do
+  the four made on 28 Dec for names the others ask for (rows 29 to 32).
+  The one that does not is the Dev Store AT THE FORMULA'S OLD PIN (row 28): its
+  lock is of the old form. At its own tip it builds (the row outside the count).
+  Row 7 (coinopoly) was built again at 23:05 at the commit main moved to,
+  6f0c0ad9877f: it builds there too.
+
+The commits built, rows 29 to 32 (cloned by the coordinator; apps/<name> filled
+from those clones; no submodule line in the scratch clone):
+  ai        account ai        be82d89ca4bfb0677de1c933174e9c8e464d39f0
+  civility  account civility  8e1cd8aa973f4f9d69bed93d8cb4670b3f23ff01
+  signing   account signhash  c9dfa8f07b14ffac198b172c09cb61c253aca233
+  veil      account veil      075df4d20481c01395d7d3dc20b6869d133da565
+
+How it was run (every cell below is RUN unless marked READ or COPIED):
+  one pass, 28 Dec 2026, 21:37 to 22:25 CST, on this Mac, in the
+  clone psinet-all (psinet at 0d771e7e3c), one part at a time; rows 29 to 32
+  as a short tail of it, 22:41 to 22:43 CST, the same way:
+    sh tools/accounts.sh <account>        (through testlog; output in
+                                           reports/all/<account>.txt)
+  The SDK is PsiSDK v0.2.0-preview, installed from the packs psinet.lock names,
+  network closed for the install and for every build (sandbox-exec; --sandbox
+  -j 3). Parts 1 to 6 ran with the SDK installed `--sdk units`; from part 7 on
+  with `--sdk all` (the C++ pack added in the pass, on the conductor's word).
+  No mending between parts: no source edited, no second try with other options.
+  The one part run twice is `accounts` (it failed for the missing C++ pack and
+  was run again at the end, as ordered): one row, its last result.
+
+Columns:
+  #  | repository | commit (12) | account (by its app.toml) | builds | seconds |
+  needed the C++ pack | fixed account names it asks for (COPIED from
+  FIXED-NAMES-for-the-count.txt, not searched by me)
+
+ 1 | accounts   | 1c73b7fe4a3a | accounts | yes (first run: "Error: Compiling services/Accounts.cpp with the prepared C++ SDK. Install with --sdk all.") | 77.9 (first run 22.8, the units install in it) | YES | -
+ 2 | appstore   | 4e46ff5a3854 | appstore | yes | 32.1  | no | -
+ 3 | bitcoin    | 024f992814bf | btc      | yes | 43.9  | no | signhash
+ 4 | bridge     | c12198568fc9 | bridge   | yes | 112.6 | no | -
+ 5 | btc-relay  | e00ed2c86f92 | btcrelay | yes | 19.3  | no | -
+ 6 | chat       | 78fb388b09c7 | chat     | yes | 89.8  | no | civility veil
+ 7 | coinopoly  | 6f0c0ad9877f | oply     | yes (first built at d66cccb6e02e: yes, 83.9, the `--sdk all` install in it) | 75.7 | no | ai
+ 8 | contacts   | 7ed7bd9de2ed | contacts | yes | 25.0  | no | -
+ 9 | dns        | e5b7bc31e6f3 | dns      | yes; x-dns NOT built (see the note under the table) | 29.4 | no | x-dns
+10 | eth-relay  | 5ad040c15605 | ethrelay | yes | 40.4  | no | -
+11 | ethereum   | 39cab8a008d0 | eth      | yes | 229.3 | no | signhash
+12 | exchange   | 90dfbccc3dbf | ex       | yes | 225.9 | no | -
+13 | favor      | 3e97a18127a8 | favor    | yes | 43.8  | no | invite genesis
+14 | forum      | 20359c9faa7e | forum    | yes | 65.4  | no | civility veil
+15 | git        | ee8c54138efc | git      | yes | 22.1  | no | -
+16 | github     | 29a8496da2a3 | github   | yes | 27.7  | no | -
+17 | ipfs       | f441d1e73b88 | ipfs     | yes | 91.5  | no | vserver
+18 | mail       | 14706f8c453d | mail     | yes | 35.9  | no | -
+19 | powerplay  | 9872399c1719 | pwp      | yes | 23.0  | no | vserver (startFaucet only; rust/pwp/src/lib.rs :399, :407)
+20 | profiles   | 4f06bebd54e0 | profiles | yes | 21.1  | no | -
+21 | psi        | 322fa881fe00 | psi      | yes | 28.5  | no | -
+22 | pside      | 1e3e6fce79eb | pside    | yes | 59.7  | no | ai
+23 | relay      | 0155558b9b14 | relay    | yes | 90.6  | no | -
+24 | teams      | a3b8e41bda1c | teamlab  | yes | 113.7 | no | civility veil
+25 | tickets    | 761e346ae51b | tickets  | yes | 105.5 | no | -
+26 | tokens     | 20415788c554 | tokens   | yes | 278.4 | no | vserver genesis invite
+27 | wiki       | 8cb22a560c96 | wiki     | yes | 74.5  | no | civility veil
+28 | devstore   | 4f9f8e29cda3 | devstore | NO: "Error: Invalid pside.lock" / "Caused by: unknown field `algorithm`, expected one of `format`, `profile`, `sdk`, `handle`, `locations` at line 4 column 13" | 0.2 | - | -
+29 | ai         | be82d89ca4bf | ai       | yes | 23.5  | no | -
+30 | civility   | 8e1cd8aa973f | civility | yes | 41.7  | no | ai (READ by me: its own app.toml :34, under [dependencies]; :35 names contacts)
+31 | signing    | c9dfa8f07b14 | signhash | yes | 18.5  | no | -
+32 | veil       | 075df4d20481 | veil     | yes | 10.8  | no | -
+
+32 of 32 as psinet's main stands; 31 of 32 by the rows as run (row 28 at the
+old pin).
+
+NOT IN THE COUNT (one more row, on the coordinator's word):
+ -- | devstore AT ITS TIP | b814aff62d12 | devstore | yes | 23.5 | no | -
+    (the formula's pin line turned to the tip in the scratch clone for this one
+    run; the tip is "Build and test devstore with the pinned PsiSDK", 28 Dec)
+
+Notes to the rows
+  Row 1, the C++ column: `accounts` is the ONE part that needed the C++ pack. Its
+    log is the only one with compile lines of C++ ("Clang  services/Accounts.cpp
+    · C++23", "Clang  services/RAccounts.cpp · C++23"); the logs of parts 7 to 27,
+    of parts 29 to 32 and of the Dev Store's tip hold none (counted in each
+    log), and parts 2 to 6 built with the units installation alone.
+  Rows 7 and 25 (coinopoly, tickets): their locks name the profile pside-cargo
+    and another SDK input lock than the other 25. Both built as they stand; the
+    tool said "Build  cargo" for them and "Build  units" for the others.
+  Row 9, dns (the coordinator's reading; the three names checked by one listing
+    of mine of out/accounts/dns): x-dns NOT built: the built folder holds
+    server/dns.wasm, server/dns-query.wasm, client/client-plugin.wasm; the
+    repository's own service rust/x-dns is built only by its development script
+    tools/x-dns.mts (README :12, :41), which the SDK's build does not call.
+    (My listing: server/ holds dns.wasm, dns-query.wasm and their two
+    .schema.json files; client/ holds client-plugin.wasm. The README lines and
+    the script are READ by the coordinator, not by me.)
+  Row 19, pwp: the fixed-names cell is the coordinator's (COPIED). No mend is
+    named for it here.
+  Row 28: psidk's refusal is of the Dev Store's lock at the pin (the old form,
+    which has a field `algorithm`); the v0.2.0-preview tool reads only the new
+    form. The 27 others and the Dev Store's tip carry the new form.
+  The fixed-names column is a column, not a failure: no build failed for a name.
+
+The made folder of each part that built
+(under the build clone's own folder)
+  out/accounts/accounts/   138 files      out/accounts/forum/     202 files
+  out/accounts/appstore/   155 files      out/accounts/git/       101 files
+  out/accounts/btc/        295 files      out/accounts/github/     87 files
+  out/accounts/bridge/     246 files      out/accounts/ipfs/      276 files
+  out/accounts/btcrelay/    83 files      out/accounts/mail/       97 files
+  out/accounts/chat/       250 files      out/accounts/pwp/       129 files
+  out/accounts/oply/       314 files      out/accounts/profiles/  143 files
+  out/accounts/contacts/   240 files      out/accounts/psi/       107 files
+  out/accounts/dns/         63 files      out/accounts/pside/    1524 files
+  out/accounts/ethrelay/    93 files      out/accounts/relay/     195 files
+  out/accounts/eth/        282 files      out/accounts/teamlab/   105 files
+  out/accounts/ex/         372 files      out/accounts/tickets/   133 files
+  out/accounts/favor/      171 files      out/accounts/tokens/    420 files
+                                          out/accounts/wiki/      120 files
+  out/accounts/ai/          84 files      out/accounts/signhash/   44 files
+  out/accounts/civility/    93 files      out/accounts/veil/       47 files
+  out/accounts/devstore/    37 files: THE TIP's build (b814aff62d12), not the
+                            old pin's; the old pin made no folder.
+  Beside each folder stands <account>.from (the sha256 of every file).
+
+  out/accounts/oply/ is the build at 6f0c0ad9877f (314 files). The build at
+  d66cccb6e02e was moved aside by the tool itself, to
+  out/accounts.before/oply.20261228-230628.78120/ (and its .from beside it).
+
+Sum of the seconds of the 32 rows (last runs): 2177.4 (about 36 minutes). By
+the clock: 48 minutes for rows 1 to 28 with their waits, the C++ pack's fetch
+and the two extra runs; 2 minutes for rows 29 to 32; row 7's second build
+23:05 to 23:06 after a six-minute wait for the load to fall under 24.

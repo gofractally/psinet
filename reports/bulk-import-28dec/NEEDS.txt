@@ -1,0 +1,371 @@
+THE NEEDS OF THE 27 APPS (first cut, 28 Dec 2026, 21:40)
+Every cell is READ from files; nothing of any source was run.
+
+WHAT WAS READ
+  In each source (the 27 shallow clones, at the commits of bulk/tips-27.txt):
+    app.toml whole; dependencies.lock and the names under deps/ where there
+    are any; network.json where there is one; and ONE search of its Rust for
+    fixed service names (`services::<name>`, `account!("<name>")`, and a list
+    of quoted names). That search also meets tests and plain words: a hit is
+    a name written in the Rust, not a proven call. Test names (alice, bob...)
+    are left out below.
+  The pin's sets: psibase's CMakeLists.txt at the pin 667421352818 (psinet-all
+    has psibase/ empty, so it was read from a local tree of psibase at that
+    commit), and rust/reserved-names/generic-names.txt at the pin.
+  psinet-all (0d771e7e3c): formula.toml, network.toml, README.
+  The scans are kept beside this file: scan-network-json.txt,
+    scan-locks-first-eleven.txt, scan-locks-last-nine.txt (the METHODS of
+    each service are there), scan-pin-CMakeLists.txt, scan-pin-generic-names.txt.
+
+HOW THE THIRD CELL IS MARKED
+  27    among the 27 (the app that provides it is named)
+  MIN   in the pin's set Minimal: named by its line (Accounts AuthDelegate
+        AuthAny AuthNone CpuLimit CommonApi Db Packages Producers HttpServer
+        SetCode Transact BaseNames) or reached through it by the
+        PACKAGE_DEPENDS lines read (Ipfs, Host, Permissions, Sites, StagedTx,
+        AuthSig, VerifyK1, VerifyR1, VerifyBr1, Supervisor). Not all 37 were
+        traced.
+  PROD  not in Minimal; named by the lines of ProdDefault and DevDefault
+        (Events, KeyRoots, Nft, Profiles, Tokens, VirtualServer, AppStore,
+        Home, Vault, Branding, Credentials, ReservedNames, Roles, MultiAuth...)
+  DEV   named by DevDefault's line only (Merkle, Relay)
+  NONE  not among the 27 and in no set of the pin
+
+THE TABLE
+name | account and sub-accounts | needs | where each need is | fixed names psinet names otherwise
+
+accounts | accounts (network.json names that one service; the query,
+           services/RAccounts.cpp, has no account named). Service in C++.
+  needs : setcode (lock: setCode). network.json: AccountsService, Host,
+          Permissions, Ipfs, Transact. Page: supervisor.
+  where : 27: ipfs. MIN: all of them.
+  fixed : none found.
+
+appstore | appstore; a query service (no network.json: +1 by the form the others use)
+  needs : accounts (getAuthOf, preapproveAcc), profiles (getProfile); app.toml:
+          accounts, home, profiles, events, pside, vault. Page hosts: profiles,
+          branding. Rust also names auth-delegate, auth-sig, common-api,
+          http-server, r-events, transact, tokens.
+  where : 27: accounts, profiles, pside, tokens. MIN: accounts, transact,
+          http-server, common-api, auth-sig. PROD: home, events, vault,
+          branding.
+  fixed : "vserver" (in service/Cargo.toml and service/src/tests.rs only).
+
+bitcoin | btc, btc+1
+  needs : app.toml: accounts, btcrelay, signhash, tokens, transact. Lock adds
+          http, ipfs, setcode. network.json: Accounts, AppStore, BtcRelay,
+          HttpServer, Ipfs, SetCode, Signing, Supervisor, Tokens, Transact,
+          Vault. Page reaches mempool.space and blockstream.info.
+  where : 27: accounts, appstore, btc-relay, ipfs, tokens. MIN: transact,
+          http, setcode, supervisor. PROD: vault. NONE: signhash (Signing).
+  fixed : services::virtual_server, in a test only (btcbridge/src/tests/history.rs).
+
+bridge | bridge, bridge+1
+  needs : app.toml: tokens, relay. Lock: accounts, http, ipfs, merkle, relay,
+          tokens, transact. network.json: Accounts, AppStore, Events,
+          HttpServer, Ipfs, Tokens, Transact. Page hosts: branding, profiles.
+  where : 27: accounts, appstore, ipfs, relay, tokens, profiles. MIN: http,
+          transact. PROD: events, branding. DEV: merkle.
+  fixed : none ("fuel" in its Rust is a kind of balance, not the account).
+  note  : the pin's index holds a package Bridge of its own, in no set.
+
+btc-relay | btcrelay, btcrelay+1
+  needs : app.toml: transact. Lock: http, ipfs, setcode, transact.
+          network.json: AppStore, HttpServer, Ipfs, SetCode, Supervisor,
+          Transact.
+  where : 27: appstore, ipfs. MIN: the rest.
+  fixed : none found.
+
+chat | chat, chat+1
+  needs : app.toml: profiles, contacts, civility, veil. Lock: accounts,
+          contacts, http, ipfs, profiles. network.json: Accounts, AppStore,
+          CommonApi, Contacts, Home, Host, HttpServer, Ipfs, Profiles,
+          Supervisor, Transact. Page hosts: profiles, branding, tokens,
+          supervisor.
+  where : 27: accounts, appstore, contacts, ipfs, profiles, tokens. MIN:
+          common-api, host, http, supervisor, transact. PROD: home, branding.
+          NONE: civility, veil.
+  fixed : none found.
+
+coinopoly | oply; a query service (no network.json: +1 by the form)
+  needs : app.toml: ai, tokens, profiles, contacts, transact, verify-r1, home.
+          Lock: tokens, transact, verify-r1. Page host: tokens.
+  where : 27: tokens, profiles, contacts. MIN: transact, verify-r1. PROD:
+          home. NONE: ai.
+  fixed : none found (its Rust names psi, ex, chat, ipfs as words).
+
+contacts | contacts (no query service)
+  needs : app.toml: profiles. Lock: accounts, profiles. network.json:
+          Accounts, AppStore, HttpServer, Ipfs. Page hosts: branding, profiles.
+  where : 27: accounts, appstore, ipfs, profiles. MIN: http. PROD: branding.
+  fixed : none found.
+
+dns | dns; a query service (no network.json, no lock: +1 by the form)
+  needs : nothing declared. Rust names http-server and an account x-dns.
+  where : MIN: http-server. NONE: x-dns (no package of that name at the pin).
+  CORRECTED 28 Dec (the recording session's reading, checked by me in the
+          clone): x-dns IS in this repository: rust/x-dns (README :10, :12:
+          "Operator-installed Wasm ... The host compiler reads
+          rust/x-dns/Cargo.toml as a separate service target"), built by the
+          repository's own development tool tools/x-dns.mts (README :41),
+          which we do not run. psinet's tool with the SDK built dns WITHOUT
+          it: out/accounts/dns holds server/dns.wasm, server/dns-query.wasm,
+          client/client-plugin.wasm and no x-dns. The owner, 21:56:04:
+          "x-dns should be a sevice builded within the dns app".
+  fixed : none found.
+
+eth-relay | ethrelay, ethrelay+1, ethrelay+255 (ethrelay-validate)
+  needs : app.toml: transact. Lock: http, ipfs, setcode, transact.
+          network.json: AppStore, HttpServer, Ipfs, SetCode, Supervisor,
+          Transact.
+  where : 27: appstore, ipfs. MIN: the rest.
+  fixed : none found.
+
+ethereum | eth, eth+1
+  needs : app.toml: ethrelay, signhash, tokens, transact. Lock adds http,
+          ipfs, setcode. network.json: AppStore, EthRelay, HttpServer, Ipfs,
+          SetCode, Signing, Tokens, Transact.
+  where : 27: appstore, eth-relay, ipfs, tokens. MIN: http, setcode,
+          transact. NONE: signhash (Signing).
+  fixed : none ("fuel" is a kind of balance there).
+
+exchange | ex, ex+1 (r-ex), ex+2 (ex-index)
+  needs : app.toml: tokens. Lock: accounts, http, tokens (accept, burn,
+          createWith, getEscrow, getToken, mint, setOrder, transfer),
+          transact. network.json: Accounts, AppStore, HttpServer, Ipfs,
+          Tokens, Transact. Page: supervisor. Rust also names services::sites.
+  where : 27: accounts, appstore, ipfs, tokens. MIN: http, transact,
+          supervisor, sites.
+  fixed : none ("fuel" is a kind of balance there).
+
+favor | favor, favor+1
+  needs : app.toml: profiles, invite. Lock: accounts, http, invite
+          (getInvite), profiles, transact. network.json: Accounts, AppStore,
+          Host, HttpServer, Ipfs, Profiles, Transact.
+  where : 27: accounts, appstore, ipfs, profiles. MIN: host, http, transact.
+          NONE: invite (the pin holds the NAME in BaseNames and no service).
+  fixed : services::virtual_server in a test only (invite_tests.rs). Its Rust
+          also names account!("genesis") and services::credentials.
+
+forum | forum, forum+1
+  needs : app.toml: profiles, civility, veil. Lock: accounts, http, profiles,
+          transact. network.json: Accounts, AppStore, Host, HttpServer, Ipfs,
+          Profiles, Transact. Page hosts: branding, profiles, tokens,
+          supervisor.
+  where : 27: accounts, appstore, ipfs, profiles, tokens. MIN: host, http,
+          transact, supervisor. PROD: branding. NONE: civility, veil.
+  fixed : none found.
+
+git | git; a query service (no network.json, no lock: +1 by the form)
+  needs : app.toml: vault, home. deps/: git (its own). Page: supervisor, vault.
+          Rust names transact.
+  where : MIN: transact, supervisor. PROD: vault, home.
+  fixed : none found.
+
+github | github (a plugin and pages: no service)
+  needs : app.toml: git, vault, home. deps/: github (its own). Page:
+          supervisor, vault, and https://avatars.githubusercontent.com.
+  where : 27: git. MIN: supervisor. PROD: vault, home.
+  fixed : none found.
+
+ipfs | ipfs, ipfs+1
+  needs : app.toml: key-roots. Lock: events (merkleOpen), http (getServer),
+          key-roots, merkle (emit), setcode (setCode), vserver
+          (get_disk_cost, is_billing_enabled). network.json: Accounts,
+          Events, HttpServer, Merkle, SetCode, Transact. Page hosts: profiles,
+          branding. Rust also names appstore, sites, auth-sig.
+  where : 27: accounts, profiles, appstore. MIN: http, setcode, transact,
+          sites. PROD: events, key-roots, vserver, branding. DEV: merkle.
+  fixed : VSERVER: in its lock (two methods) and in the query service
+          (rust/r-ipfs/src/lib.rs, services::virtual_server). psinet's
+          billing account is fuel.
+
+mail | mail, mail+1
+  needs : app.toml: key-roots. Lock: accounts, ipfs (put, setPath),
+          key-roots. network.json: Accounts, AppStore, CommonApi, Home, Host,
+          HttpServer, Ipfs, KeyRoots, Supervisor, Transact.
+  where : 27: accounts, appstore, ipfs. MIN: common-api, host, http,
+          supervisor, transact. PROD: home, key-roots.
+  fixed : none found.
+
+powerplay | pwp; a query service r-pwp (no network.json, no lock: +1 by the form)
+  needs : nothing declared. Rust names accounts, http-server, setcode,
+          tokens, token-types, virtual-server, and the accounts appstore and
+          tokens. Page hosts: profiles, tokens, branding.
+  where : 27: accounts, tokens, profiles, appstore. MIN: http-server,
+          setcode. PROD: vserver, branding.
+  fixed : VSERVER: in the service itself (rust/pwp/src/lib.rs:399,
+          services::virtual_server::Wrapper).
+
+profiles | profiles, profiles+1
+  needs : lock: accounts (exists), sites (getProps, remove, storeSys).
+          network.json: Accounts, Host, HttpServer, Permissions, Sites,
+          Transact. Page host: branding.
+  where : 27: accounts. MIN: host, http, permissions, sites, transact. PROD:
+          branding.
+  fixed : none found.
+
+psi | psi; a query service r-psi (no network.json, no lock: +1 by the form)
+  needs : nothing declared. Rust names http-server, sites, tokens,
+          token-types, and the accounts appstore and btc.
+  where : 27: tokens, appstore, bitcoin. MIN: http-server, sites.
+  fixed : none found.
+
+pside | pside (a plugin, a terminal view and pages: no service)
+  needs : app.toml: git, github, ai, appstore. deps/: git, github, pside.
+          Page: supervisor, vault; connect-src is any https host and
+          http://*.localhost.
+  where : 27: git, github, appstore. MIN: supervisor. PROD: vault. NONE: ai.
+  fixed : none found.
+
+relay | relay, relay+1, and a second account verify-rly (verify-relay)
+  needs : lock: http, ipfs (putChunks, setPath), merkle (emit), transact
+          (getTransaction). network.json: Accounts, HttpServer, Ipfs, Merkle,
+          Transact, VerifyK1. Page hosts: branding, profiles.
+  where : 27: accounts, ipfs, profiles. MIN: http, transact, verify-k1. PROD:
+          branding. DEV: merkle.
+  fixed : none found.
+  note  : the pin has a package Relay of its own, in DevDefault only.
+
+teams | teamlab (a service, no query service)
+  needs : app.toml: github, chat, civility, veil. Rust names ipfs, key-roots,
+          profiles as words.
+  where : 27: github, chat. NONE: civility, veil.
+  fixed : none found.
+
+tickets | tickets; a query service and a validator (no network.json: +1 and
+          +255 by the form; pside's Rust names "tickets+255")
+  needs : app.toml: tokens, nft, home. Lock: accounts (getAccount), nft
+          (credit, debit, getCredRecord, getNft, getNotify, mint, setNotify),
+          tokens (accept, canReceive, getEscrow, getToken, setOffer,
+          transfer; one live query), transact. Page hosts: profiles, tokens,
+          branding.
+  where : 27: accounts, tokens, profiles. MIN: transact. PROD: nft, home,
+          branding.
+  fixed : none found.
+
+tokens | tokens, tokens+1, and a second account terms
+  needs : app.toml: profiles, terms (its own), merkle. Lock: merkle (emit).
+          network.json: Accounts, Host, HttpServer, Ipfs, Merkle,
+          Permissions, Sites, Transact. Page hosts: branding, profiles. Rust
+          also names virtual-server, ipfs, nft, psi.
+  where : 27: accounts, ipfs, profiles. MIN: host, http, permissions, sites,
+          transact. PROD: vserver, nft, branding. DEV: merkle.
+  fixed : VSERVER: `BILLING_SERVICE = "vserver"` and `RESOURCE_APP =
+          "vserver"` in the client plugin (rust/tokens-client-plugin/src/
+          logic.rs:26, :1870), services::virtual_server there too; also in
+          rust/tokens-core (rules.rs, model.rs) and the page (ui/src/lib/
+          wallet.ts, schemas.ts). Its Rust also names "genesis" and "invite".
+
+wiki | wiki; a query service r-wiki (no network.json: +1 by the form)
+  needs : app.toml: civility, veil. Lock: accounts (getAccount), http
+          (rootHost), transact (currentBlock). Page: supervisor, home.
+  where : 27: accounts. MIN: http, transact, supervisor. PROD: home. NONE:
+          civility, veil.
+  fixed : none found.
+
+(1) AN ORDER IN WHICH EACH FINDS WHAT IT NEEDS
+  On a base that has the pin's ProdDefault set and Merkle (see 2):
+   1 accounts      (the base has it)
+   2 ipfs          (the base has it)
+   3 profiles
+   4 tokens        (with terms)
+   5 appstore
+   6 contacts
+   7 psi
+   8 relay
+   9 btc-relay
+  10 eth-relay
+  11 exchange
+  12 powerplay
+  13 bridge        (after tokens and relay)
+  14 bitcoin       (after btc-relay and tokens)
+  15 ethereum      (after eth-relay and tokens)
+  16 favor
+  17 forum
+  18 chat          (after contacts)
+  19 mail
+  20 tickets
+  21 coinopoly
+  22 wiki
+  23 dns
+  24 git
+  25 github        (after git)
+  26 pside         (after git, github, appstore)
+  27 teams         (after github, chat)
+  Two rings, neither a service calling a service by the locks:
+   - accounts and ipfs name each other in network.json; the base has both.
+   - appstore names pside and pside names appstore in app.toml (the store
+     opens a version in pside; pside asks the store to approve a release).
+     The store's lock names only accounts and profiles, so it goes first.
+  Nearly every network.json names AppStore: that is why it stands fifth.
+
+(2) NEEDS THAT NOTHING PROVIDES (not among the 27, in no set of the pin)
+  signhash (package "Signing")   bitcoin, ethereum: in their locks
+  civility                       chat, forum, teams, wiki (app.toml)
+  veil                           chat, forum, teams, wiki (app.toml)
+  ai                             coinopoly, pside (app.toml; coinopoly says optional)
+  invite (the service)           favor: in its lock (getInvite). The pin holds
+                                 only the name, in BaseNames.
+  x-dns                          dns: an account named in its Rust. CORRECTED:
+                                 the service is in the dns repository itself
+                                 (rust/x-dns); what is missing is that the
+                                 SDK's build of the app leaves it out (see the
+                                 dns row).
+  THE OWNER ON THESE NAMES, 28 Dec 21:56:04 (relayed): "ai civility and veil
+  should be brought over, along with invite and x-dns  x-dns should be a
+  sevice builded within the dns app  Not sure what signhash is". Where each
+  stands (the recording session's reading unless marked): signhash = the
+  Signing service, whole at apps/signing on the branch head-with-apps, no
+  repository (its README read by me: keys held by named providers for the
+  bridges, signatures of exact 32-byte digests, no page); ai = packages/user/Ai
+  on codex/generic-app-commands; civility, veil: found nowhere on GitHub;
+  invite = the conductor's, with its set 18. None is copied in by us.
+  genesis                        named in the Rust of favor and tokens (whether
+                                 only in tests was not read)
+  THERE ONLY IN SOME SETS:
+  merkle (Merkle)                ipfs, tokens, relay, bridge: in their locks.
+                                 DevDefault names it; ProdDefault and Minimal
+                                 do not. It is in the pin's index.
+                                 CORRECTED (the conductor's builder, 28 Dec, by
+                                 reading the cache's index.json): ProdDefault's
+                                 line does not name Merkle, but Ipfs, Tokens and
+                                 Branding (0.29.0 each) need it, so it is in
+                                 ProdDefault's closure and a boot installs the
+                                 closure. psinet's set of 79 holds Merkle. So
+                                 every "DEV: merkle" in the rows above reads
+                                 "there with ProdDefault". Not yet shown on a
+                                 chain: the first boot at this pin settles it.
+  events, key-roots, nft, vault, home, branding, vserver: in ProdDefault and
+                                 DevDefault, not in Minimal.
+  vserver                        ipfs (lock), powerplay (service), tokens
+                                 (plugin, page): on a chain billed by `fuel`
+                                 these still call the account vserver.
+
+(3) APPS WHOSE ACCOUNT ALREADY EXISTS ON A CHAIN BOOTED FROM THE PIN
+  On every set, Minimal too:
+    accounts   the package Accounts
+    ipfs       the package Ipfs (reached through Accounts and Transact)
+    profiles   the NAME only, made by BaseNames with no service
+  On ProdDefault and DevDefault, besides:
+    profiles   the package Profiles
+    tokens     the package Tokens
+    appstore   the package AppStore (its account was not read from the pin)
+    mail, psi, contacts, and terms (the second account of tokens): held by
+               the package ReservedNames, whose list
+               (rust/reserved-names/generic-names.txt) names them; it names
+               ipfs and tokens too
+  On DevDefault only:
+    relay      the package Relay (its accounts were not read from the pin)
+  In the pin's index and in no set:
+    bridge     the package Bridge
+  psinet-all's formula.toml marks every one of the 27 but `accounts` as
+  new = "yes". For ipfs on every set, for profiles, tokens, appstore, mail,
+  psi and contacts on ProdDefault or DevDefault, and for relay on DevDefault,
+  the account is there already: a deploy onto it is not a `psibase create`.
+
+NOT READ (limits of this first cut)
+  The accounts each package of the pin makes (the Rust packages name theirs
+  in their own Cargo.toml, which was not read). The 37 packages of Minimal
+  one by one. The Rust of any source beyond the one search. The pages'
+  TypeScript, but for the files naming vserver.

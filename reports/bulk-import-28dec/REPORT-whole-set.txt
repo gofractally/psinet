@@ -1,0 +1,122 @@
+REPORT: THE WHOLE SET FOR PSINET (27 app repositories, the Dev Store, four more)
+================================================================================
+28 Dec 2026. Goes with TABLE.txt (the count), CAUSES.txt (the grouped list) and
+a-against-psinet/ (pile a), all in this folder.
+
+THE COUNT
+  31 of 32 build, by psinet's own `sh tools/accounts.sh <account>`, network
+  closed. The one that does not: the Dev Store at the formula's old pin
+  4f9f8e29cda3 (old lock form); at its tip b814aff62d12 it builds (outside the
+  count).
+
+WHAT WAS RUN (each through testlog; output in reports/all/<account>.txt)
+  The fetch:  sh tools/fetch.sh  (twice: 21:33 the release's files, 21:45 the
+              C++ pack). Output: run-fetch.txt, run-fetch-cpp.txt.
+  The pass:   sh tools/accounts.sh <account>, one part at a time, 21:37 to
+              22:25 CST: accounts appstore btc bridge btcrelay chat oply
+              contacts dns ethrelay eth ex favor forum git github ipfs mail pwp
+              profiles psi pside relay teamlab tickets tokens wiki devstore;
+              then `accounts` again (accounts-run2.txt) and the Dev Store at
+              its tip (devstore-at-tip.txt).
+  The tail:   ai civility signhash veil, 22:41 to 22:43 CST.
+  Slot: take 426 (21:37:27 to 22:25:10) and take 427 (22:41:38 to 22:43:36).
+  Before every part: free disk, load, memory level, swap.
+
+THE RELEASE AND ITS SUMS (psinet.lock in the clone names these; each sum is the
+release's own SHA256SUMS line, cross-checked in the notes kept here)
+  gofractally/psisdk, tag v0.2.0-preview. By the brief its files were replaced
+  under the tag on 28 Dec (22:35-23:05 UTC): the coordinator's reading, not
+  checked by me.
+    psidk-macos-arm64.tar.gz    23518088 bytes
+      0f8df8c871c23c7b23da88f593bdd89e2e5c8f06cfdf13d5fdd100ecb107a50e
+    psidk-linux-x86_64.tar.gz   27443323 bytes   (named; not fetched here)
+      b9bbc37f55c722216ecf810be02ac3ea44b46d5c9dbb2d43b7dfd530fc4e3130
+    psisdk-common.tar.xz        17789944 bytes
+      61a4e4f74b98d786671121f1cb02f465dcf486fa43710439630718be475b5690
+    psisdk-rust.tar.xz         127237104 bytes   (not downloaded: the same
+      bytes as rc.6's, copied from the copy already here; fetch.sh found it
+      "here and is the file psinet.lock names")
+      23154015becedfe3877cdb70bbb680e55b651470855c2ddfc057adc86ff98fc6
+    psidk-units.tar.xz          45675480 bytes
+      54f782a75b94ed7891190c9d38f229e48ba814419539fdd0ee6eba4ab13a6f31
+    psisdk-cpp.tar.xz           48223660 bytes   (added in the pass, on the
+      conductor's word)
+      e237b5bf71db26729b60fd8f1a0000c253cdbdac239ecc9dc0775cdf2dd1d0e5
+  DOWNLOADED, by psinet's fetch.sh and nothing else: four files (the macOS
+  tool, the common pack, the units pack, the C++ pack), 135 MB together, each
+  from github.com/gofractally/psisdk/releases/download/v0.2.0-preview/ ; each
+  matched size and sum ("the file psinet.lock names"); no .part was left.
+  Nothing else was downloaded; no tool tried to (every build ran with the
+  network denied by sandbox-exec).
+
+CLOCKS, LOAD, DISK (as read before the parts)
+  first part  21:37  load 3.49 / 6.98   memory 88  no swap  183 GB free
+  row 28      22:22  load 10.75 / 13.42 memory 88  no swap  213 GB free
+  extra row   22:24  load 13.68 / 13.65 memory 88  no swap  213 GB free
+  tail first  22:41  load 14.63 / 14.10 memory 88  no swap  1449 GB free
+  tail last   22:43  load 11.71 / 13.30 memory 88  no swap  1491 GB free
+  Load over 24 at a part's start, three times (others' work; the part waited,
+  none was skipped): 32.95 at 21:48 (waited 2.5 min), 26.30 at 22:00 (1 min),
+  27.18 at 22:14 (1 min). Lowest free disk read: 168 GB at 22:00 (not the
+  pass: it added about 10 MB a part); the stop line was never reached.
+  Swap: 0 at every read. Memory level: 87 to 89.
+  out/ of the clone: 1.5 GB after three parts, 2.5 GB after the C++ install
+  (the units installation kept beside it), 3.0 GB at the end.
+
+WHAT CHANGED IN THE SCRATCH CLONE psinet-all (nothing committed)
+  apps/<name>: 27 plain local clones at the gitlinks; apps/devstore from the
+    coordinator's full clone, now AT ITS TIP; apps/ai, civility, signing,
+    veil (no submodule line; they show as untracked).
+  formula.toml: 27 tables; four more tables; the Dev Store's pin at the tip.
+  psinet.lock: the release v0.2.0-preview; the C++ pack.
+  tools/accounts.sh: the account from app.toml (0003), sdk_release, --sdk all.
+  out/sdk-work/psidk-0.2.0-preview/sdk-units-first-install: the first (units)
+    installation, renamed aside by one `mv -n` so that the script installed
+    anew; 861 MB, still there.
+
+PILE (a): a-against-psinet/ (seven patches and a note; see their first lines
+for the base). All seven applied in order onto the committed files in a scratch
+folder; the results are byte-equal to the clone's lock and accounts.sh, and
+equal to its formula but for the four new tables (not mine to cut). By the
+coordinator's word the conductor has the lock, the three accounts.sh changes
+and the Dev Store's pin on psinet's main already and does not apply 0001 (the
+formula goes to it as it ran on the count chain).
+
+WHAT WAS NOT RUN
+  - No chain, boot, deploy or page by me: whether any made folder STARTS is
+    not shown by this report.
+  - Nothing on the Linux build machine; the Linux tool was not fetched.
+  - No test of any app; nothing of any source run except through psidk under
+    the sandbox; no source edited.
+  - No `git submodule update`, no git that reaches GitHub, git's file
+    transport left off.
+  - The patches against psinet's main as it is now: not checked (I do not
+    have it).
+  - Whether `psidk install --sdk all` completes a units installation in
+    place: not tried.
+  - contacts as a trial of its own: never begun (it is row 8 here).
+
+LEFT RUNNING: nothing of mine. `pgrep -l psidk` after each of my two takes
+  showed psidk processes that are not mine (four at 22:25, one at 22:43; each
+  started after my last part had ended; run from folders outside ~/agents).
+  Untouched and not looked into.
+LEFT ON DISK: the clone psinet-all with its out/ (3.0 GB); this folder's
+  <account>.txt logs, a-work/ (the stage folders the patches were cut from and
+  the scratch folder they were applied in) and
+  work-formula-27-tables-vs-clone-head.diff. The trial clone psinet-pwp as it
+  was. No folder was removed by me.
+
+SLIPS, told as they are
+  - The harness moved five of my commands to its background (parts 4, 11, 12
+    and 26, and waits): each was waited for to its end before the next part;
+    its kept output was never opened.
+  - `ps -p ... -o comm` printed the program paths of the foreign psidk
+    processes, which lie in a folder of the home outside ~/agents. I opened
+    and listed nothing there and repeat the paths nowhere.
+  - The table first said "the macOS test machine"; turned to "this Mac" on the
+    coordinator's word. A sum of seconds first mis-added was corrected before
+    the table's path was sent.
+  - One `git apply --check --cached` with two stacked patches in one call
+    reported "does not apply" for the second; the patches were then proven by
+    applying them one after another in a scratch folder.
+  No command was refused. No key or private word was seen.

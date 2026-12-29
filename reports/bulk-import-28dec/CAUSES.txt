@@ -1,0 +1,105 @@
+THE WHOLE SET: THE FAILURES, ONE LIST GROUPED BY CAUSE
+======================================================
+(goes with TABLE.txt: 31 of 32 build; rows 29 to 32, the four new
+repositories, all built at 22:41 to 22:43 and add no cause)
+
+No mending was done on any source. Where a mend is named it says WHERE it
+belongs: psinet's tools (pile a) / psinet's base (the pin) / the app's own
+repository (a line for the owner, never a push).
+
+A. WHAT STILL FAILS: 1 part, 1 cause
+
+ A1. The project's lock is of the old form: 1 part (the Dev Store at the
+     formula's pin 4f9f8e29cda3).
+       psidk said: "Error: Invalid pside.lock" / "Caused by: unknown field
+       `algorithm`, expected one of `format`, `profile`, `sdk`, `handle`,
+       `locations` at line 4 column 13".
+     MEND: move the pin to the repository's own tip b814aff62d12; RUN: it
+       builds there (23.5 s, 37 files).
+     WHERE: psinet's tools (pile a): 0007-formula-devstore-pin-to-its-tip
+       .patch, and the submodule's gitlink with it. The app's own repository
+       needs nothing: its tip already carries the new form.
+
+B. WHAT FAILED ON THE WAY AND WAS MENDED IN PSINET'S TOOLS (pile a holds each)
+
+ B1. A service written in C++ and no C++ pack installed: 1 part (accounts).
+       First run: "Error: Compiling services/Accounts.cpp with the prepared
+       C++ SDK. Install with --sdk all." / "Caused by: No such file or
+       directory (os error 2)".
+     MENDED IN THE PASS on the conductor's word: the C++ pack named in the
+       lock and fetched, the SDK installed `--sdk all`; the second run built
+       (77.9 s, 138 files). No other part of the 28 compiled any C++.
+     WHERE: pile a: 0005-lock-the-cpp-pack.patch, 0006-accounts-sh-install-
+       sdk-all.patch, and the NOTE (a units installation that already stands
+       is not replaced by the script: accounts.sh :348 / :363).
+
+ B2. psinet's script wanted a psibase.json in the source: all 27 app
+     repositories (they carry app.toml, none a psibase.json). Seen in the
+     trial of PoWer Play before this pass ("accounts: REFUSED: pwp: the
+     psibase.json of apps/powerplay is not of the account pwp").
+     WHERE: pile a: 0003-accounts-sh-the-account-from-app-toml.patch (laid in
+       before the pass; every one of the 27 went through it).
+
+ B3. psinet named the SDK rc.6, the projects' locks name v0.2.0-preview:
+     all 27 (25 name the units input lock, coinopoly and tickets the cargo
+     one). Seen in the trial ("Error: Invalid pside.lock" / "missing field
+     `algorithm`" from the rc.6 tool).
+     WHERE: pile a: 0002-lock-psisdk-v0.2.0-preview.patch and 0004-accounts-
+       sh-sdk-release-0.2.0-preview.patch. Both cargo-profile projects built
+       with the same installation as the others: nothing more was needed.
+
+C. NOT BUILD FAILURES: A COLUMN AND NOTES (no build failed for a name)
+   The cells are the coordinator's file FIXED-NAMES-for-the-count.txt, COPIED;
+   I searched no source for them.
+
+ C1. Asks for a service no repository held yet: signhash, ai, civility, veil.
+       signhash: btc, eth          ai: oply, pside
+       civility and veil: chat, forum, teamlab, wiki
+     Four repositories were made for these names on 28 Dec (rows 29 to 32:
+     ai, civility, signing with the account signhash, veil). RUN: all four
+     build, so every name of this group now has a made folder
+     (out/accounts/ai/, civility/, signhash/, veil/); whether each serves what
+     the askers want of it is for a chain to show, not run by me. One more
+     cell READ by me: civility's own app.toml names `ai` (and `contacts`)
+     under [dependencies] (:34, :35).
+     `invite` (favor, tokens) comes with the base's next set (the
+     coordinator's word).
+     `genesis` (favor, tokens) is in neither group as worded to me: not
+     looked into by me.
+
+ C2. Names the billing account `vserver`: ipfs, tokens.
+     pwp also names it (startFaucet only; rust/pwp/src/lib.rs :399, :407: the
+     coordinator's reading); no mend is named for pwp here.
+     WHERE a mend would belong: each app's own repository (psinet's chain is
+     billed by another account than vserver; the app should ask the chain who
+     bills). A line for the owner, not a patch.
+
+ C3. dns: the built folder holds no x-dns (the coordinator's reading; the
+     three names confirmed by my listing): "x-dns NOT built: the built folder
+     holds server/dns.wasm, server/dns-query.wasm, client/client-plugin.wasm;
+     the repository's own service rust/x-dns is built only by its development
+     script tools/x-dns.mts (README :12, :41), which the SDK's build does not
+     call."
+     WHERE: the app's own repository (x-dns as a service built within the dns
+     app). A line for the owner.
+
+D. NOT CHECKED (no chain was run by me)
+ - `new = "yes"` stands on 26 of the 27 tables (`accounts` has none). NOT
+   CHECKED against a booted chain: appstore, bridge, ipfs, profiles, relay,
+   tokens (the pinned base has a package of the same name).
+ - By formula.toml's own header (:16-:18) `new = "accounts"` is "the action
+   accounts.newAccount sent as the account `accounts`, the one sender a name
+   of under 8 letters is made by". Of the 27 accounts, 21 are under 8
+   letters: btc, bridge, chat, oply, dns, eth, ex, favor, forum, git, github,
+   ipfs, mail, pwp, psi, pside, relay, teamlab, tickets, tokens, wiki. (8
+   letters: accounts, appstore, btcrelay, contacts, ethrelay, profiles.) All
+   26 new ones are written `new = "yes"` as briefed; for the 21 short ones a
+   chain may want "accounts".
+   WHERE: psinet's formula (pile a, when a chain says which is right).
+   ANSWERED SINCE by the coordinator's count chain (its run, not mine; told
+   to me 22:41): the names the chain already holds (contacts, psi, relay,
+   bridge, mail) deploy with NO `new`, the 8-letter names with `new = "yes"`,
+   the short ones with `new = "accounts"`. So patch 0001's `new` lines are
+   not the ones that ran; the conductor takes the formula as it ran from the
+   coordinator and does not apply 0001.
+ - Whether any made folder STARTS on a chain: not run by me.
