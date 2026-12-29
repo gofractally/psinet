@@ -278,6 +278,7 @@ from_own() { # <account> <folder of psinet> <the folder to make>
             "which). A folder of psinet's own tree is built only as a commit holds it"
     git -C "$top" cat-file -e "$own_tree:app.toml" 2> /dev/null ||
         refuse "$1: $2/ holds no app.toml in psinet's commit: psibase's app build reads one"
+    python3 -I "$here/check-rust-services.py" "$top/$2" || refuse "$1: service dependency check failed"
     staged=$top/out/own/$pin/$1-$own_tree
     if [ ! -d "$staged" ]; then
         [ ! -e "$staged.part" ] ||
@@ -365,6 +366,7 @@ from_sdk() { # <account> <submodule> <its pin> <the folder to make>
             refuse "$1: $2 holds no psibase.json, and its app.toml is not of the" \
                 "account $1 (it names '${named:-no account}')"
     fi
+    python3 -I "$here/check-rust-services.py" "$copy" || refuse "$1: service dependency check failed"
     mkdir -p "$sdk_work/tmp" "$sdk_work/cache" || refuse "could not make $sdk_work"
     export TMPDIR="$sdk_work/tmp" WASM_TOOLKIT_CACHE_DIR="$sdk_work/cache"
     if [ ! -d "$sdk_work/sdk" ]; then

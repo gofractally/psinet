@@ -100,6 +100,8 @@ def inputs(prepare):
     for path, commit in modules.items():
         require((Path(path)/".git").exists() and git("-C", path, "rev-parse", "HEAD") == commit
                 and not git("-C", path, "status", "--porcelain"), f"{path} is not clean at {commit}")
+    runpy.run_path(str(ROOT/"tools/check-rust-services.py"))["check"](
+        ["fuel", *(a["source"] for a in apps)])
     return apps, pin
 
 
@@ -483,9 +485,9 @@ def verify(apps, report, pin):
             0 <= book["indexed"]["done"] <= book["indexed"]["handed"],
             "unexpected Exchange configuration or index counts")
     check_relays(pin)
-    response = json.loads(request("oply", "/graphql", b'{inspect(session:"")}'))
+    response = json.loads(request("oply", "/graphql", b'{inspect(session:""){network sandbox}}'))
     require("data" in response, f"Coinopoly inspect failed: {response}")
-    game = json.loads(response["data"]["inspect"])
+    game = response["data"]["inspect"]
     require(game["network"].lower() == network and game["sandbox"] is False,
             "Coinopoly did not bind to the running chain")
     return network

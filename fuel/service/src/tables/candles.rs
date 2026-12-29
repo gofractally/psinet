@@ -21,8 +21,7 @@
 
 use crate::tables::tables::CurrentCandleTable;
 use psibase::services::virtual_server::{Candle, CANDLE_INTERVALS, CANDLE_MOST};
-use psibase::{ServiceWrapper, Table};
-use serde_json::Value;
+use psibase::Table;
 
 /// The figures of one block's start: the block the figures were brought
 /// up to.
@@ -147,48 +146,10 @@ pub fn restart() {
     }
 }
 
-fn numeric(v: &Value) -> Result<u64, String> {
-    v.as_u64()
-        .or_else(|| v.as_str()?.parse().ok())
-        .ok_or_else(|| "a bar in the history has a figure that is not a number".to_string())
-}
-
-fn decode(v: &Value) -> Result<Candle, String> {
-    let owned;
-    let v = if let Some(raw) = v.as_str() {
-        owned =
-            serde_json::from_str::<Value>(raw).map_err(|_| "a bar in the history is not JSON")?;
-        &owned
-    } else {
-        v
-    };
-    let n = |name: &str| numeric(&v[name]);
-    Ok(Candle {
-        interval: n("interval")? as u32,
-        bucket: n("bucket")? as u32,
-        spot_open: n("spot_open")?,
-        spot_high: n("spot_high")?,
-        spot_low: n("spot_low")?,
-        spot_close: n("spot_close")?,
-        surge_open: n("surge_open")?,
-        surge_high: n("surge_high")?,
-        surge_low: n("surge_low")?,
-        surge_close: n("surge_close")?,
-        cpu_open: n("cpu_open")?,
-        cpu_high: n("cpu_high")?,
-        cpu_low: n("cpu_low")?,
-        cpu_close: n("cpu_close")?,
-        net_open: n("net_open")?,
-        net_high: n("net_high")?,
-        net_low: n("net_low")?,
-        net_close: n("net_close")?,
-        disk_used: n("disk_used")?,
-        disk_reserved: n("disk_reserved")?,
-        disk_pool: n("disk_pool")?,
-        disk_unpaid: n("disk_unpaid")?,
-        disk_capacity: n("disk_capacity")?,
-        disk_index: n("disk_index")?,
-    })
+#[derive(psio::JsonText)]
+struct ClosedBar {
+    event_id: u64,
+    candle: Candle,
 }
 
 /// The newest `limit` closed bars of `interval` older than the event
@@ -213,17 +174,14 @@ pub fn closed(
         "SELECT ROWID AS event_id, candle FROM \"history.fuel.{event}\" {condition}ORDER BY ROWID DESC LIMIT {}",
         limit + 1
     );
-    let body = psibase::services::r_events::Wrapper::call().sqlQuery(sql, vec![]);
-    let rows: Vec<Value> =
-        serde_json::from_slice(&body).map_err(|_| "the history did not answer rows")?;
+    let rows: Vec<ClosedBar> = crate::history::sql(sql, vec![])?;
     let more = rows.len() > limit as usize;
     let mut bars = Vec::with_capacity(rows.len().min(limit as usize));
-    for row in rows.iter().take(limit as usize) {
-        let candle = decode(&row["candle"])?;
+    for ClosedBar { event_id, candle } in rows.into_iter().take(limit as usize) {
         if candle.interval != interval {
             return Err("a bar in the history is of another resolution".into());
         }
-        bars.push((numeric(&row["event_id"])?, candle));
+        bars.push((event_id, candle));
     }
     Ok((bars, more))
 }

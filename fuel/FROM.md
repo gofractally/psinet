@@ -97,12 +97,16 @@ Line numbers are the source's (psibase's file at the pin).
 | `fuel.rs` | 20-21 | the import from `psibase::services::virtual_server` no longer takes `commission_address`, `fees_address`, `fuel_address`; it takes `res_sub_tag` and the four kinds |
 | `fuel.rs` | after 24 | NEW, 34 lines: this crate's own `fuel_address`, `fees_address`, `commission_address`. The library's bodies, with `crate::Wrapper::SERVICE` (the account `fuel`) as the trustee where the library has its own `SERVICE` (`vserver`). Same kinds, same tag |
 | `fuel.rs` | 4, 5, 13 | comments: `vserver.<...>` is `fuel.<...>` |
-| `rpc.rs` | 659 | the events' table: `"history.vserver.billed"` is `"history.fuel.billed"` |
-| `rpc.rs` | 1208 | the same name, in the query of an account's billed records |
-| `rpc.rs` | 1228 | `"history.vserver.block_summary"` is `"history.fuel.block_summary"` |
-| `tables/candles.rs` | 213 | `"history.vserver.{event}"` is `"history.fuel.{event}"` |
+| `lib.rs`, `history.rs` | new | Indexed reads for Fuel. Page by event id, joining the emitting block start where the response needs block context. |
+| `rpc.rs` | billing and block histories | Read typed events and the nested `DiskRecord`. Both account queries check authorization before the read and reject a row for a different account. |
+| `tables/candles.rs` | closed bars | Read a typed event id and `Candle` from the selected Fuel history. |
 
-Every other file of `service/src` is the source's, byte for byte.
+The pinned `events+1.sqlQuery` only answers I-JSON. Fuel reads those bytes
+directly into typed rows with PSIO at that boundary. The service no longer
+depends directly on `serde_json` or `serde-aux`, or uses the platform
+`EventQuery` path that materializes untyped values. Both dependencies
+remain in the platform's own dependency graph. The PSSZ events and tables
+and the client query fields are unchanged.
 
 ## What still comes from psibase's library
 
@@ -129,7 +133,7 @@ are the macro's, and follow the name in `lib.rs`.
 |---|---|
 | `app.toml` | the description psibase's app build reads: the account `fuel`, one service |
 | `Cargo.toml` | the workspace: one member, and the release profile of `psibase/packages/system/Cargo.toml` |
-| `service/Cargo.toml` | the crate `fuel`. The dependencies of the source's `Cargo.toml` with what its workspace gave them written out; without `psibase-system-workspace-hack` and without the dev-dependencies. And what makes it a package (`[package.metadata.psibase]`): the name `Fuel`, the flag, `server`, the one postinstall entry of the source with `fuel` in it, and the source package's dependencies without `Host` (it is there for the source's `plugins` line) and with `VirtualServer` added, so that this package is installed after the source's and its postinstall is the later one; and the site, kept in Files as the source's is (`site-store`), which is one file, the client plugin (`data`) |
+| `service/Cargo.toml` | the crate `fuel`. The dependencies of the source's `Cargo.toml` with what its workspace gave them written out; without `psibase-system-workspace-hack`, `serde_json`, `serde-aux` and the dev-dependencies. And what makes it a package (`[package.metadata.psibase]`): the name `Fuel`, the flag, `server`, the one postinstall entry of the source with `fuel` in it, and the source package's dependencies without `Host` (it is there for the source's `plugins` line) and with `VirtualServer` added, so that this package is installed after the source's and its postinstall is the later one; and the site, kept in Files as the source's is (`site-store`), which is one file, the client plugin (`data`) |
 | `client-plugin/Cargo.toml`, `Cargo.lock`, `src/setup.rs`, `tests/top_up.rs` | psinet's own files of the client plugin, which is otherwise a copy. See "The client plugin" |
 | `cli-view/Cargo.toml`, `Cargo.lock` | psinet's own files of the terminal view, which is otherwise a copy. See "The terminal view, the listing, the site's settings" |
 | `Cargo.lock` | see below |

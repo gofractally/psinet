@@ -171,6 +171,8 @@ case $source in
             "psibase's, or its own repository's, to make" ;;
 esac
 
+python3 -I "$here/check-rust-services.py" "$top/$source" || refuse "$account: service dependency check failed"
+
 # What tools/accounts.sh built must be what psinet's commit holds now.
 note=$top/out/accounts/$account.from
 [ -f "$note" ] || refuse "there is no out/accounts/$account.from." \

@@ -170,45 +170,48 @@ new = "accounts"
 [[account]]
 account = "contacts"
 source = "apps/contacts"
-packageVersion = "0.1.1"
-pin = "0b8c9fa7c3e060a3d5a259663a408913ddbefe64"
+packageVersion = "0.1.2"
+pin = "e04832c1cea17a11dd6e6096e16caed652dd0e91"
 http = "self"
 lists = "yes"
 
 [[account]]
 account = "chat"
 source = "apps/chat"
-packageVersion = "0.1.1"
-pin = "05bd94f61efae98f7a816f40a1049474ac5434fd"
+packageVersion = "0.1.2"
+pin = "956caaf6e27e2ea6f55fb4a1a420249e3342fe82"
 new = "accounts"
 lists = "yes"
 
 [[account]]
 account = "oply"
 source = "apps/coinopoly"
-packageVersion = "0.1.1"
-pin = "06f253acd009088235e5460002e543de92662200"
+packageVersion = "0.1.2"
+pin = "e01e89a6d9deb7ee53157ba520522449dc35edb9"
 new = "accounts"
 lists = "yes"
 
 [[account]]
 account = "ex"
 source = "apps/exchange"
-pin = "e6bd7c02ed12285d6cc09febe1e5f1406a26904d"
+packageVersion = "0.1.1"
+pin = "641e53203c31a43a804efb2a38d5726cca745a26"
 new = "accounts"
 lists = "yes"
 
 [[account]]
 account = "forum"
 source = "apps/forum"
-pin = "55d1e57d84635977b08262c38d8e79ed568291a4"
+packageVersion = "0.1.1"
+pin = "291284519510c61de55942df85765925e70837c1"
 new = "accounts"
 lists = "yes"
 
 [[account]]
 account = "git"
 source = "apps/git"
-pin = "ee8c54138efc44fae1821067205368d741f60bf2"
+packageVersion = "0.1.1"
+pin = "abc3d6501b37c66456b5cb1a78c1c6c84efddbc7"
 new = "accounts"
 lists = "yes"
 
@@ -223,7 +226,8 @@ lists = "yes"
 account = "teamlab"
 http = "self"
 source = "apps/teams"
-pin = "a3b8e41bda1ca105c9bb232d9389c2dcb84710cd"
+packageVersion = "0.1.1"
+pin = "409806306920983fcdc09bc4d6b1d76595f87e5c"
 new = "accounts"
 lists = "yes"
 
@@ -246,16 +250,17 @@ lists = "yes"
 [[account]]
 account = "btcrelay"
 source = "apps/btc-relay"
-pin = "740dbd9fc5fd8efda257378c6639613a95787bd1"
+packageVersion = "0.1.1"
+pin = "3fdc52fff84709923efa8a93319a22bc0e1194c1"
 new = "accounts"
 lists = "yes"
 
-# Status only. The proof module still uses f64, which claim code forbids.
+# Status only. Enabling the binary proof module needs isVerify authorization and a checkpoint.
 [[account]]
 account = "ethrelay"
 source = "apps/eth-relay"
-packageVersion = "0.1.1"
-pin = "0db9f4a5c8de58961020441d2129184323ebbb8b"
+packageVersion = "0.1.2"
+pin = "2e1112f71cd799bcd8573dd36ea24694dd4ac730"
 new = "accounts"
 lists = "yes"
 
@@ -265,7 +270,7 @@ lists = "yes"
 package = "Relay"
 account = "relay"
 source = "apps/relay"
-pin = "193227c82f9d8000e9c1a7727af87227724e1ace"
+pin = "651f60dabce0b289eee2d294e1a2cf149602fba0"
 
 # Additional build candidates from the trial at bd5d7814f0. These are
 # opt-in inputs to accounts.sh, never part of the default image or deploy
@@ -274,47 +279,47 @@ pin = "193227c82f9d8000e9c1a7727af87227724e1ace"
 [[catalog.account]]
 account = "psi"
 source = "apps/psi"
-pin = "322fa881fe00170f597a1527938fb37faaf0e788"
+pin = "5230653f75d25473ad91ba67ad351a5620c81cf2"
 
 [[catalog.account]]
 account = "signhash"
 source = "apps/signing"
-pin = "c9dfa8f07b14ffac198b172c09cb61c253aca233"
+pin = "61b2ae2ea26886fb04e9d965a5313caa59c489f1"
 new = "yes"
 
 [[catalog.account]]
 account = "pwp"
 source = "apps/powerplay"
-pin = "9872399c17193b243edb9037079c63901ce36f25"
+pin = "bb9c31b1c2823de88bcd58ce7aaa6628763b7506"
 new = "accounts"
 
 [[catalog.account]]
 account = "bridge"
 source = "apps/bridge"
-pin = "c12198568fc9ffc6385e013c807e07888ec89760"
+pin = "9fac0ed56baf806a93a258fa812635501273f137"
 
 [[catalog.account]]
 account = "btc"
 source = "apps/bitcoin"
-pin = "024f992814bf5fbfcb2d219459999fe5c21091a4"
+pin = "036552ccc9042eb229c3e30e91189bca47b0189c"
 new = "accounts"
 
 [[catalog.account]]
 account = "eth"
 source = "apps/ethereum"
-pin = "39cab8a008d0e1e365c31216f584ddbbd331c702"
+pin = "6bff9417457a196a9078309cbbcc23cad29b9022"
 new = "accounts"
 
 [[catalog.account]]
 account = "favor"
 source = "apps/favor"
-pin = "3e97a18127a8bca8b5fe6e4cfe78f3e43e63a033"
+pin = "a61f8f7f0805e49f89c2df6dcc1edebbb184e6c7"
 new = "accounts"
 
 [[catalog.account]]
 account = "mail"
 source = "apps/mail"
-pin = "14706f8c453d3da845600555eaad9582fdd95fc6"
+pin = "9f537df77fcc86ab9fed3ec908d480b7711b512d"
 
 [[catalog.account]]
 account = "tickets"

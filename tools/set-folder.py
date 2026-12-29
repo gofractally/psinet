@@ -222,6 +222,8 @@ def sdk_packages(by_name):
     runpy.run_path(os.path.join(HERE, "check-versions.py"))["check"]()
     with open(os.path.join(TOP, "formula.toml"), "rb") as f:
         required = [a for a in tomllib.load(f)["account"] if a["source"].startswith("apps/")]
+    runpy.run_path(os.path.join(HERE, "check-rust-services.py"))["check"](
+        [os.path.join(TOP, name) for name in ["fuel", *(a["source"] for a in required)]])
     receipt = os.path.join(OUT, "playground-build.json")
     if not os.path.isfile(receipt):
         refuse("missing SDK test receipts. Run python3 -I tools/playground.py build")

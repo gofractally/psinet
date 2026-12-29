@@ -12,6 +12,7 @@ mod db;
 mod events;
 mod figures;
 mod fuel;
+mod history;
 mod math_utils;
 mod proof_memory;
 mod tx_cache;
