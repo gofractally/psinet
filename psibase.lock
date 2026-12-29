@@ -8,8 +8,8 @@
 # takes from psibase is built from this commit and no other.
 [pin]
 repository = "https://github.com/gofractally/psibase.git"
-branch = "bytemaster/next"
-commit = "667421352818a4148d87aa33d0eacd1963769065"
+branch = "claude/set-18-part-8-reserve-pays-the-bytes"
+commit = "7c5cb13a14bc1841c935dbe57b0d503233a7c828"
 
 # NO OFFICIAL SET OF THE PIN IS RECORDED YET. An official set is the pin's
 # packages built by the wasm compilers of psibase's SDK, with the sha256 of

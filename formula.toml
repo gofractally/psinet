@@ -84,7 +84,7 @@
 [[account]]
 account = "brotli-svc"
 source = "psibase/packages/user/BrotliSvc"
-pin = "667421352818a4148d87aa33d0eacd1963769065"
+pin = "7c5cb13a14bc1841c935dbe57b0d503233a7c828"
 
 # The Dev Store, from its own repository: a service, a query service, a
 # client plugin and pages, built by the SDK its lock names.
