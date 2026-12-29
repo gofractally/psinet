@@ -12,8 +12,16 @@ publish = false
 # AS A PACKAGE (a .psi file a boot installs; tools/package.sh makes it with
 # the pin's `cargo-psibase package`). This crate is the package and its one
 # service: a crate that names a package and no `services` is its own.
-# No site, no plugin: the source's `data`, `site-store` and `plugins` lines
-# are not here.
+#   site-store, data
+#                THE SITE IS THE CLIENT PLUGIN AND NOTHING ELSE: the one
+#                file `/client/client-plugin.wasm`, the module of
+#                ../client-plugin. tools/package.sh builds it and puts it
+#                in ../client-plugin/dist OF THE COPY IT PACKS IN (nothing
+#                is built into psinet's tracked folders). The site is kept
+#                in Files: the folder `site` of this account's files in
+#                `ipfs`, which `serveSys` serves (`serve_site`) after its
+#                queries. The source's pages, its settings and its listing
+#                are not here, and neither is its `plugins` line.
 #   flags        the code row's flag: the service opens the token service's
 #                rows and counts the databases itself (src/fuel.rs,
 #                src/lib.rs).
@@ -24,6 +32,10 @@ publish = false
 #                action Transact calls this service's start (`startBilling`).
 [package.metadata.psibase]
 package-name = "Fuel"
+site-store = "files"
+data = [
+    { src = "../client-plugin/dist", dst = "/" },
+]
 flags = ["isPrivileged"]
 server = "fuel"
 postinstall = [
@@ -31,8 +43,8 @@ postinstall = [
 ]
 
 # The source package's own list (packages/system/VirtualServer/Cargo.toml),
-# without Host and Ipfs (they are there for its plugin and its site), and
-# with one more: VirtualServer. A set that holds psibase's billing service
+# without Host (it is there for the source's `plugins` line), and with one
+# more: VirtualServer. A set that holds psibase's billing service
 # installs it BEFORE this package, because a package comes after what it
 # depends on. Both packages' postinstall name a billing service, and the
 # one named last is the one that bills: with this line that is `fuel`, in
@@ -47,6 +59,9 @@ Transact = "0.29.0"
 TransactService = "0.29.0"
 Producers = "0.29.0"
 HttpServer = "0.29.0"
+# Files: the site is the folder `site` of the `fuel` account's files
+# (`site-store` above). A package that keeps a site there depends on Ipfs.
+Ipfs = "0.29.0"
 Events = "0.29.0"
 VirtualServer = "0.29.0"
 

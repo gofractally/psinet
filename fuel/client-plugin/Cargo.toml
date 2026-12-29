@@ -1,0 +1,36 @@
+# fuel's client plugin: the module a client loads from
+# https://fuel.<network>/client/client-plugin.wasm. psinet's own; FROM.md,
+# one folder up, says what it is modelled on.
+[package]
+name = "fuel-client-plugin"
+description = "fuel's client plugin: the two acts that set billing up, and where it stands"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+# The crates psibase's own billing plugin is built with
+# (psibase/packages/system/VirtualServer/client-plugin), less what this one
+# does not use. The outside crates are held by Cargo.lock beside this file:
+# every one is in that plugin's own lock at psinet's pin, with the same
+# checksum (tools/check-lock.sh).
+[dependencies]
+psio = { path = "../../psibase/external/psio/rust/psio" }
+psibase_client_plugin = { path = "../../psibase/rust/psibase_client_plugin" }
+serde_json = "1"
+
+# As that plugin's.
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+
+# A workspace of its own, as psibase's client plugins are: the workspace one
+# folder up is the service's (its lock, and its target, wasm32-wasip1), and
+# this is a plain module for wasm32-unknown-unknown. IT IS BUILT BY
+# tools/package.sh, never by a cargo started here: psibase's crates do not
+# resolve from this folder as it stands (../Cargo.toml says why).
+[workspace]

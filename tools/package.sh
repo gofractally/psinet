@@ -26,6 +26,21 @@
 # and the pin of psibase it was built against is the pin. Nothing is
 # written in psinet's tracked folders or under psibase/.
 #
+# THE CLIENT PLUGIN. Where the account's folder holds one
+# (<source>/client-plugin/, a crate with a workspace and a lock of its own,
+# as psibase's own client plugins are), it is built first: by cargo, for
+# wasm32-unknown-unknown, with the lock held (--locked), as psibase's build
+# builds its own. Every outside crate of its lock must be one a lock of
+# psibase's own names at the pin (tools/check-lock.sh: the two locks of
+# psibase's services, and the lock of each client plugin there that has
+# one). The module is put where the service crate's `data` line takes the
+# site from, client-plugin/dist/client/client-plugin.wasm OF THE COPY, in a
+# folder made new each run (one an earlier run left is moved aside), and
+# cargo-psibase packs it, compressed, as the account's site. THE PACKAGE IS
+# REFUSED unless it then holds site/<account>/client/client-plugin.wasm.br:
+# a package of an app that has a client plugin, made without it, would
+# install an app whose plugin no client can load.
+#
 # WHAT IT LEAVES. out/packages/<Name>.psi, and beside it <Name>.from: what
 # it was made of, the file's sha256, and the package's own description of
 # itself (the meta.json inside it). The file before is moved to
@@ -39,6 +54,8 @@
 #
 # PSINET_RUN, as in tools/accounts.sh, is put in front of the command that
 # starts cargo: a machine whose builds go through a queue names it there.
+# PSINET_CARGO, as in tools/build.sh, is the cargo command the client
+# plugin is built with (the default: `cargo +<the pin's channel>`).
 set -u
 export GIT_OPTIONAL_LOCKS=0
 here=$(cd "$(dirname "$0")" && pwd -P)
@@ -73,6 +90,7 @@ in_file() { # <NAME>: the line NAME=<value> of local.env
         print substr($0, length(n) + 1); exit }' "$top/local.env"
 }
 run=${PSINET_RUN:-$(in_file PSINET_RUN)}
+cargo=${PSINET_CARGO:-$(in_file PSINET_CARGO)}
 [ -n "$run" ] || [ -z "$(in_file PSINET_CARGO)" ] ||
     refuse "local.env names PSINET_CARGO and no PSINET_RUN: the packing would start" \
         "cargo outside this machine's queue"
@@ -147,6 +165,57 @@ grep -q "^package-name = \"$name\"$" "$project/$folder/Cargo.toml" ||
     refuse "$source/$folder/Cargo.toml does not name the package $name" \
         "(package-name = \"$name\" under [package.metadata.psibase])"
 
+# The client plugin, where the folder holds one. The top of this file says
+# what is done and why.
+plugin=$project/client-plugin
+site_file=
+plugin_sum=
+if [ -f "$plugin/Cargo.toml" ]; then
+    src=$top/out/src/$pin
+    [ -f "$plugin/Cargo.lock" ] ||
+        refuse "$source/client-plugin holds no Cargo.lock: its outside crates are held by one"
+    set -- "$src/packages/system/Cargo.lock" "$src/packages/user/Cargo.lock"
+    for one in "$src"/packages/*/*/client-plugin/Cargo.lock; do
+        [ ! -f "$one" ] || set -- "$@" "$one"
+    done
+    sh "$here/check-lock.sh" "$plugin/Cargo.lock" "$@" ||
+        refuse "the Cargo.lock of $source/client-plugin names a crate from outside that no" \
+            "lock of psibase's own names at the pin"
+    module=$(sed -n 's/^name = "\([^"]*\)"$/\1/p' "$plugin/Cargo.toml" | head -n 1 | tr - _)
+    [ -n "$module" ] || refuse "$source/client-plugin/Cargo.toml names no crate"
+    if [ -z "$cargo" ]; then
+        channel=$(git -C "$top/psibase" show "$pin:packages/rust-toolchain.toml" \
+            2> /dev/null | awk -F'"' '$1 ~ /^channel/ { print $2; exit }')
+        cargo=cargo${channel:+ +$channel}
+    fi
+    need "${cargo%% *}" "it builds the client plugin"
+    say "$account: building the client plugin ($source/client-plugin) with '$cargo'"
+    (cd "$plugin" && $cargo build -r --locked --target wasm32-unknown-unknown \
+        --target-dir "$target/plugins") ||
+        refuse "the client plugin of $source was not built. What cargo said is above"
+    built_plugin=$target/plugins/wasm32-unknown-unknown/release/$module.wasm
+    [ -f "$built_plugin" ] || refuse "cargo ended well and $built_plugin is not there"
+    git -C "$top" cat-file blob "$tree_now:client-plugin/Cargo.lock" |
+        cmp -s - "$plugin/Cargo.lock" ||
+        refuse "the build left another Cargo.lock in the copy than the committed one" \
+            "($plugin/Cargo.lock). Nothing was packed"
+    if [ -e "$plugin/dist" ]; then
+        # Moved aside, never removed: what an earlier run put there is not
+        # taken for what this run built.
+        dist_before=$top/out/packages.before/$name.dist.$(date +%Y%m%d-%H%M%S).$$
+        mkdir -p "$top/out/packages.before" || refuse "could not make out/packages.before"
+        mv "$plugin/dist" "$dist_before" ||
+            refuse "could not move the folder an earlier run left ($plugin/dist) aside"
+    fi
+    mkdir -p "$plugin/dist/client" &&
+        cp "$built_plugin" "$plugin/dist/client/client-plugin.wasm" ||
+        refuse "could not put the client plugin in $plugin/dist/client"
+    plugin_sum=$(sum "$built_plugin")
+    site_file=site/$account/client/client-plugin.wasm.br
+    say "$account: the client plugin is $(wc -c < "$built_plugin" | tr -d ' ') bytes," \
+        "sha256 $plugin_sum"
+fi
+
 say "$account: packing $name with the pin's cargo-psibase, in the copy of $source as" \
     "$built_at holds it${run:+ (through '$run')}"
 (cd "$project/$folder" && CARGO_PSIBASE_PSITEST=$tester CARGO_PSIBASE_PSIBASE=$tool \
@@ -162,6 +231,11 @@ packed=$target/services/wasm32-wasip1/release/packages/$name.psi
 meta=$(unzip -p "$packed" meta.json) || refuse "$packed holds no meta.json"
 echo "$meta" | grep -q "\"name\":\"$name\"" ||
     refuse "the package that was made is not called $name. It says: $meta"
+if [ -n "$site_file" ]; then
+    unzip -Z1 "$packed" | grep -q -x -F "$site_file" ||
+        refuse "the package that was made does not hold $site_file: the client plugin of" \
+            "$source/client-plugin is not in it. Nothing was put in place"
+fi
 
 out=$top/out/packages
 mkdir -p "$out" || refuse "could not make $out"
@@ -178,6 +252,8 @@ cp "$packed" "$out/$name.psi.part" || refuse "could not copy the package to $out
     echo "against $pin"
     echo "made-by cargo-psibase package (rust/cargo-psibase) of $pin"
     echo "sha256 $(sum "$out/$name.psi.part")  $name.psi"
+    [ -z "$site_file" ] ||
+        echo "plugin $plugin_sum  $site_file (the sha256 of the module, not compressed)"
     echo "meta $meta"
 } > "$out/$name.from.part" || refuse "could not write $out/$name.from.part"
 if [ -e "$out/$name.psi" ]; then

@@ -71,7 +71,7 @@ and which `sh tools/test-safe-remove.sh` tries on made-up folders.
 | `tools/fetch.sh` | fetches the files of `psinet.lock` and checks each before it is used |
 | `tools/image.sh` | makes an image of a test chain, and starts a chain from an image |
 | `tools/check-lock.sh` | holds a `Cargo.lock` within others: no outside crate they do not name |
-| `tools/package.sh` | makes an account of psinet's own tree into a package, for a boot |
+| `tools/package.sh` | makes an account of psinet's own tree into a package, for a boot: its service and, where it has one, its client plugin |
 | `tools/set-folder.py` | makes psinet's set folder: the base's packages, `Fuel`, a set of its own |
 | `tools/demo-fuel.sh` | shows `fuel` billing on the chain from an image, and keeps the record |
 | `tools/test-safe-remove.sh` | tries the one removal the scripts have, on made-up folders |
@@ -122,6 +122,10 @@ target folders are `out/target/<commit>/` and the CMake build directory is
 - `psinode-rs`, the node program: it runs a chain and serves it.
 - `psibase`, the command-line tool: it boots a chain and installs packages on it.
 - `psicl`, the terminal client: a person's sign-in, keys and apps against a running chain.
+  **On psinet a terminal is run with `PSICL_FUEL_APP` set to nothing**: `psicl` asks the
+  client plugin of the app that variable names (`vserver` when it is not set) what to add
+  before each transaction is signed, and on psinet `vserver` bills nobody ("`fuel`'s client
+  plugin, and the terminal", below).
 - `psinode-rs-create-snapshot` and `psinode-rs-load-snapshot`, the two image programs, of the
   node's own package: one writes the newest signed state of a stopped node's database to a
   file, the other makes a database from such a file.
@@ -399,9 +403,9 @@ after a refusal `run-lines.sh` finds no file to run.
 psibase's billing service is the account `vserver` (its package VirtualServer). psinet's is
 the account `fuel`: the same service, copied into `fuel/` with the account's name turned (the
 service macro, the three address helpers, the names of the events' tables). `fuel/FROM.md`
-names the commit it was copied from and lists every change, a line each. It has no page, no
-client plugin, no terminal view and no tests of its own yet, and it does not follow the pin
-by itself.
+names the commit it was copied from and lists every change, a line each. It has a small
+client plugin of psinet's own (below), no page, no terminal view and none of the source's
+tests, and it does not follow the pin by itself.
 
 It is billed through Transact's two calls, as any billing service is: Transact reads who
 bills from one row (`transact.getBillingService`), calls that account's `startTransaction`
@@ -494,7 +498,7 @@ other packages under the boot's own authority.
 
 ```sh
 sh tools/accounts.sh fuel                    # out/accounts/fuel/
-sh tools/package.sh fuel                     # out/packages/Fuel.psi, by the pin's cargo-psibase
+sh tools/package.sh fuel                     # out/packages/Fuel.psi: the plugin, then the package
 python3 -I tools/set-folder.py out/cache/<pin>/share/psibase/packages    # out/set/
 sh tools/boot.sh --with out/cache/<pin>/share/psibase/packages/AuthAny.psi --set-folder ProdDefault
 sh tools/demo-fuel.sh c                      # stage C: who bills, with no line sent
@@ -533,6 +537,33 @@ the name `ProdDefault` from psinet's set folder, after stage C): it held, with t
 the run above. So a chain booted from the set folder needs no line for `fuel`, and then the
 acts of stage B in their order: the token by `psi`, half to the producer, `init_billing`,
 fuel bought, the switch.
+
+### `fuel`'s client plugin, and the terminal
+
+`fuel/client-plugin/` is the module a client loads from
+`https://fuel.<network>/client/client-plugin.wasm`: psinet's own, one source file, laid out as
+psibase's own billing plugin is (a workspace and a lock of its own, for
+`wasm32-unknown-unknown`). Three methods: `init_billing(fee_receiver, token)` and
+`enable_billing()`, each one action of `fuel` in a transaction of its own, sent by whoever is
+signed in, for the app's own view only (in a terminal, `psicl call fuel <method>` asks as that
+view); and `billing()`, a read of where billing stands. The service takes the two acts from the
+account `fuel` alone, so they come to something only for whoever is signed in as `fuel`.
+
+It reaches a chain in the package: `tools/package.sh fuel` builds it, puts it where the
+service crate's `data` line takes the account's site from, and refuses the package unless it
+then holds `site/fuel/client/client-plugin.wasm.br`. It is not a part named in `fuel/app.toml`
+(psibase's app build refuses an app that names a client plugin at this pin), so the folder a
+deploy takes holds none.
+
+**It has no `top_up`, and a terminal on psinet names no fuel app.** Before a transaction is
+signed `psicl` asks the client plugin of one app, `top_up(tx)`, what to put in front of it to
+keep the payer's fuel up; the app is the one `PSICL_FUEL_APP` names, `vserver` when the
+variable is not set, nobody when it is empty (read in `rust/psicl/src/driver.rs` and
+`rust/psibase_broker/src/broker.rs` of the pin). Filling a user's fuel is a transfer, a
+transfer is added by the wallet's plugin, and at this pin that plugin refills for the app
+`vserver` and no other. So `fuel`'s plugin cannot keep anybody's fuel up and does not say that
+it does, and asking `vserver` on a chain it does not bill would be asking the wrong service:
+**set `PSICL_FUEL_APP=` (empty) for every `psicl` on psinet.** No `psicl` was run here.
 
 ## An image, for tests
 
