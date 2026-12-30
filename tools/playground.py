@@ -30,6 +30,7 @@ SDK_TOOL = OUT / "sdk" / f"{SDK_NAME}-macos-arm64" / "psidk"
 PACKAGES = OUT / "playground"
 BUILD = OUT / "playground-build.json"
 LIVE = OUT / "playground-live.json"
+deps = runpy.run_path(str(ROOT/"tools/app-deps.py"))
 pack = runpy.run_path(str(ROOT/"tools/app_package.py"))["build_package"]
 
 
@@ -62,15 +63,31 @@ def digest(data):
 def recipe():
     # Validation, documentation and host configuration changes do not
     # invalidate the app compiler cache. Tests and provider checks run again.
-    return {f: digest(Path(f).read_bytes()) for f in (
-        "psinet.lock", "tools/accounts.sh", "tools/app_package.py")}
+    return {f: digest((ROOT/f).read_bytes()) for f in (
+        "psinet.lock", "platform.lock", "tools/accounts.sh", "tools/app-deps.py", "tools/check-rust-services.py", "tools/app_package.py")}
+
+
+def prepare_providers(apps, links):
+    # Only build/run may fetch. Never pass a location from a lock to Git.
+    projects = [ROOT/app["source"] for app in apps]
+    missing = deps["missing"](ROOT, projects, SDK.parent.parent/"providers", links)
+    for repo, revision in missing:
+        if not (repo/".git").exists():
+            path = str(repo.relative_to(ROOT))
+            require(path in links, f"missing provider gitlink {path}")
+            run("git", "submodule", "update", "--init", "--depth", "1", "--", path)
+            require(git("-C", repo, "rev-parse", "HEAD") == links[path], f"wrong pin for {path}")
+        if not deps["available"](repo, revision):
+            run("git", "--no-replace-objects", "-C", repo, "fetch", "--no-tags",
+                "--no-recurse-submodules", "--depth=1", "origin", revision)
+            require(deps["available"](repo, revision), f"missing provider commit {revision}")
+            run("git", "-C", repo, "update-ref", "refs/psinet/providers/"+revision, revision)
 
 
 def inputs(prepare):
     require(not git("status", "--porcelain", "--ignore-submodules=none"),
             "start with a clean checkout, including submodules")
     formula = tomllib.loads(Path("formula.toml").read_text())
-    runpy.run_path(str(ROOT/"tools/check-versions.py"))["check"]()
     apps = [a for a in formula["account"] if a["source"].startswith("apps/")]
     listings = [r for r in formula["base"] if "source" in r]
     declared = formula["account"] + formula["catalog"]["account"] + listings + formula["native"]
@@ -102,6 +119,12 @@ def inputs(prepare):
     for path, commit in modules.items():
         require((Path(path)/".git").exists() and git("-C", path, "rev-parse", "HEAD") == commit
                 and not git("-C", path, "status", "--porcelain"), f"{path} is not clean at {commit}")
+    runpy.run_path(str(ROOT/"tools/check-versions.py"))["check"]()
+    if prepare:
+        prepare_providers(apps, links)
+    # The SDK app service graph is checked on verified mounts before
+    # compilation. The receipt also pins the checker and the exact inputs.
+    runpy.run_path(str(ROOT/"tools/check-rust-services.py"))["check"](["fuel"])
     return apps, pin
 
 
@@ -199,9 +222,23 @@ def build_apps(apps, jobs, rebuild):
         list(pool.map(build_one, pending))
 
 
+def resolved_source(app):
+    # check_files pins the entire emitted source tree to the build receipt.
+    source = OUT/"accounts"/app["account"]/"source"
+    original = ROOT/app["source"]
+    deps["check_platform_output"](original, source, ROOT/"platform.lock")
+    for file in [original/"app.toml", original/"tests/suite.json", *deps["locks"](original)]:
+        copy = source/file.relative_to(original)
+        require(copy.is_file() and copy.read_bytes() == file.read_bytes(), f"stale source for {file}")
+        if file.name == "dependencies.lock":
+            for mount in deps["packages"](copy.parent):
+                require(not (copy.parent/mount).exists(), f"embedded {mount} for {file}")
+    return source
+
+
 def suite(app):
     name = app["account"]
-    source = Path(app["source"])
+    source = resolved_source(app)
     require((source/"tests/suite.json").is_file(), f"missing suite for {name}")
     data = json.loads(run(SDK, "test", source, "--all", "--json", stdout=subprocess.PIPE).stdout)
     require(data["total"] and data["passed"] == data["total"]
@@ -272,10 +309,42 @@ def network_packages(pin, build):
     return result
 
 
+def put_schema(target, account, schema):
+    require(schema["service"] == account, f"wrong schema for {account}")
+    path = target/(account+".json")
+    require(not path.exists() or read(path) == schema, f"conflicting schemas for {account}")
+    path.write_text(json.dumps(schema))
+
+
+def collect_schemas(target, package, selected):
+    for path in package.namelist():
+        match = re.fullmatch(r"service/([a-z0-9-]+)(?:/([1-9][0-9]{0,2}))?\.json", path)
+        if not match:
+            continue
+        account, suffix = match.groups()
+        service = account+("+"+suffix if suffix else "")
+        if service in selected:
+            require(not suffix or int(suffix) <= 255, f"wrong suffix in {path}")
+            schema = json.loads(package.read(path)).get("schema")
+            require(schema, f"missing schema in {path}")
+            put_schema(target, service, schema)
+
+
 def validate(apps, pin, packages, assembled=False):
-    # Compare the consumer with the providers that will actually run. The
-    # SDK's own catalog is a different snapshot, including for Transact.
+    # Resolve first, then collect schemas for the declared dependency set.
+    # No SDK snapshot or consumer-supplied contract may stand in for the target.
     receipts = {}
+    sources = {}
+    selected = set()
+    for app in apps:
+        name = app["account"]
+        receipts[name] = {"commit": app["pin"], "files": check_files(app), "formula": app}
+        receipts[name].update({p.name: digest(p.read_bytes()) for p in artifacts(name)})
+        sources[name] = source = resolved_source(app)
+        for project in (source, source/"providers"):
+            lock = project/"dependencies.lock"
+            if lock.is_file():
+                selected.update(read(lock).get("interfaces", {}))
     base = (OUT/"set" if assembled else OUT/"cache"/pin)/"share/psibase/packages"
     with tempfile.TemporaryDirectory(dir=OUT, prefix="playground-") as work:
         target = Path(work)
@@ -300,36 +369,21 @@ def validate(apps, pin, packages, assembled=False):
             entry = entries[package_name]
             pending.extend(d["name"] for d in entry["depends"])
             with zipfile.ZipFile(base/entry["file"]) as package:
-                for path in package.namelist():
-                    match = re.fullmatch(r"service/([a-z0-9-]+)(?:/([0-9]+))?\.json", path)
-                    if not match:
-                        continue
-                    service = match[1] + ("+" + match[2] if match[2] else "")
-                    schema = json.loads(package.read(path)).get("schema")
-                    if schema:
-                        require(schema["service"] == service, f"unexpected service in {path}")
-                        (target/(service + ".json")).write_text(json.dumps(schema))
-        # Home has no service. Include the deployed billing provider's service schema.
-        if not assembled and "Fuel" in packages:
-            with zipfile.ZipFile(OUT/"packages/Fuel.psi") as package:
-                schema = json.loads(package.read("service/fuel.json"))["schema"]
-                require(schema["service"] == "fuel", "wrong billing schema")
-                (target/"fuel.json").write_text(json.dumps(schema))
+                collect_schemas(target, package, selected)
+        if not assembled:
+            # Before assembly, check the archives that will be added to
+            # ProdDefault. Afterwards its actual dependency closure is final.
+            additions = [PACKAGES/(app["account"]+".psi") for app in apps]
+            if "Fuel" in packages:
+                additions.append(OUT/"packages/Fuel.psi")
+            for archive in additions:
+                with zipfile.ZipFile(archive) as package:
+                    collect_schemas(target, package, selected)
+        missing = selected - {p.stem for p in target.glob("*.json")}
+        require(not missing, f"missing deployed schemas: {sorted(missing)}")
         for app in apps:
             name = app["account"]
-            receipts[name] = {"commit": app["pin"], "files": check_files(app)}
-            receipts[name]["formula"] = app
-            receipts[name].update({p.name: digest(p.read_bytes()) for p in artifacts(name)})
-            build = OUT/"accounts"/name
-            for code, suffix in read(build/"psibase.json").get("code", {}).items():
-                if suffix != "":
-                    continue
-                schema = read((build/code).with_suffix(".schema.json"))
-                require(schema["service"] == name, f"wrong schema for {name}")
-                (target/(name+".json")).write_text(json.dumps(schema))
-        for app in apps:
-            name = app["account"]
-            source = Path(app["source"])
+            source = sources[name]
             result = receipts[name]
             # The main lock covers SDK imports. Optional additional locks
             # pin methods introduced by companion apps or a newer platform.
@@ -342,8 +396,10 @@ def validate(apps, pin, packages, assembled=False):
                     sys.stderr.buffer.write(report.stdout)
                     raise SystemExit(f"dependency mismatch for {project}")
                 data = json.loads(report.stdout)
-                require(data["ok"], f"dependency mismatch for {project}")
-                result[str(project)] = {r["account"]: r["status"] for r in data["rows"]}
+                rows = {r["account"]: r["status"] for r in data["rows"]}
+                expected = set(read(project/"dependencies.lock").get("interfaces", {}))
+                require(data["ok"] and expected <= rows.keys(), f"dependency mismatch for {project}")
+                result[str(Path(app["source"])/project.relative_to(source))] = rows
     return receipts
 
 
@@ -528,9 +584,9 @@ def verify(apps, report, pin):
             0 <= book["indexed"]["done"] <= book["indexed"]["handed"],
             "unexpected Exchange configuration or index counts")
     check_relays(pin)
-    response = json.loads(request("oply", "/graphql", b'{inspect(session:"")}'))
+    response = json.loads(request("oply", "/graphql", b'{inspect(session:""){network sandbox}}'))
     require("data" in response, f"Coinopoly inspect failed: {response}")
-    game = json.loads(response["data"]["inspect"])
+    game = response["data"]["inspect"]
     require(game["network"].lower() == network and game["sandbox"] is False,
             "Coinopoly did not bind to the running chain")
     return network
@@ -749,8 +805,14 @@ def main():
                         help="run builds, tests, boots the full set and verifies it")
     parser.add_argument("--rebuild", action="store_true", help="ignore previous app build receipts")
     parser.add_argument("--jobs", type=int, choices=(1, 2), default=2, help="concurrent app builds")
+    parser.add_argument("--platform-source", type=Path,
+                        help="offline folder of platforms keyed by CID, for build or run")
     args = parser.parse_args()
     action = args.action
+    cache = Path(os.environ.get("PSIDK_DEPENDENCY_CACHE", OUT/"sdk-work/dependency-cache")).absolute()
+    os.environ["PSIDK_DEPENDENCY_CACHE"] = str(cache)
+    source = args.platform_source or Path(os.environ.get("PSINET_PLATFORM_SOURCE", SDK.parent.parent/"providers"))
+    os.environ["PSINET_PLATFORM_SOURCE"] = str(source.absolute())
     started = time.monotonic()
     os.chdir(ROOT)
     os.umask(0o077)
@@ -767,6 +829,9 @@ def main():
         require(len(os.fsencode(SOCKET)) < 104, "clone in a shorter path for the macOS Unix socket")
         require(not SOCKET.parent.exists() and not (OUT/"boot.log").exists(),
                 "a chain already exists here. Use verify or a fresh checkout")
+    platform = deps["read_platform"](ROOT/"platform.lock")
+    if build:
+        deps["platform_location"](platform, cache, Path(os.environ["PSINET_PLATFORM_SOURCE"]))
     apps, pin = inputs(build)
     if not build:
         require(BUILD.is_file(), "run the build and tests first")

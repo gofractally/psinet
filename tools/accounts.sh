@@ -278,6 +278,7 @@ from_own() { # <account> <folder of psinet> <the folder to make>
             "which). A folder of psinet's own tree is built only as a commit holds it"
     git -C "$top" cat-file -e "$own_tree:app.toml" 2> /dev/null ||
         refuse "$1: $2/ holds no app.toml in psinet's commit: psibase's app build reads one"
+    python3 -I "$here/check-rust-services.py" "$top/$2" || refuse "$1: service dependency check failed"
     staged=$top/out/own/$pin/$1-$own_tree
     if [ ! -d "$staged" ]; then
         [ ! -e "$staged.part" ] ||
@@ -365,18 +366,30 @@ from_sdk() { # <account> <submodule> <its pin> <the folder to make>
             refuse "$1: $2 holds no psibase.json, and its app.toml is not of the" \
                 "account $1 (it names '${named:-no account}')"
     fi
-    mkdir -p "$sdk_work/tmp" "$sdk_work/cache" || refuse "could not make $sdk_work"
-    export TMPDIR="$sdk_work/tmp" WASM_TOOLKIT_CACHE_DIR="$sdk_work/cache"
+    [ -f "$top/platform.lock" ] || refuse "$1: missing Psinet platform.lock"
+    platform_id=$(sum "$top/platform.lock")
+    export PSIDK_DEPENDENCY_CACHE="${PSIDK_DEPENDENCY_CACHE:-$top/out/sdk-work/dependency-cache}"
+    export TMPDIR="$sdk_work/tmp" WASM_TOOLKIT_CACHE_DIR="$sdk_work/cache/$platform_id"
+    mkdir -p "$TMPDIR" "$WASM_TOOLKIT_CACHE_DIR" || refuse "could not make $sdk_work"
     if [ ! -d "$sdk_work/sdk" ]; then
         say "$1: installing the SDK from the packs of out/fetched/ (no network)"
         closed "$sdk_work" "$sdk_tool" install --offline "$sdk_packs" --sdk all \
             --dest "$sdk_work/sdk" || refuse "$1: psidk did not install its SDK from $sdk_packs"
     fi
+    # Even a Cargo app with no provider imports needs the selected platform.
+    # Only the tiny lock is staged. Rlibs stay in PSIDK_DEPENDENCY_CACHE.
+    resolved="$sdk_work/resolved/$(basename "$2")-$3-$$"
+    mkdir -p "$sdk_work/resolved" || refuse "could not create the staging area"
+    closed "$sdk_work" python3 -I "$here/app-deps.py" "$copy" \
+        --cache "$sdk_work/providers" --psidk "$sdk_work/sdk/psidk" --out "$resolved" \
+        --platform-lock "$top/platform.lock" --platform-source "${PSINET_PLATFORM_SOURCE:-$sdk_work/providers}" ||
+        refuse "$1: could not resolve pinned platform and app dependencies"
+    copy=$resolved
     say "$1: psidk build of $2 at $3 (network closed; --sandbox -j 3)"
     closed "$4" "$sdk_work/sdk/psidk" build "$copy" --out "$4" --sandbox -j 3 ||
         refuse "$1: psidk did not build $2 at $3. What it said is above;" \
             "nothing else is tried"
-    made="the SDK tool $sdk_name (psinet.lock), network closed, --sandbox -j 3"
+    made="the SDK tool $sdk_name (psinet.lock), platform.lock sha256 $platform_id, network closed, --sandbox -j 3"
 }
 
 # ---- the accounts, in the order of the formula ------------------------------

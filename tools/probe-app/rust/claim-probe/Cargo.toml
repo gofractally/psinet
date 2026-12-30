@@ -1,0 +1,17 @@
+[package]
+name = "claim-probe"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+claim-wire = { path = "../claim-wire" }
+psio = "*"
+psibase = "*"
+psibase_service = "*"
+psibase_macros = "*"
+serde = "*"

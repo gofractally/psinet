@@ -31,7 +31,8 @@ class Versions(unittest.TestCase):
     def git(self, *args):
         return subprocess.check_output(
             ["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
-             "-c", "commit.gpgSign=false", "-c", "core.hooksPath=/dev/null", *args],
+             "-c", "commit.gpgSign=false", "-c", "advice.addEmbeddedRepo=false",
+             "-c", "core.hooksPath=/dev/null", *args],
             cwd=self.root, text=True).strip()
 
     def commit(self, text, path="formula.toml"):
@@ -54,6 +55,33 @@ class Versions(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "@example"):
             self.check()
         self.commit(row("b", "0.1.1") + row("c", account="other"))
+        self.check()
+
+    def test_platform_only_change_requires_upgrade(self):
+        self.commit(row())
+        base = self.commit('{"handle":"first"}', "platform.lock")
+        self.commit('{"handle":"second"}', "platform.lock")
+        with self.assertRaisesRegex(SystemExit, "platform.lock changed"):
+            self.check(base)
+        self.commit(row(version="0.1.1"))
+        self.check()
+        (self.root/"platform.lock").write_text('{ "handle" : "second" }')
+        self.check()
+        (self.root/"platform.lock").unlink()
+        with self.assertRaisesRegex(SystemExit, "missing platform.lock"):
+            self.check()
+
+    def test_web_only_project_is_independent_of_platform(self):
+        self.commit(row())
+        module = self.root/"apps/example"
+        module.mkdir(parents=True)
+        self.git("-C", str(module), "init", "-q")
+        (module/"pside.lock").write_text('{"profile":"pside-web"}')
+        self.git("-C", str(module), "add", "pside.lock")
+        self.git("-C", str(module), "commit", "-qm", "web")
+        pin = self.git("-C", str(module), "rev-parse", "HEAD")
+        self.commit(row(version="0.1.1").replace("a"*40, pin))
+        (self.root/"platform.lock").write_text('{"handle":"new"}')
         self.check()
 
     def test_numeric_order_and_unchanged_pin(self):

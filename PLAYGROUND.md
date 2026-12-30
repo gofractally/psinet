@@ -8,8 +8,15 @@ network sandbox. The stock boot script requires a development CA with `ca.pem` a
 ```sh
 git clone https://github.com/gofractally/psinet.git
 cd psinet
-python3 -I tools/playground.py run
+python3 -I tools/playground.py run --platform-source /path/to/platforms
 ```
+
+The folder you pass contains the directory named by the Files CID in
+`platform.lock`. Obtain it with the matching development kit. Playground keeps
+the verified libraries in `out/sdk-work/dependency-cache/platforms-v1` by
+default. You can set `PSIDK_DEPENDENCY_CACHE` to share a preloaded cache.
+After the first install, leave out `--platform-source`. The platform is never
+downloaded by this tool. See [offline setup](tools/PROVIDERS.md#platform-selection).
 
 Open [App Store under Home](https://home.playground18.localhost:8793/@appstore/),
 [Exchange](https://home.playground18.localhost:8793/@ex/),
@@ -176,12 +183,35 @@ The lobby check opens the public room from Coinopoly, reloads it at its direct
 address and checks Files before and after. It never posts or sets up a private
 Chat identity. The catalog check decodes every screenshot on its listing page.
 
+## Rust service inputs
+
+Run `python3 -I tools/check-rust-services.py` with the app submodules populated.
+The build checks production Rust services, queries, indexers, validators
+and their local dependencies for JSON parsing through `serde_json`. Use
+typed PSSZ for internal records and messages. JSON parsers add code and
+single-threaded work, and can introduce floating-point instructions in
+proof programs. Keep external JSON codecs at the client boundary.
+
+The released SDK checks the entire Cargo manifest for Tickets and Coinopoly.
+Those two pinned manifests retain unused declarations. Source use fails
+the check. Remove both exceptions when the SDK accepts the updated manifests.
+This check does not inspect precompiled third-party libraries or test code.
+
 ## Proof memory
 
 Psinet allows 32 Wasm pages (2 MiB) for proof execution. Transact creates
 the native limits at the end of boot. Fuel then changes only the default
 8-page proof field. Existing custom limits and ordinary execution settings
 are preserved. Verify the result with `{proofPages}` on Fuel's GraphQL endpoint.
+
+This is a Psinet consensus choice. The deployed Playground services did not
+require the increase. In the pinned Rust node, the original Ethereum verifier
+declared 18 initial pages. An isolated build changing only the witness reader
+to typed PSSZ declared 17 pages and passed all 20 proof fixtures at 32 pages.
+Eight pages cannot instantiate either module. The 32-page cap leaves working
+space for proofs without changing the ordinary service or gas limits. A
+larger cap alone cannot make a floating-point module admissible. Changing
+the cap on a live network requires the network's normal upgrade process.
 
 When upgrading from a Fuel version without `proofLimit`, the installer
 transaction already uses the old service for billing. Deploy the exact Fuel
@@ -210,8 +240,10 @@ the market and index queries without placing orders. The catalog smoke test chec
 using GitHub credentials or signing Git commits. Activity reads the signed-in
 browser's transaction log after consent. The browser test declines, retries
 and grants access. Relays start without peers, external feeds or checkpoints.
-The Ethereum status page is available. Its verifier remains disabled because
-the pinned node rejects the module's `f64` type in proof code, even at 32 pages.
+The Ethereum status page is available. Its verifier remains disabled. The
+binary proof module passed the isolated fixture checks above. Granting
+`isVerify` and choosing a trusted checkpoint are separate operator decisions.
+The new wire format needs a matching proof producer and fresh state.
 The Psibase relay uses the platform's matching services, verifier and clients.
 Only its listing and artwork come from the standalone app.
 Veil is unlisted because this App Store does not accept its category. The checks cover

@@ -1,4 +1,5 @@
 use crate::{
+    history::{self, Feed},
     math_utils::ppm_to_pct,
     resource_type::ResourceType,
     tables::disk::{self, Disk},
@@ -18,51 +19,34 @@ use psibase::{
         transact::ServiceMethod,
         virtual_server::{DiskParams, StorageCost},
     },
-    AccountNumber, EventQuery, MethodNumber, Table, TableQuery,
+    AccountNumber, BlockTime, MethodNumber, Table, TableQuery,
 };
 use psio::graphql::Connection;
-use serde::Deserialize;
-use serde_aux::field_attributes::deserialize_number_from_string;
 
 /// What one transaction cost an account that has its billing kept in the
 /// history (`set_billing_events`), and what it did to the account's disk.
-#[derive(Deserialize)]
+#[derive(psio::JsonText)]
 pub struct BilledEvent {
     account: AccountNumber,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     reserve: u8,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     net_bytes: u64,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     cpu_ns: u64,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     disk_bytes: i64,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     net_cost: u64,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     cpu_cost: u64,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     disk_cost: i64,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     cost: i64,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     credit: u64,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     disk_added: u64,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     disk_removed: u64,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     write_only_bytes: u64,
     /// 1: the transaction did something to the account's disk.
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     disk_moved: u8,
     /// What it did, the account's disk after it, the block and its time
-    /// (`DiskRecord`): as the history gives a record, an object or its
-    /// JSON text.
-    disk: serde_json::Value,
-    /// The record's number in the history: the cursor of `diskHistory`.
-    #[serde(default, deserialize_with = "deserialize_number_from_string")]
+    disk: psibase::services::virtual_server::DiskRecord,
     id: u64,
+    emitted_block: Option<u32>,
+    emitted_time: Option<BlockTime>,
 }
 
 fn signed_decimal(units: i64) -> String {
@@ -78,21 +62,11 @@ fn signed_decimal(units: i64) -> String {
 }
 
 impl BilledEvent {
-    /// A figure of the record's `disk`.
-    fn disk(&self, name: &str) -> u64 {
-        let parsed;
-        let disk = match self.disk.as_str() {
-            Some(text) => {
-                parsed = serde_json::from_str::<serde_json::Value>(text).unwrap_or_default();
-                &parsed
-            }
-            None => &self.disk,
-        };
-        let figure = &disk[name];
-        figure
-            .as_u64()
-            .or_else(|| figure.as_str()?.parse().ok())
-            .unwrap_or(0)
+    fn check_account(&self, account: AccountNumber) -> Result<(), String> {
+        if self.account != account {
+            return Err("unexpected account in billing history".into());
+        }
+        Ok(())
     }
 }
 
@@ -204,90 +178,90 @@ impl BilledEvent {
 
     /// That block's time, in seconds since 1970.
     pub fn time(&self) -> u32 {
-        self.disk("time_sec") as u32
+        self.disk.time_sec
     }
 
     /// WHAT IT DID TO THE ACCOUNT'S DISK, in billed bytes. Used from its
     /// reserved disk, at no cost.
     pub fn disk_from_reserve(&self) -> u64 {
-        self.disk("from_reserve")
+        self.disk.from_reserve
     }
 
     /// Used beyond its reserved disk: bought from the market.
     pub fn disk_from_market(&self) -> u64 {
-        self.disk("from_market")
+        self.disk.from_market
     }
 
     /// Reserved (`buy_disk`): bought from the market.
     pub fn disk_bought(&self) -> u64 {
-        self.disk("bought")
+        self.disk.bought
     }
 
     /// Given back to the market (`sell_disk`).
     pub fn disk_sold(&self) -> u64 {
-        self.disk("sold")
+        self.disk.sold
     }
 
     /// Freed into its reserved disk.
     pub fn disk_freed(&self) -> u64 {
-        self.disk("freed")
+        self.disk.freed
     }
 
     /// Removed beyond what the account had paid for: gone to the pool of
     /// freed bytes.
     pub fn disk_pooled(&self) -> u64 {
-        self.disk("pooled")
+        self.disk.pooled
     }
 
     /// Made its reserved disk from the pool, at the transaction's start.
     pub fn disk_redeemed(&self) -> u64 {
-        self.disk("redeemed")
+        self.disk.redeemed
     }
 
     /// What the bytes from the market cost on the curve.
     pub fn disk_curve(&self) -> String {
-        signed_decimal(self.disk("curve") as i64)
+        signed_decimal(self.disk.curve as i64)
     }
 
     pub fn disk_curve_units(&self) -> String {
-        self.disk("curve").to_string()
+        self.disk.curve.to_string()
     }
 
     /// The surge fee on them.
     pub fn disk_surge(&self) -> String {
-        signed_decimal(self.disk("surge") as i64)
+        signed_decimal(self.disk.surge as i64)
     }
 
     pub fn disk_surge_units(&self) -> String {
-        self.disk("surge").to_string()
+        self.disk.surge.to_string()
     }
 
     /// THE ACCOUNT'S DISK AFTER IT: bytes reserved.
     pub fn reserved(&self) -> u64 {
-        self.disk("reserved")
+        self.disk.reserved
     }
 
     /// Bytes paid for.
     pub fn paid(&self) -> u64 {
-        self.disk("paid")
+        self.disk.paid
     }
 
     /// The cost basis of the reservation.
     pub fn cost_basis(&self) -> String {
-        signed_decimal(self.disk("cost_basis") as i64)
+        signed_decimal(self.disk.cost_basis as i64)
     }
 
     pub fn cost_basis_units(&self) -> String {
-        self.disk("cost_basis").to_string()
+        self.disk.cost_basis.to_string()
     }
 
     /// The cost in use.
     pub fn cost_in_use(&self) -> String {
-        signed_decimal(self.disk("cost_in_use") as i64)
+        signed_decimal(self.disk.cost_in_use as i64)
     }
 
     pub fn cost_in_use_units(&self) -> String {
-        self.disk("cost_in_use").to_string()
+        self.disk.cost_in_use.to_string()
     }
 }
 
@@ -307,7 +281,7 @@ pub struct DiskRecord {
 impl DiskRecord {
     /// The block it was in.
     pub fn block(&self) -> u32 {
-        self.record.disk("block_num") as u32
+        self.record.disk.block_num
     }
 }
 
@@ -321,42 +295,29 @@ fn amount(value: u64) -> Decimal {
 
 /// The state of the network's resources, every 10 blocks. Disk figures
 /// are billed bytes; prices of disk are per MB (1,000,000 bytes).
-#[derive(Deserialize)]
+#[derive(psio::JsonText)]
 pub struct BlockUsageEvent {
-    #[serde(deserialize_with = "deserialize_number_from_string")]
+    id: u64,
+    emitted_block: Option<u32>,
+    emitted_time: Option<BlockTime>,
     block_num: u32,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     time_sec: u32,
     // The amount of network usage in the block in ppm (parts per million) of total capacity
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     net_usage_ppm: u32,
     // The amount of CPU usage in the block in ppm (parts per million) of total capacity
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     cpu_usage_ppm: u32,
     // Disk utilization in ppm (cumulative, not per-block)
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     disk_usage_ppm: u32,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     cpu_price: u64,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     net_price: u64,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     disk_used: u64,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     disk_reserved: u64,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     disk_pool: u64,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     disk_unpaid: u64,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     disk_capacity: u64,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     spot_price: u64,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     surge_fee: u64,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     surge_ppm: u64,
-    #[serde(deserialize_with = "deserialize_number_from_string")]
     disk_index: u64,
 }
 
@@ -654,18 +615,6 @@ impl CandleView {
             index: amount(c.disk_index),
         }
     }
-}
-
-const RECORDS: &str = "\"history.fuel.billed\"";
-
-fn sql<T: serde::de::DeserializeOwned>(
-    query: String,
-    params: Vec<String>,
-) -> Result<Vec<T>, String> {
-    use psibase::ServiceWrapper;
-    let json = psibase::services::r_events::Wrapper::call()
-        .sqlQuery(query, params.into_iter().map(Into::into).collect());
-    serde_json::from_slice(&json).map_err(|e| format!("the event query did not answer rows: {e}"))
 }
 
 /// What a token is called, by the tokens service's rule (its query type
@@ -1109,46 +1058,20 @@ impl Query {
     ) -> Result<Connection<DiskRecord>, String> {
         self.check_user_auth(account)?;
 
-        let cursor = |text: Option<String>, name: &str| -> Result<Option<u64>, String> {
-            text.map(|t| {
-                t.parse::<u64>()
-                    .map_err(|_| format!("'{name}' is not a cursor"))
-            })
-            .transpose()
-        };
-        let (before, after) = (cursor(before, "before")?, cursor(after, "after")?);
-        if first.is_some() && last.is_some() {
-            return Err("Cannot specify both 'first' and 'last'".into());
-        }
-        const MOST: i32 = 1000;
-        let backwards = last.is_some();
-        let count = last.or(first).unwrap_or(MOST).clamp(0, MOST) as usize;
-        let mut condition = "account = ? AND disk_moved > 0".to_string();
-        if let Some(before) = before {
-            condition += &format!(" AND ROWID < {before}");
-        }
-        if let Some(after) = after {
-            condition += &format!(" AND ROWID > {after}");
-        }
-        let mut rows: Vec<BilledEvent> = sql(
-            format!(
-                "SELECT ROWID AS id, * FROM {RECORDS} WHERE {condition} ORDER BY ROWID {} LIMIT {}",
-                if backwards { "DESC" } else { "ASC" },
-                count + 1
-            ),
-            vec![account.to_string()],
-        )?;
-        let more = rows.len() > count;
-        rows.truncate(count);
-        if backwards {
-            rows.reverse();
-        }
-        Ok(Connection::new(
-            rows.into_iter()
-                .map(|row| (row.id.to_string(), DiskRecord { record: row })),
-            if backwards { more } else { after.is_some() },
-            if backwards { before.is_some() } else { more },
-        ))
+        history::page(
+            Feed::Disk(account),
+            first,
+            last,
+            before,
+            after,
+            |row: BilledEvent| {
+                row.check_account(account)?;
+                if row.disk_moved == 0 {
+                    return Err("unexpected record in disk history".into());
+                }
+                Ok((row.id.to_string(), DiskRecord { record: row }))
+            },
+        )
     }
 
     /// What an account pays to give an account it creates enough fuel to act:
@@ -1210,13 +1133,22 @@ impl Query {
     ) -> Result<EventConnection<BilledEvent>, String> {
         self.check_user_auth(account)?;
 
-        EventQuery::new("history.fuel.billed")
-            .condition_with_params("account = ?".to_string(), vec![account.to_string()])
-            .first(first)
-            .last(last)
-            .before(before)
-            .after(after)
-            .pql()
+        history::page(
+            Feed::Billed(account),
+            first,
+            last,
+            before,
+            after,
+            |row: BilledEvent| {
+                row.check_account(account)?;
+                Ok(history::with_block(
+                    row.id,
+                    row.emitted_block,
+                    row.emitted_time,
+                    row,
+                ))
+            },
+        )
     }
 
     /// Returns the history of block usage events
@@ -1230,12 +1162,21 @@ impl Query {
         before: Option<String>,
         after: Option<String>,
     ) -> Result<EventConnection<BlockUsageEvent>, String> {
-        EventQuery::new("history.fuel.block_summary")
-            .first(first)
-            .last(last)
-            .before(before)
-            .after(after)
-            .pql()
+        history::page(
+            Feed::Usage,
+            first,
+            last,
+            before,
+            after,
+            |row: BlockUsageEvent| {
+                Ok(history::with_block(
+                    row.id,
+                    row.emitted_block,
+                    row.emitted_time,
+                    row,
+                ))
+            },
+        )
     }
 
     /// Registered resource providers and their payment portals.
@@ -1252,5 +1193,60 @@ impl Query {
             .before(before)
             .after(after)
             .pql()
+    }
+}
+
+#[cfg(test)]
+mod history_tests {
+    use super::*;
+
+    // The index writes a nested record and quotes wide integers in I-JSON.
+    const BILLED: &str = r#"[{"id":"9007199254740993","account":"alice","reserve":0,
+        "net_bytes":15,"cpu_ns":6,"disk_bytes":-12,"net_cost":1,"cpu_cost":2,
+        "disk_cost":-8,"cost":-5,"credit":"18446744073709551615","disk_added":1,
+        "disk_removed":13,"write_only_bytes":2,"disk_moved":1,
+        "disk":{"from_reserve":0,"from_market":1,"bought":1,"sold":3,"freed":10,
+        "pooled":0,"redeemed":0,"curve":5,"surge":6,"reserved":7,"paid":8,
+        "cost_basis":9,"cost_in_use":10,"block_num":50,"time_sec":123}}]"#;
+
+    #[test]
+    fn billing_reads_typed_fields_and_enforces_account() {
+        let rows: Vec<BilledEvent> = psio::from_ijson(BILLED).unwrap();
+        let row = &rows[0];
+        row.check_account("alice".parse().unwrap()).unwrap();
+        assert!(row.check_account("bob".parse().unwrap()).is_err());
+        assert_eq!(row.id, 9007199254740993);
+        assert_eq!(row.cost_units(), "-5");
+        assert_eq!(row.credit, u64::MAX);
+        assert_eq!(row.disk_sold(), 3);
+        assert_eq!(row.cost_in_use_units(), "10");
+        assert_eq!(row.time(), 123);
+    }
+
+    #[test]
+    fn missing_or_malformed_disk_fields_never_turn_into_zero() {
+        for bad in [r#""paid":-1,"#, r#""paid":"bad","#, ""] {
+            let body = BILLED.replace(r#""paid":8,"#, bad);
+            assert!(psio::from_ijson::<Vec<BilledEvent>>(&body).is_err());
+        }
+    }
+
+    #[test]
+    fn summary_retains_the_block_that_emitted_it() {
+        let body = r#"[{"id":42657615183873,"block_num":9930,"time_sec":1798536768,
+            "net_usage_ppm":47460,"cpu_usage_ppm":11892,"disk_usage_ppm":63,"cpu_price":1,
+            "net_price":1,"disk_used":31561869,"disk_reserved":5335,"disk_pool":17712,
+            "disk_unpaid":15111072,"disk_capacity":499000000000,"spot_price":26304980,
+            "surge_fee":184634,"surge_ppm":7019,"disk_index":26303363,
+            "emitted_block":9932,"emitted_time":"2026-12-29T09:32:50Z"}]"#;
+        let row = psio::from_ijson::<Vec<BlockUsageEvent>>(body)
+            .unwrap()
+            .pop()
+            .unwrap();
+        let (cursor, event) = history::with_block(row.id, row.emitted_block, row.emitted_time, row);
+        assert_eq!(cursor, "42657615183873");
+        assert_eq!(event.data.block_num(), 9930);
+        assert_eq!(event.block.block_num, Some(9932));
+        assert_eq!(event.block.block_time.unwrap().ticks(), 1798536770);
     }
 }
