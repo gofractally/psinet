@@ -15,57 +15,56 @@
 #   unpack  (an archive that is unpacked) the folder under out/ it is
 #           unpacked into, which holds nothing else
 
-# PsiSDK 0.3 preview. The Cargo and units profiles use the same client
-# runtime for broker-selected transactions. Keep the archives and their
-# checksums together with the project lock updates in the app gitlinks.
+# PsiSDK 0.3.0-preview.7ded93d. The compiler, four offline packs and separate
+# platform.lock must agree. Handles identify the exact Files objects.
+# The bootstrap fetcher verifies byte counts and SHA-256 before use.
+
 [[file]]
-name = "psidk-0.3.0-preview-macos-arm64.tar.gz"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.3.0-preview/psidk-macos-arm64.tar.gz"
-sha256 = "85799d0264704479f69b6507a3d17380e1b8c9dfe35535678420a45c296d8e78"
-bytes = 23343740
+name = "psidk-0.3.0-preview.7ded93d-macos-arm64.tar.gz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.3.0-preview.7ded93d/psidk-macos-arm64.tar.gz"
+handle = "bafybeidzhu6nxnfpiyv7qvsxv4ezuwlgc2yuhw2n63fn2npifqih6ce5ee"
+sha256 = "d34355221f473930a2a38e8a6cd15bf4986497c190632817391752cd92254b81"
+bytes = 23392816
 host = "macos-arm64"
-unpack = "sdk/psidk-0.3.0-preview-macos-arm64"
+unpack = "sdk/psidk-0.3.0-preview.7ded93d-macos-arm64"
 
 [[file]]
-name = "psidk-0.3.0-preview-linux-x86_64.tar.gz"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.3.0-preview/psidk-linux-x86_64.tar.gz"
-sha256 = "96cfa32332b7b57f483828fc7fe29285e2e2118658161461f29dc12a5691142e"
-bytes = 27073439
+name = "psidk-0.3.0-preview.7ded93d-linux-x86_64.tar.gz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.3.0-preview.7ded93d/psidk-linux-x86_64.tar.gz"
+handle = "bafybeiburfm47iahheutvr4evjnudagymxtlnorvgle5epa5i3jklre43y"
+sha256 = "af31903aee0d794b38b8424f05f4c59b5441f2aa8d3cb62114a1acd31e46de62"
+bytes = 27268128
 host = "linux-x86_64"
-unpack = "sdk/psidk-0.3.0-preview-linux-x86_64"
+unpack = "sdk/psidk-0.3.0-preview.7ded93d-linux-x86_64"
 
-# What that tool installs from: the packs of the same release. `psidk
-# install --sdk all --offline out/fetched/psisdk-packs-0.3.0-preview`
-# reads them from the folder and checks each against the hash compiled into
-# the tool. The units pack holds the profile the apps are built with; by
-# the tool's README a units installation uses the Rust and common packs
-# too. The C++ pack is for the apps that hold a service written in C++
-# (`accounts` is one). Psinet builds the separate psicl terminal from
-# its own Psibase pin.
 [[file]]
-name = "psisdk-packs-0.3.0-preview/psisdk-common.tar.xz"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.3.0-preview/psisdk-common.tar.xz"
-sha256 = "0632b8cbae2304d0b41773a5760c050956fa7beba2762d2e75bd82cf4317f93c"
-bytes = 17790044
+name = "psisdk-packs-0.3.0-preview.7ded93d/psisdk-common.tar.xz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.3.0-preview.7ded93d/psisdk-common.tar.xz"
+handle = "bafybeidgywxy4f5zwhptduywze5fmgmvrmpdm6wm5n6yzz7oefflcuw26m"
+sha256 = "2e94c948beef8143413b74b53e0ca57748db2adf57a2f8b8f5f7ff4c09fc5240"
+bytes = 9629256
 host = "any"
 
 [[file]]
-name = "psisdk-packs-0.3.0-preview/psisdk-rust.tar.xz"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.3.0-preview/psisdk-rust.tar.xz"
-sha256 = "e009b01733761780beb48532c59121277a54ce6b773fe92374808bb74315ad0a"
-bytes = 129159276
+name = "psisdk-packs-0.3.0-preview.7ded93d/psisdk-rust.tar.xz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.3.0-preview.7ded93d/psisdk-rust.tar.xz"
+handle = "bafybeig7shliofxtg5uvfwknpfca6wnhhxf7eq6mj644soiqjlk2fgtw2a"
+sha256 = "6dc219922f8a2c4153afc3f2f3141da5a3f817673a2238320f560e5fb141b1eb"
+bytes = 104395412
 host = "any"
 
 [[file]]
-name = "psisdk-packs-0.3.0-preview/psidk-units.tar.xz"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.3.0-preview/psidk-units.tar.xz"
-sha256 = "bf126b88e6d38502796f67ca90c9e841f9ed7076f5a488957140724da0b757d7"
-bytes = 36812772
+name = "psisdk-packs-0.3.0-preview.7ded93d/psidk-units.tar.xz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.3.0-preview.7ded93d/psidk-units.tar.xz"
+handle = "bafybeiecsqmugkpoe4zjznposfbyma5rvlfewxtuwejjs7y4k3rcfxm53q"
+sha256 = "0c9baf76e3463f837fad9eec9f2c922fafa2b3f41b0271a46eb65a5897d0ba60"
+bytes = 24539044
 host = "any"
 
 [[file]]
-name = "psisdk-packs-0.3.0-preview/psisdk-cpp.tar.xz"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.3.0-preview/psisdk-cpp.tar.xz"
-sha256 = "e237b5bf71db26729b60fd8f1a0000c253cdbdac239ecc9dc0775cdf2dd1d0e5"
-bytes = 48223660
+name = "psisdk-packs-0.3.0-preview.7ded93d/psisdk-cpp.tar.xz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.3.0-preview.7ded93d/psisdk-cpp.tar.xz"
+handle = "bafybeihg7wk2hnk3hcfjpdcsxaa4zlgbehstesaqu5qtpoiimb6yxmfqu4"
+sha256 = "7cdd19033573004859cd33ef0610a2a75bc7d032b46cb3d523b001a47851272f"
+bytes = 46874212
 host = "any"
