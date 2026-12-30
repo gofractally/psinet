@@ -186,8 +186,8 @@ lists = "yes"
 [[account]]
 account = "oply"
 source = "apps/coinopoly"
-packageVersion = "0.1.4"
-pin = "2f4537bdaa33773bd2e30c4af1cc4c7d478eda67"
+packageVersion = "0.1.5"
+pin = "78eb777dc7896f1efe7809494d931e931293b4b6"
 new = "accounts"
 lists = "yes"
 
@@ -227,16 +227,16 @@ lists = "yes"
 account = "teams"
 http = "self"
 source = "apps/teams"
-pin = "1a215109f12cdb319a1e5e17f3711265f1c64690"
-packageVersion = "0.1.4"
+pin = "b97c32fbcf31e07dd1192cfc10de0ec76ad8e268"
+packageVersion = "0.1.5"
 new = "accounts"
 lists = "yes"
 
 [[account]]
 account = "pside"
 source = "apps/pside"
-pin = "b59ff47eafed38ab947a58ca3acb5051acf4f3cf"
-packageVersion = "0.1.4"
+pin = "c5e75eb0c1ba1de6595427fe5c6404efd21f5339"
+packageVersion = "0.1.5"
 new = "accounts"
 lists = "yes"
 
@@ -282,7 +282,7 @@ pin = "214a93e359c0366b92d879a912b5cdf327185edc"
 [[catalog.account]]
 account = "psi"
 source = "apps/psi"
-pin = "f241cd40b4a443fd55ddb3da27fcc516653e4087"
+pin = "8d764dc32916e046434292f962d33cca0d87fb90"
 
 [[catalog.account]]
 account = "signhash"
@@ -310,7 +310,7 @@ new = "accounts"
 [[catalog.account]]
 account = "eth"
 source = "apps/ethereum"
-pin = "40df78fc5a5ac0ca2c117e0a68c2b6f227036684"
+pin = "c2bfde8ed2af76f59140fe6421dba89dee0d373f"
 new = "accounts"
 
 [[catalog.account]]
@@ -327,7 +327,7 @@ pin = "ab7df647134fba3e513c655d01e6a4c7f1abffa1"
 [[catalog.account]]
 account = "tickets"
 source = "apps/tickets"
-pin = "bbfb0b62ddffa2dd52fc5bc1a8bf0fa842518a35"
+pin = "3e4d0dac5d2cddc5a70a91adade6c4a67865e432"
 new = "accounts"
 
 [[catalog.account]]
