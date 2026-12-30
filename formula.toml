@@ -190,7 +190,7 @@ lists = "yes"
 account = "oply"
 source = "apps/coinopoly"
 packageVersion = "0.1.3"
-pin = "259be893c835da9f1edf4d458409a0b3e737d006"
+pin = "223def9a71e5ff9c93ca7b4059963273cf31026e"
 new = "accounts"
 lists = "yes"
 
