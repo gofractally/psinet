@@ -52,14 +52,15 @@
 # `[[site]]`, at the end of this file:
 #   account  the account whose site it is (the chain has the account from
 #            its boot, made by the package)
-#   source   the folder of psinet's own tree that holds the copy
+#   source   the folder of psinet's own tree that holds the source (for
+#            home, the PsinetHome submodule)
 #   package  the name of psibase's package, which psinet's keeps: in
 #            psinet's set it stands IN THE PLACE of the base's package of
 #            that name (tools/set-folder.py)
-#   place    the folder of the pinned psibase tree the copy was made from.
-#            tools/site-package.sh compiles the copy's page in the place
-#            of that folder, inside the page tree, and takes every other
-#            part of the package from the pin's own package.
+#   place    the folder of the pinned psibase tree the page is compiled in,
+#            inside the page tree. tools/home-package.sh builds Home from
+#            the fork; tools/site-package.sh builds the Supervisor page and
+#            takes its non-page parts from the pin's package.
 #
 # A PACKAGE OF THE BASE THAT PSINET'S SET NAMES BESIDES is not an account of
 # this list either: psibase builds it, and psinet takes it as it is. It has
@@ -115,9 +116,10 @@ account = "www"
 package = "Www"
 source = "www"
 
-# The dock: psibase's own (the account home, package Home), copied into
-# psinet's tree, with psinet's own changes laid on the copy (home/FROM.md
-# lists them): what the dock shows of psinet's apps is psinet's to hold.
+# The dock: the account home, package Home, built from the PsinetHome fork
+# (the submodule home/, a fork of gofractally/PsibaseHome). tools/home-package.sh
+# builds the whole package from the fork: page, client plugin, settings,
+# postinstall and metadata.
 [[site]]
 account = "home"
 source = "home"

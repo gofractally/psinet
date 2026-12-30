@@ -21,13 +21,15 @@ billing, guest access and open development sign-up. Anyone who can reach the
 unsigned producer can act as that producer. Use test identities and assets only.
 
 The node, consensus rules and platform services come from
-[psibase](https://github.com/gofractally/psibase). The network owns `home/`
-and `fuel/`. Other app development happens in the repositories pinned under
-`apps/`. An application change can reuse the verified platform cache.
+[psibase](https://github.com/gofractally/psibase). Home is
+[PsinetHome](https://github.com/gofractally/PsinetHome), psinet's fork of the
+[Home upstream repository](https://github.com/gofractally/PsibaseHome), pinned as the `home/`
+submodule. The network owns `fuel/`. Other app development happens in the
+repositories pinned under `apps/`. An application change can reuse the
+verified platform cache.
 
 For Home's upstream review procedure and browser tests, see
-[Home provenance](home/FROM.md). The package build checks the upstream
-Home and CommonApi tree IDs whenever rebuilding the page.
+[Home provenance](home/FROM.md).
 
 ## The rules
 
@@ -61,7 +63,7 @@ and which `sh tools/test-safe-remove.sh` tries on made-up folders.
 | `apps/` | Standalone applications at their pinned commits |
 | `tools/playground.py` | Build, test and assemble psinet, then boot and verify a local node |
 | `fuel/` | the billing service as the account `fuel`: psibase's own, copied, the name turned |
-| `home/` | the dock (the account `home`): psibase's own, copied, with psinet's own changes laid on it |
+| `home/` | the dock (the account `home`): PsinetHome at its pinned commit (a submodule; a fork of gofractally/PsibaseHome) |
 | `invite/` | Invite, its services, listing and client modules |
 | `psibase.lock` | the pin; later also the sha256 of each file of an official package set |
 | `formula.toml` | the accounts of the network, in order: account, source, pin, special acts |
@@ -81,7 +83,8 @@ and which `sh tools/test-safe-remove.sh` tries on made-up folders.
 | `tools/set-folder.py` | combines platform, network and tested SDK app packages into one checked index |
 | `tools/prepare-pages.sh` | prepares or reuses the pinned Yarn and PSIO build inputs for Home and Fuel |
 | `tools/page-tree.sh` | makes the tree psinet's pages are compiled in: a copy of the pin with what psibase's page build has first, nothing fetched |
-| `tools/site-package.sh` | Build the Home page or the Supervisor page and browser broker against the platform pin. |
+| `tools/home-package.sh` | Builds Home entirely from the PsinetHome fork: page, client plugin, settings, postinstall and metadata. |
+| `tools/site-package.sh` | Build the Supervisor page and browser broker against the platform pin. |
 | `tools/test-fuel-package.py` | holds the package `Fuel` to what a chain needs of it, without a chain: the listing action, the page, the modules |
 | `tools/demo-fuel.sh` | checks billing on a fresh unsigned test chain (stage C) |
 | `tools/test-safe-remove.sh` | tries the one removal the scripts have, on made-up folders |
@@ -285,7 +288,7 @@ many files of the cache are the official ones, and refuses the others only with 
 |---|---|
 | `[[native]]` | Build [InviteService and Invite](invite/FROM.md) together from Psinet sources. |
 | `[[base]]` | Add Relay with its platform verifier and a pinned app listing. |
-| `[[site]]` | Build Psinet Home, the Supervisor site listener and the typed browser broker. Keep the base package metadata. |
+| `[[site]]` | Build PsinetHome (the dock, from its fork) and the Supervisor site listener and typed browser broker. |
 | `[[page]]` | Build the public [Www site](www/FROM.md) from Psinet sources and the pinned page kit. |
 | `[[account]]` | Build Fuel and the sixteen SDK applications, including their provider dependencies. |
 | `[store]` | Select featured apps among the accounts listed at boot. |
@@ -311,8 +314,9 @@ planning document. Only the formula drives package selection.
 
 To change an app, commit the change in that repository. Update its gitlink
 and the matching `pin` in `formula.toml` together in psinet. The tools check
-both against the source tree. For Home and Fuel, edit the network-owned source
-and commit it here. Review [Home](home/FROM.md) and [Fuel](fuel/FROM.md) when
+both against the source tree. Home changes go to PsinetHome and move the
+`home/` submodule pin; Fuel changes go to the network-owned `fuel/` source
+and commit here. Review [Home](home/FROM.md) and [Fuel](fuel/FROM.md) when
 moving the platform pin so upstream fixes carry forward deliberately.
 
 Each SDK package includes the full app commit in its version. The package
@@ -646,12 +650,16 @@ fault: `fuel/FROM.md`, "Its tests".
 `tools/test-fuel-package.py` checks the actions, listing files, modules and page.
 The network sets the Fuel defaults after package initialization.
 
-**Home.** The network keeps its changes to the dock under `home/`.
-`tools/site-package.sh home` builds the page and takes the other package
-members from the pinned Home package. The set builder checks that this
-replacement retains the base package metadata. The dock asks Transact which
-app bills the account, then asks that app for its balance. For the upstream
-revision and network-owned features see [Home provenance](home/FROM.md).
+**Home.** The dock lives in its own repository,
+[gofractally/PsibaseHome](https://github.com/gofractally/PsibaseHome), and psinet pins the
+[PsinetHome](https://github.com/gofractally/PsinetHome) fork under `home/`.
+`tools/home-package.sh` builds the entire package from the fork: the page,
+client plugin, settings, postinstall and `meta.json`. Nothing is taken from
+the base `Home.psi`. To carry an upstream dock change into psinet, merge the
+upstream repository into PsinetHome and move the submodule pin. The dock asks
+Transact which app bills the account, then asks that app for its balance. For
+the upstream revision and network-owned features see
+[Home provenance](home/FROM.md).
 
 **Supervisor.** The browser host supports packed PSSZ calls, live peer sessions
 and opt-in shared tables for devices on the same account and chain. The

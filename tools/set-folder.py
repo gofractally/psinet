@@ -540,7 +540,8 @@ def own_package(name, account, source, by_name, in_place=False):
     if name == "Www":
         first = "First: python3 -I tools/landing.py"
     if in_place:
-        first = "First: sh tools/site-package.sh %s" % account
+        first = ("First: sh tools/home-package.sh" if account == "home"
+                 else "First: sh tools/site-package.sh %s" % account)
         if name not in by_name:
             refuse("the base's folder holds no package %s: psinet's site %s has nothing to "
                    "take the place of" % (name, account))
