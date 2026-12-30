@@ -366,7 +366,6 @@ from_sdk() { # <account> <submodule> <its pin> <the folder to make>
             refuse "$1: $2 holds no psibase.json, and its app.toml is not of the" \
                 "account $1 (it names '${named:-no account}')"
     fi
-    python3 -I "$here/check-rust-services.py" "$copy" || refuse "$1: service dependency check failed"
     mkdir -p "$sdk_work/tmp" "$sdk_work/cache" || refuse "could not make $sdk_work"
     export TMPDIR="$sdk_work/tmp" WASM_TOOLKIT_CACHE_DIR="$sdk_work/cache"
     if [ ! -d "$sdk_work/sdk" ]; then
@@ -374,6 +373,17 @@ from_sdk() { # <account> <submodule> <its pin> <the folder to make>
         closed "$sdk_work" "$sdk_tool" install --offline "$sdk_packs" --sdk all \
             --dest "$sdk_work/sdk" || refuse "$1: psidk did not install its SDK from $sdk_packs"
     fi
+    # Provider exports are immutable Git objects. Only the installed psidk
+    # accepts bytes into the cache, after recomputing the locked directory CID.
+    if [ -f "$copy/dependencies.lock" ]; then
+        resolved="$sdk_work/resolved/$(basename "$2")-$3-$$"
+        mkdir -p "$sdk_work/resolved" || refuse "could not create the staging area"
+        closed "$sdk_work" python3 -I "$here/app-deps.py" "$copy" \
+            --cache "$sdk_work/providers" --psidk "$sdk_work/sdk/psidk" --out "$resolved" ||
+            refuse "$1: could not resolve pinned app dependencies from local mirrors"
+        copy=$resolved
+    fi
+    python3 -I "$here/check-rust-services.py" "$copy" || refuse "$1: service dependency check failed"
     say "$1: psidk build of $2 at $3 (network closed; --sandbox -j 3)"
     closed "$4" "$sdk_work/sdk/psidk" build "$copy" --out "$4" --sandbox -j 3 ||
         refuse "$1: psidk did not build $2 at $3. What it said is above;" \
