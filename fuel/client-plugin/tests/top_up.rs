@@ -1,4 +1,4 @@
-//! `top_up(tx)`: what the client asks this plugin before it has a
+//! `top_up()`: what the client asks this plugin before it has a
 //! transaction of the person's signed. psinet's own test, and no copy: the
 //! source's tests hold the rule of a refill (`refill`, in `src/lib.rs`) and
 //! not what `top_up` asks of whom.
@@ -26,14 +26,14 @@ const MEMO: &str = "Refilling resource buffer";
 
 const BILLING: &str = r#""getBillingConfig":{"enabled":true,"token":1}"#;
 
-/// The client asks `top_up` for the transaction `tx`, as request `request`.
-fn asked_by(from: &str, request: u64, tx: u64) {
+/// The broker associates the transaction with this request.
+fn asked_by(from: &str, request: u64) {
     broker::request(
         fuel_client_plugin::__dispatcher,
         from,
         request,
         "top_up",
-        psio::to_pssz(&(tx,)),
+        psio::to_pssz(&()),
     );
     settle();
 }
@@ -86,7 +86,7 @@ fn answered(request: u64) -> Option<String> {
 }
 
 /// The faults this catches: a refill asked of another app than the wallet
-/// (`tokens`), for another transaction, token or amount than what is
+/// (`tokens`), for another token or amount than what is
 /// missing to the level, or WITH ANOTHER MEMO than the one the browser's
 /// host signs a refill by; this service's `refresh_res` left out, added
 /// before the wallet said what it added, added to another transaction, or
@@ -94,7 +94,7 @@ fn answered(request: u64) -> Option<String> {
 #[test]
 fn a_refill_is_the_wallets_transfer_with_the_hosts_memo_and_then_refresh_res() {
     start("alice");
-    asked_by(HOST, 50, 77);
+    asked_by(HOST, 50);
     // With nothing kept on the device: on, below 20 percent, up to the
     // first fuel (100.0000). The fuel is 10.0000: 90.0000 are missing.
     let read = serve("10.0000");
@@ -105,10 +105,9 @@ fn a_refill_is_the_wallets_transfer_with_the_hosts_memo_and_then_refresh_res() {
     );
     let refuel = asked_wallet("refuel");
     assert_eq!(refuel.len(), 1, "one refill, asked of the wallet's plugin");
-    let (tx, token, at_most, memo): (u64, u32, String, String) =
-        psio::from_pssz(&refuel[0].body).unwrap();
-    assert_eq!((tx, token, at_most.as_str()), (77, 1, "900000"));
-    assert_eq!(memo, MEMO);
+    let refill: tokens_client_api::api::args::refuel = psio::from_pssz(&refuel[0].body).unwrap();
+    assert_eq!((refill.token, refill.at_most_units.as_str()), (1, "900000"));
+    assert_eq!(refill.memo, MEMO);
     assert!(
         take("tx_add").is_empty(),
         "nothing of this service's is added before the wallet says what it added"
@@ -117,6 +116,11 @@ fn a_refill_is_the_wallets_transfer_with_the_hosts_memo_and_then_refresh_res() {
 
     // The wallet added the transfer: all that was missing.
     reply(refuel[0].request, OK, psio::to_pssz(&"900000".to_string()));
+    let callers = take("tx_callers");
+    assert_eq!(callers.len(), 1);
+    assert_eq!(callers[0].to, HOST);
+    assert!(take("tx_add").is_empty());
+    reply(callers[0].request, OK, psio::to_pssz(&Some(77u64)));
     let added = take("tx_add");
     assert_eq!(added.len(), 1);
     assert_eq!(added[0].to, HOST);
@@ -134,6 +138,21 @@ fn a_refill_is_the_wallets_transfer_with_the_hosts_memo_and_then_refresh_res() {
     assert!(asked_wallet("refuel").is_empty() && take("tx_add").is_empty());
 }
 
+#[test]
+fn top_up_cannot_choose_another_transaction_if_its_caller_has_none() {
+    start("alice");
+    asked_by(HOST, 50);
+    serve("10.0000");
+    let refuel = asked_wallet("refuel");
+    assert_eq!(refuel.len(), 1);
+    reply(refuel[0].request, OK, psio::to_pssz(&"900000".to_string()));
+    let callers = take("tx_callers");
+    assert_eq!(callers.len(), 1);
+    reply(callers[0].request, OK, psio::to_pssz(&None::<u64>));
+    assert!(take("tx_add").is_empty());
+    assert!(take(ERROR).iter().any(|e| e.in_reply_to == Some(50)));
+}
+
 /// The faults this catches: a refill added where none is due (the fuel is
 /// at the threshold), this service's action added though the wallet added
 /// nothing (the person has none of the token), and `top_up` answered to a
@@ -143,7 +162,7 @@ fn a_refill_is_the_wallets_transfer_with_the_hosts_memo_and_then_refresh_res() {
 fn nothing_is_added_where_no_refill_is_due_and_only_the_client_asks() {
     // At 20 percent of the level: nothing is missing yet.
     start("alice");
-    asked_by(HOST, 50, 77);
+    asked_by(HOST, 50);
     serve("20.0000");
     assert!(asked_wallet("refuel").is_empty() && take("tx_add").is_empty());
     assert_eq!(answered(50).as_deref(), Some(""));
@@ -152,7 +171,7 @@ fn nothing_is_added_where_no_refill_is_due_and_only_the_client_asks() {
     // in at the same client: what the plugin read of the one before is
     // good for ten seconds, and is nobody's now.)
     login("bob");
-    asked_by(HOST, 51, 78);
+    asked_by(HOST, 51);
     let read = serve("19.9999");
     assert!(
         read.iter()
@@ -168,7 +187,7 @@ fn nothing_is_added_where_no_refill_is_due_and_only_the_client_asks() {
     // This app's own view, another app's view, another app's plugin.
     for (n, from) in ["fuel/view", "shop/view", "shop"].into_iter().enumerate() {
         let request = 60 + n as u64;
-        asked_by(from, request, 79);
+        asked_by(from, request);
         assert!(
             ended(request).is_some_and(|why| why.contains("the client asks this")),
             "{from}: {:?}",
