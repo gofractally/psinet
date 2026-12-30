@@ -222,15 +222,15 @@ def sdk_packages(by_name):
     runpy.run_path(os.path.join(HERE, "check-versions.py"))["check"]()
     with open(os.path.join(TOP, "formula.toml"), "rb") as f:
         required = [a for a in tomllib.load(f)["account"] if a["source"].startswith("apps/")]
-    runpy.run_path(os.path.join(HERE, "check-rust-services.py"))["check"](
-        [os.path.join(TOP, name) for name in ["fuel", *(a["source"] for a in required)]])
+    check_rust = runpy.run_path(os.path.join(HERE, "check-rust-services.py"))["check"]
+    check_rust([os.path.join(TOP, "fuel")])
+    playground = runpy.run_path(os.path.join(HERE, "playground.py"))
     receipt = os.path.join(OUT, "playground-build.json")
     if not os.path.isfile(receipt):
         refuse("missing SDK test receipts. Run python3 -I tools/playground.py build")
     with open(receipt, encoding="utf-8") as f:
         tested = json.load(f)
-    recipe = {f: sha256_of(os.path.join(TOP, f)) for f in
-              ("psinet.lock", "tools/accounts.sh", "tools/app_package.py")}
+    recipe = playground["recipe"]()
     reports = tested.get("apps", {})
     if (tested.get("recipe") != recipe or tested.get("psibase") != pinned_commit()
             or set(reports) != {a["account"] for a in required}):
@@ -253,6 +253,8 @@ def sdk_packages(by_name):
             if (not os.path.isfile(path) or os.path.islink(path)
                     or sha256_of(path) != state.get(account + ext)):
                 refuse(f"stale or missing {short(path)}. Run python3 -I tools/playground.py build")
+        playground["check_files"](app)
+        check_rust([playground["resolved_source"](app)])
         name, version = identity(app)
         meta, _ = meta_text(path)
         item = json.loads(meta)

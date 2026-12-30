@@ -32,3 +32,11 @@ python3 -I tools/test-app-deps.py "$SDK/psidk" src
 ## Changing a dependency
 
 Review the provider's source revision and exported subtree. Recompute its Files directory CID using the UnixFS profile from Files, including every file in the subtree. Keep past exports accessible. Only consumers adopting the change need new locks. Review selected actions, argument types, returns, bounded sizes and live-query identity together. Build and test the updated consumer from an empty cache and again offline. Changes to the runtime or compiler require separate SDK review.
+
+## Psinet preparation and verification
+
+The Playground build and run preparation steps inspect each selected project's locks, including its nested examples. A missing package can come from an existing export commit or verified cache. When those are absent, preparation may initialize a declared submodule and fetch the exact revision from its configured origin. It never takes a remote URL from the lock as a Git command. Offline verification and the resolver itself never fetch Git objects. Keep published revisions reachable, including exports that are outside the history of the application's main branch.
+
+The build validates the restored Rust dependencies before compilation. Test and validation commands use the emitted source tree covered by the receipt and check that the manifest, tests and dependency locks match the pinned sources. The target checks include query service accounts such as tokens+1. A compatible build still requires a matching SDK selected in psinet.lock.
+
+Run the offline selection tests with `python3 -I tools/test-provider-sources.py`.

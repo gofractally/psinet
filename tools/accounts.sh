@@ -375,7 +375,7 @@ from_sdk() { # <account> <submodule> <its pin> <the folder to make>
     fi
     # Provider exports are immutable Git objects. Only the installed psidk
     # accepts bytes into the cache, after recomputing the locked directory CID.
-    if [ -f "$copy/dependencies.lock" ]; then
+    if [ -n "$(find "$copy" -name dependencies.lock -print -quit)" ]; then
         resolved="$sdk_work/resolved/$(basename "$2")-$3-$$"
         mkdir -p "$sdk_work/resolved" || refuse "could not create the staging area"
         closed "$sdk_work" python3 -I "$here/app-deps.py" "$copy" \

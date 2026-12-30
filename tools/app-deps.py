@@ -32,9 +32,7 @@ def plain_tree(root):
                 f"Unsupported file: {file}")
 
 
-def checkout(top, mount, pin, out):
-    """Read exact files from the committed tree, ignoring attributes and filters."""
-    problems = []
+def locations(mount, pin):
     for location in pin.get("locations", []):
         hint = LOCATION.fullmatch(location)
         if not hint:
@@ -42,14 +40,70 @@ def checkout(top, mount, pin, out):
         name, revision, path = hint.groups()
         if path != mount or revision != pin.get("revision"):
             continue
+        yield name, revision
+
+
+def git_env():
+    env = dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL="")
+    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY"):
+        env.pop(key, None)
+    return env
+
+
+def available(repo, revision):
+    if repo.is_symlink() or not (repo / ".git").exists():
+        return False
+    result = subprocess.run(["git", "--no-replace-objects", "-C", repo, "cat-file", "-t", revision],
+                            capture_output=True, env=git_env())
+    return result.returncode == 0 and result.stdout.strip() == b"commit"
+
+
+def locks(src):
+    # Never follow an extra lock inside an imported provider.
+    scope = re.compile(
+        r"(?:(?:providers|(?:ui/examples|(?:ui/)?templates)/[A-Za-z0-9_-]+)/)?dependencies[.]lock"
+    )
+    return [p for p in sorted(src.rglob("dependencies.lock"))
+            if scope.fullmatch(p.relative_to(src).as_posix())]
+
+
+def missing(top, projects, cache, links):
+    """Plan exact object fetches, without contacting any remote."""
+    selected = set()
+    present = {}
+    for src in projects:
+        for lock in locks(src):
+            for mount, pin in packages(lock.parent).items():
+                if (lock.parent / mount).exists() or (cache / pin["handle"]).is_dir():
+                    continue  # verified again during restore
+                choices = []
+                for name, revision in locations(mount, pin):
+                    if name != "psinet" and f"apps/{name}" not in links:
+                        continue
+                    repo = top if name == "psinet" else top / "apps" / name
+                    require(not repo.is_symlink(), f"Invalid mirror {repo}")
+                    pair = (repo, revision)
+                    if pair not in present:
+                        present[pair] = available(*pair)
+                    if present[pair]:
+                        break
+                    choices.append(pair)
+                else:
+                    require(choices, f"No pinned source for {mount} in {lock}")
+                    selected.add(choices[0])
+    return sorted(selected)
+
+
+def checkout(top, mount, pin, out):
+    """Read exact files from the committed tree, ignoring attributes and filters."""
+    problems = []
+    for name, revision in locations(mount, pin):
         repo = top if name == "psinet" else top / "apps" / name
         if repo.is_symlink() or not (repo / ".git").exists():
             problems.append(f"missing mirror for {name}")
             continue
         git = ["git", "--no-replace-objects", "-C", str(repo)]
-        env = dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL="")
-        for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY"):
-            env.pop(key, None)
+        env = git_env()
         entries = subprocess.run([*git, "ls-tree", "-rzl", revision, "--", mount],
                                  capture_output=True, env=env)
         if entries.returncode or not entries.stdout:
@@ -87,13 +141,19 @@ def checkout(top, mount, pin, out):
                      "; ".join(problems))
 
 
-def stage(top, root, cache, pool):
+def packages(root):
     pins = json.loads((root / "dependencies.lock").read_text()).get("packages", {})
     require(isinstance(pins, dict) and len(pins) <= 1024, "Invalid packages")
-    new = []
     for mount, pin in pins.items():
         cid = pin["handle"]
         require(MOUNT.fullmatch(mount) and CID.fullmatch(cid), f"Invalid dependency {mount}")
+    return pins
+
+
+def stage(top, root, cache, pool):
+    new = []
+    for mount, pin in packages(root).items():
+        cid = pin["handle"]
         if (root / mount).exists() or (pool / cid).exists():
             continue  # the SDK also verifies embedded packages
         old = cache / cid
@@ -114,18 +174,12 @@ def resolve(top, src, cache, dest, psidk):
     cache.mkdir(parents=True, exist_ok=True)
     require(not cache.is_symlink(), "Cache may not be a symbolic link")
     dest.parent.mkdir(parents=True, exist_ok=True)
-    # The scanner cannot follow additional locks inside provider exports.
-    scope = re.compile(
-        r"(?:(?:providers|(?:ui/examples|(?:ui/)?templates)/[A-Za-z0-9_-]+)/)?dependencies[.]lock"
-    )
     with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
         pool, output = Path(temp) / "pool", Path(temp) / "out"
         pool.mkdir()
         targets = {}
         fresh = []
-        for lock in sorted(src.rglob("dependencies.lock")):
-            if not scope.fullmatch(lock.relative_to(src).as_posix()):
-                continue
+        for lock in locks(src):
             entries = json.loads(lock.read_text()).get("packages", {})
             fresh.extend(stage(top, lock.parent, cache, pool))
             for mount, pin in entries.items():
