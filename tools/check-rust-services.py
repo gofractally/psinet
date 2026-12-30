@@ -76,6 +76,19 @@ def enabled(features, names):
 def inspect(folder):
     root = Path(folder).resolve()
     roles = read(root / "app.toml")
+    # app-deps stages verified mounts in the temporary audit tree. Cargo's
+    # workspace manifest may point at a native adapter while the SDK resolves
+    # the same dependency from its CID. Check both graphs, including aliases.
+    lock = root / "dependencies.lock"
+    mounts = {}
+    if lock.is_file():
+        for mount in json.loads(lock.read_bytes()).get("packages", {}):
+            if re.fullmatch(r"libraries/[a-zA-Z0-9_-]+", mount):
+                folder = (root / mount).resolve()
+                if not folder.is_relative_to(root):
+                    raise ValueError(f"{mount}: expected a project-local dependency")
+                if (folder / "Cargo.toml").is_file():
+                    mounts[folder.name.replace("-", "_")] = folder
     failures, visited = set(), {}
     pending = []
     for key in ("service", "query", "validate", "index", "nodelocal"):
@@ -108,8 +121,14 @@ def inspect(folder):
                         failures.add(f"{path}: production dependency {alias}. Use typed PSSZ "
                                      "internally, typed PSIO at external JSON boundaries, "
                                      "or dev-dependencies for fixtures.")
-                elif "path" in dep:
-                    child = (base / dep["path"]).resolve()
+                    continue
+                children = set()
+                if "path" in dep:
+                    children.add((base / dep["path"]).resolve())
+                mounted = mounts.get(dep.get("package", alias).replace("-", "_"))
+                if mounted:
+                    children.add(mounted)
+                for child in children:
                     if child.is_relative_to(root):
                         names = set(dep.get("features", []))
                         if dep.get("default-features", True):

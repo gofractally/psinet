@@ -8,6 +8,24 @@ Each entry under `packages` in `dependencies.lock` identifies a directory by its
 * `libraries/<package>` holds Rust source and a Cargo manifest. Each transitive dependency has its own pin. Consumers use relative paths within the assembled project.
 * `inputs/<name>` contains data such as C++ headers, web dependencies or an isolated test-chain fixture. Provider setup scripts never run.
 
+* A lock can also mount complete UI and fixture directories at `ui/common`, `ui/vendor`, `ui/psio`, `ui/shared`, `tests/vendor`, `tests/psio` and `rust/vectors`. The project keeps its own entry points and scripts. Generate or update vendored inputs in the provider checkout. A generated directory inside a consumer shadows the pin and will fail verification if even one byte differs.
+
+The SDK omits all these mounted inputs from the source snapshot. Keep a copy of the provider exports and selected platform for future reproducible builds, even if the app itself is already deployed. An old generator that writes to a mounted path must run against the export staging tree. Commit the complete folder in the provider repository, compute its Files CID, and update the consuming lock. A shared source change requires rebuilding each consumer that adopts it.
+
+For a cold checkout, first install the platform if the project has a `platform.lock`, then import the exports. In PsiDE open **Dependencies** and choose the local provider cache. Browser and CLI caches are independent.
+
+```sh
+psidk platform install ./src --source /path/to/platforms
+psidk deps fetch ./src --source /path/to/providers
+psidk deps check ./src
+psidk build ./src --profile release --out ./release
+psidk audit --release ./release --json
+```
+
+## Measuring the stored release
+
+Run `python3 -I tools/bundle-size.py old-release new-release` for two releases of the same account. Each input can be a build directory or a .psi with its adjacent JSON inventory. A directory uses the same per-file Brotli version, window, quality, eligibility and round-trip validation as the package builder. An archive uses the stored bytes and verifies the accompanying inventory. The report counts the Files payload before block sharing. Installer records, the separate SetCode action, block metadata, the provider cache and the platform cache are outside this measurement.
+
 ## Platform selection
 
 `psibase.lock` selects the node, base packages and native build. The root
@@ -57,7 +75,7 @@ the printed directory. Add `--offline` when Cargo's own crates are cached.
 
 ## Offline builds
 
-Initialize the submodules and obtain the export refs before closing the network. In this development cut those refs live in each provider's local Git mirror under `refs/tags/cid45/`. Keep the refs when transporting mirrors. A shallow checkout may lack the export commits. You may also prepopulate a local mirror with one directory per CID and pass its parent as `--cache`. This is an optional read-only build input. It is separate from the SDK's private, deduplicated cache.
+Initialize the submodules and obtain the export refs before closing the network. In this development cut those refs live in each provider's local Git mirror under `refs/tags/cid45/` and `refs/tags/thin45/`. Keep the refs when transporting mirrors. A shallow checkout may lack the export commits. You may also prepopulate a local mirror with one directory per CID and pass its parent as `--cache`. This is an optional read-only build input. It is separate from the SDK's private, deduplicated cache.
 
 With a matching SDK installed, use a fresh output directory outside the source tree. Here SDK names the directory containing psidk. Use a clean source archive without Git metadata as src.
 

@@ -33,6 +33,22 @@ class RustServices(unittest.TestCase):
     def errors(self):
         return GATE["inspect"](self.root)
 
+    def test_cid_graph_and_native_graph(self):
+        self.write("dependencies.lock", json.dumps({"packages": {"libraries/ledger-api": {}}}))
+        self.write("Cargo.toml", '[workspace.dependencies]\nledger = { path = "stub", package = "ledger-api" }\n')
+        self.crate("service", '[dependencies]\nledger = { workspace = true, features = ["json"] }\n')
+        self.crate("stub", JSON_DEP, name="ledger-api")
+        self.crate("libraries/ledger-api", """
+[features]
+json = ["dep:parser"]
+[dependencies]
+parser = { package = "serde_json", version = "1", optional = true }
+""")
+        errors = self.errors()
+        self.assertEqual(len(errors), 2)
+        self.assertIn("/libraries/ledger-api/Cargo.toml", errors[0])
+        self.assertIn("/stub/Cargo.toml", errors[1])
+
     def test_alias_and_target_dependencies(self):
         self.crate("service", """
 [dependencies]

@@ -16,7 +16,10 @@ import shutil
 import subprocess
 import tempfile
 
-MOUNT = re.compile(r"(?:deps|inputs|libraries)/[a-zA-Z0-9][a-zA-Z0-9_-]*(?:\+[1-9][0-9]{0,2})?")
+MOUNT = re.compile(
+    r"(?:deps|inputs|libraries)/[a-zA-Z0-9][a-zA-Z0-9_-]*(?:\+[1-9][0-9]{0,2})?"
+    r"|ui/(?:vendor|common|psio|shared)|tests/(?:vendor|psio)|rust/vectors"
+)
 CID = re.compile(r"bafybei[a-z2-7]{52}")
 LOCATION = re.compile(r"https://github\.com/gofractally/([a-z0-9][a-z0-9-]*)/tree/([0-9a-f]{40})/(.+)")
 LIMIT = 64 << 20
