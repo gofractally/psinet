@@ -12,7 +12,7 @@
 # the one named is left as <name>.part and is never unpacked.
 #
 # A file that is already at out/fetched/<name> is not fetched again: its
-# sha256 is checked again, and it is refused if it changed.
+# length and sha256 are checked again. Check the extracted CLI as well.
 #
 # Nothing is installed on the machine and nothing is run: what a fetched
 # file holds is another party's, and this script only keeps it.
@@ -100,6 +100,8 @@ while read -r name url sha bytes host unpack; do
     file=$kept/$name
     mkdir -p "$(dirname "$file")" || refuse "cannot make $(dirname "$file")"
     if [ -f "$file" ]; then
+        length=$(wc -c < "$file" | tr -d ' ')
+        [ "$length" = "$bytes" ] || refuse "$file is $length bytes, psinet.lock says $bytes"
         is=$(sum "$file")
         [ "$is" = "$sha" ] ||
             refuse "$file has changed: its sha256 is $is, psinet.lock says $sha"
@@ -120,6 +122,15 @@ while read -r name url sha bytes host unpack; do
     [ "$unpack" != - ] || continue
     into=$top/out/$unpack
     if [ -d "$into" ]; then
+        # The archive digest alone cannot establish which program a previous
+        # extraction left on disk. Never run an unverified cached executable.
+        case "$name" in
+            psidk-*.tar.gz)
+                [ ! -L "$into" ] && [ ! -L "$into/psidk" ] && [ -x "$into/psidk" ] &&
+                    tar -xOf "$file" psidk | cmp -s - "$into/psidk" ||
+                    refuse "cached executable does not match $name in out/$unpack"
+                ;;
+        esac
         say "$name is unpacked already in out/$unpack"
         continue
     fi

@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import socket
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -79,6 +80,26 @@ def recipe():
     # invalidate the app compiler cache. Tests and provider checks run again.
     return {f: digest((ROOT/f).read_bytes()) for f in (
         "psinet.lock", "platform.lock", "tools/accounts.sh", "tools/sdk-release.py", "tools/app-deps.py", "tools/check-rust-services.py", "tools/app_package.py")}
+
+
+def build_toolchain():
+    """Find installed prerequisites when the calling shell has no build setup."""
+    wasi = Path.home()/"wasi-sdk"
+    if "WASI_SDK_PREFIX" not in os.environ and os.access(wasi/"bin/clang", os.X_OK):
+        os.environ["WASI_SDK_PREFIX"] = str(wasi)
+    if sys.platform != "darwin" or not shutil.which("brew"):
+        return
+    if shutil.which("node"):
+        version = run("node", "--version", text=True, stdout=subprocess.PIPE).stdout.strip()
+        if re.fullmatch(r"v(22|23|24)\..+", version):
+            return
+    prefix = Path(run("brew", "--prefix", text=True, stdout=subprocess.PIPE).stdout.strip())
+    for major in (24, 22):
+        folder = prefix/"opt"/f"node@{major}"/"bin"
+        if os.access(folder/"node", os.X_OK):
+            os.environ["PATH"] = str(folder) + os.pathsep + os.environ["PATH"]
+            print(f"Using Node.js from {folder}", flush=True)
+            break
 
 
 def prepare_platform(platform, pin, cache, source):
@@ -884,6 +905,7 @@ def main():
         require(all(p.is_file() and not p.is_symlink() for a in apps for p in artifacts(a["account"])),
                 "missing or invalid build artifact")
     if build:
+        build_toolchain()
         run("sh", "tools/fetch.sh")
         prepare_platform(platform, pin, cache, source)
         run("sh", "tools/build.sh")
