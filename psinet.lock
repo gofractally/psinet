@@ -11,7 +11,8 @@
 #   url     where it is fetched from
 #   sha256  of the file
 #   bytes   its length (the download is refused before the hash if it differs)
-#   host    the machines it is for: any, macos-arm64, linux-x86_64
+#   host    the machines it is for: any, macos-arm64, linux-x86_64,
+#           linux-arm64
 #   unpack  (an archive that is unpacked) the folder under out/ it is
 #           unpacked into, which holds nothing else
 
@@ -33,6 +34,14 @@ sha256 = "96cfa32332b7b57f483828fc7fe29285e2e2118658161461f29dc12a5691142e"
 bytes = 27073439
 host = "linux-x86_64"
 unpack = "sdk/psidk-0.3.0-preview-linux-x86_64"
+
+[[file]]
+name = "psidk-0.3.0-preview-linux-arm64.tar.gz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.3.0-preview/psidk-linux-arm64.tar.gz"
+sha256 = "1a94a109228f658dcf39291e5e1d0a8bed32442079f0b90d847573312ddf6432"
+bytes = 25001733
+host = "linux-arm64"
+unpack = "sdk/psidk-0.3.0-preview-linux-arm64"
 
 # What that tool installs from: the packs of the same release. `psidk
 # install --sdk all --offline out/fetched/psisdk-packs-0.3.0-preview`

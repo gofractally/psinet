@@ -92,7 +92,7 @@
 # build (CMake) in the copy: the target `package-index`, which is index.json
 # and every package it names. That build needs many tools; they are looked
 # for before anything is started, and each one missing is named.
-# This was run on macOS (Apple silicon) and Linux (x86-64).
+# This was run on macOS (Apple silicon) and Linux (x86-64 and ARM64).
 # psibase's build starts builds of its own (cargo, make, ninja, yarn):
 # PSINET_JOBS bounds the outer one only; CMAKE_BUILD_PARALLEL_LEVEL and
 # CARGO_BUILD_JOBS, read by psibase's build and by cargo, bound most of the
@@ -346,6 +346,7 @@ manifest=$cache/MANIFEST
 case "$(uname -s)-$(uname -m)" in
     Darwin-arm64) machine=macos-arm64 ;;
     Linux-x86_64) machine=linux-x86_64 ;;
+    Linux-aarch64) machine=linux-arm64 ;;
     *) machine=$(uname -s)-$(uname -m) ;;
 esac
 today=$(date -u +%Y-%m-%d)

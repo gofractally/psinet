@@ -77,8 +77,8 @@
 #   - with the network closed and its writes held to out/sdk-work/ and the
 #     folder it makes, by the machine's own means for that (macOS:
 #     sandbox-exec; Linux: tools/closed-linux.py). The SDK is published for
-#     macOS on Apple silicon and Linux on x86-64: any other machine is
-#     refused;
+#     macOS on Apple silicon and Linux on x86-64 and ARM64: any other
+#     machine is refused;
 #   - with the tool's own limits: --sandbox (by its help: 8 GiB of memory,
 #     2 GiB of scratch, 600 seconds of processor time), and three jobs at
 #     most (-j 3). A lower memory limit of ours (--max-memory 4GiB) stopped
@@ -313,6 +313,7 @@ sdk_name=psidk-$sdk_release
 case "$(uname -s) $(uname -m)" in
     "Darwin arm64") sdk_machine=macos-arm64 ;;
     "Linux x86_64") sdk_machine=linux-x86_64 ;;
+    "Linux aarch64") sdk_machine=linux-arm64 ;;
     *) sdk_machine= ;;
 esac
 sdk_tool=$top/out/sdk/$sdk_name-$sdk_machine/psidk
@@ -325,7 +326,7 @@ sdk_packs=$top/out/fetched/psisdk-packs-$sdk_release
 closed() { # <folder it may write> <program> <arguments...>
     may_write=$1
     shift
-    if [ "$sdk_machine" = linux-x86_64 ]; then
+    if [ "$sdk_machine" != macos-arm64 ]; then
         need python3 "it closes the network for the SDK (tools/closed-linux.py)"
         # Landlock holds writes to folders that are there.
         mkdir -p "$may_write" || refuse "could not make $may_write"
@@ -343,7 +344,7 @@ closed() { # <folder it may write> <program> <arguments...>
 
 from_sdk() { # <account> <submodule> <its pin> <the folder to make>
     [ -n "$sdk_machine" ] ||
-        refuse "$1: the SDK is published for macOS (Apple silicon) and Linux (x86-64)," \
+        refuse "$1: the SDK is published for macOS (Apple silicon) and Linux (x86-64, ARM64)," \
             "not for $(uname -s) $(uname -m)"
     [ -e "$top/$2/.git" ] || refuse "$1: $2/ is empty. First: git submodule update --init $2"
     at=$(git -C "$top/$2" rev-parse HEAD) || refuse "$1: $2/ is not a git tree"
