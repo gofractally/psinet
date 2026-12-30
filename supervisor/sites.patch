@@ -233,7 +233,7 @@ index 1533f13..75de07e 100644
          this.served.clear();
          this.floors.clear();
          this.apart.clear();
-@@ -1498,18 +1507,29 @@ export class ClientHost {
+@@ -1498,19 +1507,30 @@ export class ClientHost {
          this.failedReads.delete(app);
      }
 
@@ -251,10 +251,12 @@ index 1533f13..75de07e 100644
      private siteChanged(block: number, body: Uint8Array) {
 -        const app = pluginMayHaveChanged(body);
 -        if (app === undefined || !this.plugins.has(app)) return;
+-        this.sealedModules?.forget(app);
 -        if (block > (this.changed.get(app) ?? 0)) this.changed.set(app, block);
 +        const site = changedSite(body);
 +        if (!site) return;
 +        const { app, path } = site;
++        this.sealedModules?.forget(app);
 +        if (this.deps.user && (!path || path === PLUGIN_PATH) && this.plugins.has(app) && block > (this.changed.get(app) ?? 0))
 +            this.changed.set(app, block);
 +        for (const [channel, pending] of this.watches) {

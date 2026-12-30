@@ -12,13 +12,18 @@ network wants its dock to show of its own apps is the network's to hold.
   was made, 28 Dec 2026): the whole folder, 291 files, each at the same
   path under `home/`, byte for byte, the one file that may be run
   (`ui/downloads/publish.sh`) with its mode.
-- **The pin now:** `7c5cb13a14bc1841c935dbe57b0d503233a7c828` (28 Dec
+- **Set 18:** `7c5cb13a14bc1841c935dbe57b0d503233a7c828` (28 Dec
   2026). Between the two commits NOTHING under `packages/user/Home`
   differs (`git -C psibase diff --stat 6674213528 7c5cb13a14 --
   packages/user/Home` prints nothing), nor under `packages/user/CommonApi`,
   whose library the page is compiled with. So nothing was brought across
   for this move, and the copy is the source of this pin as much as of the
   commit above.
+- **The pin now:** `7bcb9f233ad3e6ac648e6627c89936587731245c` (29 Dec
+  2026). Home is unchanged from Set 18. CommonApi removed its token coin
+  recipe and exports. The Psinet dock uses none of those exports. The
+  Supervisor patch now uses the adjacent fingerprint and standing exports
+  as context.
 - **Not copied:** nothing of that folder.
 - **psinet's own file here:** this one.
 - **Why here:** psibase gives the base's dock, and a network may put its
@@ -232,7 +237,7 @@ before assembling the single psinet set.
 to either stops packaging. Unrelated changes in psibase need no update
 to this file. Compare the previously reviewed pin with the new one.
 
-    git -C psibase diff 7c5cb13a14 HEAD -- packages/user/Home packages/user/CommonApi
+    git -C psibase diff 7bcb9f233a HEAD -- packages/user/Home packages/user/CommonApi
 
 Apply relevant fixes under `home/`, retain the network-specific behavior,
 and record the new reviewed commit here. After review, refresh the tree
