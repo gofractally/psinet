@@ -511,6 +511,8 @@ def formula_packages(kind="account"):
     here)."""
     with open(os.path.join(TOP, "formula.toml"), "rb") as f:
         tables = tomllib.load(f).get(kind, [])
+    if kind == "native":
+        return [(name, t["account"], t["source"]) for t in tables for name in t["packages"]]
     return [(t["package"], t.get("account", ""), t.get("source", "")) for t in tables
             if "package" in t]
 
@@ -533,6 +535,8 @@ def own_package(name, account, source, by_name, in_place=False):
     file = os.path.join(OUT, "packages", name + ".psi")
     note = os.path.join(OUT, "packages", name + ".from")
     first = "First: sh tools/accounts.sh %s; sh tools/package.sh %s" % (account, account)
+    if source == "invite":
+        first = "First: python3 -I tools/invite.py"
     if name == "Www":
         first = "First: python3 -I tools/landing.py"
     if in_place:
@@ -550,6 +554,8 @@ def own_package(name, account, source, by_name, in_place=False):
         for line in f:
             key, _, value = line.rstrip("\n").partition(" ")
             said[key] = value
+    if source == "invite" and said.get("inputs") != runpy.run_path(os.path.join(HERE, "invite.py"))["inputs"]():
+        refuse("The Invite build inputs changed. " + first)
     if name == "Www" and said.get("inputs") != runpy.run_path(os.path.join(HERE, "landing.py"))["inputs"]():
         refuse("The landing page kit or Home branding changed. " + first)
     digest = sha256_of(file)
@@ -599,6 +605,8 @@ def make(source_given, tool):
                    "formula.toml adds nothing, take it out" % (SET, name))
     own = [(name, account) + own_package(name, account, src, by_name)
            for name, account, src in formula_packages()]
+    own += [(name, account) + own_package(name, account, src, by_name)
+            for name, account, src in formula_packages("native")]
     if not own:
         refuse("formula.toml names no account with a package: there is nothing of psinet's "
                "to put in the set")
@@ -867,7 +875,7 @@ def check():
     runpy.run_path(os.path.join(HERE, "client-sites.py"))["clients"]()
     base = read_index(source)[2]
     expected = sdk_packages(base)
-    for kind in ("account", "site", "page"):
+    for kind in ("account", "site", "page", "native"):
         for name, account, src in formula_packages(kind):
             expected.append((name, account) + own_package(name, account, src, base, kind == "site"))
     for name, account, _, digest, _, tree in expected:

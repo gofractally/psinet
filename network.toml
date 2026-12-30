@@ -7,7 +7,7 @@
 #   says        the word for it in the launch list
 # and EXACTLY ONE source:
 #   base        the named package set of the pinned psibase installs it
-#   folder      a folder of this tree                             (no part yet)
+#   folder      a folder of this tree
 #   repository  with `commit`: one commit of a repository          (no part yet)
 #   not-placed  no source is decided; the text says where the part is today
 # and, where they apply,
@@ -28,7 +28,7 @@
 # psibase:tools/basesdk/ties-to-billing-and-wallet.txt counts the billing service, the token
 # service, Nft and the store as content of a launched network that stays in psibase's tree
 # "until it has a home". Those four are "not-placed" here, though the pin still builds them;
-# so is Credentials, whose place is open with the invite service's.
+# Credentials remains in the base while Invite is built by Psinet.
 
 # ---- in the smallest set of the pin ---------------------------------------------------------
 
@@ -118,16 +118,16 @@ note = """
 The pin builds it (sets DevDefault, ProdDefault). gofractally/appstore exists too (last push \
 2026-12-27)."""
 
-# ---- no source decided: left the pin's tree -------------------------------------------------
-
 [part.invite]
 says = "invite"
-not-placed = "psibase@ca1951cb05:packages/user/Invite"
+folder = "invite"
+packages = ["InviteService", "Invite"]
+needs = ["Credentials", "Nft", "Tokens", "Base64", "Vault", "AppStore", "Ipfs"]
 note = """
-Left psibase's tree for psinet (removed-paths.txt, group "psinet"). There it named \
-Credentials, Nft, Tokens and Base64 as needed. The node's sign-up service in the pin \
-(psibase:packages/local/XSignup) still asks an invite service where a chain has one. No \
-repository of that name."""
+Psinet supplies the service, both query handlers, page, listing, plugins and
+terminal view. The node's XSignup service calls the published Invite interface."""
+
+# ---- no source decided: left the pin's tree -------------------------------------------------
 
 [part.psi]
 says = "psi"

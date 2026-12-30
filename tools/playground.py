@@ -22,7 +22,9 @@ OUT = ROOT / "out"
 SOCKET = OUT / "chain/psinet-first/socket"
 HOST = os.environ.get("PSINET_HOST", "playground18.localhost")
 PORT = os.environ.get("PSINET_PORT", "8793")
-SDK = OUT / "sdk-work/psidk-0.2.0-preview/sdk/psidk"
+SDK_NAME = "psidk-0.3.0-preview"
+SDK = OUT / "sdk-work" / SDK_NAME / "sdk/psidk"
+SDK_TOOL = OUT / "sdk" / f"{SDK_NAME}-macos-arm64" / "psidk"
 
 
 PACKAGES = OUT / "playground"
@@ -71,7 +73,7 @@ def inputs(prepare):
     runpy.run_path(str(ROOT/"tools/check-versions.py"))["check"]()
     apps = [a for a in formula["account"] if a["source"].startswith("apps/")]
     listings = [r for r in formula["base"] if "source" in r]
-    declared = formula["account"] + formula["catalog"]["account"] + listings
+    declared = formula["account"] + formula["catalog"]["account"] + listings + formula["native"]
     require(len(set(a["account"] for a in declared)) == len(declared), "duplicate profile account")
     links = {p: info.split()[2] for row in git("ls-tree", "-r", "HEAD", "apps").splitlines()
              for info, p in [row.split("\t", 1)] if info.startswith("160000 ")}
@@ -215,7 +217,11 @@ def network_packages(pin, build):
     _, _, index = packages["read_index"](base)
     result = {}
     # If building both from source, accounts.sh also prepares cargo-psibase for Home.
-    for kind, name in (("account", "Fuel"), ("site", "Home"), ("site", "Supervisor"), ("page", "Www")):
+    native = packages["formula_packages"]("native")
+    invite = runpy.run_path(str(ROOT/"tools/invite.py"))
+    require(native == [(n, "invite", "invite") for n in invite["PACKAGES"]], "review native Invite packages")
+    plan = [("account", "Fuel"), ("site", "Home"), ("site", "Supervisor"), ("page", "Www")]
+    for kind, name in plan:
         options = [p for p in packages["formula_packages"](kind) if p[0] == name]
         require(len(options) == 1, f"expected one {name} package in formula.toml")
         _, account, source = options[0]
@@ -246,6 +252,23 @@ def network_packages(pin, build):
         elif kind == "account":
             run(sys.executable, "-I", "tools/test-fuel-package.py", path, stdout=subprocess.PIPE)
         result[name] = {"sha256": checksum, "tree": tree}
+    # A service and its clients must describe the same protocol. If one
+    # artifact is stale, rebuild both before reading either receipt.
+    expected = {"tree " + git("rev-parse", "HEAD:invite"), "against " + pin, "inputs " + invite["inputs"]()}
+    stale = False
+    for name, _, _ in native:
+        path = OUT/"packages"/(name+".psi")
+        note = path.with_suffix(".from")
+        require(not path.is_symlink() and not note.is_symlink(), f"unexpected link for {name}")
+        if not path.is_file() or not note.is_file() or not expected.issubset(note.read_text().splitlines()):
+            stale = True
+    if build and stale:
+        run("sh", "tools/prepare-pages.sh")
+        run(sys.executable, "-I", "tools/invite.py")
+    for name, account, source in native:
+        _, checksum, _, tree = packages["own_package"](name, account, source, index)
+        result[name] = {"sha256": checksum, "tree": tree}
+    invite["verify"](OUT/"packages")
     return result
 
 
@@ -259,7 +282,15 @@ def validate(apps, pin, packages, assembled=False):
         entries = {r["name"]: r for r in read(base/"index.json")}
         pending = ["ProdDefault"]
         if not assembled:
-            pending += [b["package"] for b in tomllib.loads(Path("formula.toml").read_text())["base"]]
+            formula = tomllib.loads(Path("formula.toml").read_text())
+            pending += [b["package"] for b in formula["base"]]
+            # Check the same provider closure during preparation and after assembly.
+            for row in formula["native"]:
+                for name in row["packages"]:
+                    path = OUT/"packages"/(name+".psi")
+                    with zipfile.ZipFile(path) as archive:
+                        entries[name] = dict(json.loads(archive.read("meta.json")), file=str(path.resolve()))
+                    pending.append(name)
         seen = set()
         while pending:
             package_name = pending.pop()
@@ -270,12 +301,14 @@ def validate(apps, pin, packages, assembled=False):
             pending.extend(d["name"] for d in entry["depends"])
             with zipfile.ZipFile(base/entry["file"]) as package:
                 for path in package.namelist():
-                    if not re.fullmatch(r"service/[a-z0-9-]+\.json", path):
+                    match = re.fullmatch(r"service/([a-z0-9-]+)(?:/([0-9]+))?\.json", path)
+                    if not match:
                         continue
+                    service = match[1] + ("+" + match[2] if match[2] else "")
                     schema = json.loads(package.read(path)).get("schema")
                     if schema:
-                        require(path == f'service/{schema["service"]}.json', f"unexpected service in {path}")
-                        (target/Path(path).name).write_text(json.dumps(schema))
+                        require(schema["service"] == service, f"unexpected service in {path}")
+                        (target/(service + ".json")).write_text(json.dumps(schema))
         # Home has no service. Include the deployed billing provider's service schema.
         if not assembled and "Fuel" in packages:
             with zipfile.ZipFile(OUT/"packages/Fuel.psi") as package:
@@ -532,6 +565,9 @@ def check_catalog(apps):
         if "source" in row:
             expected[row["account"]] = ROOT/row["source"]/"appstore/img/icon.svg"
     expected["fuel"] = ROOT/"fuel/listing/appstore/img/icon.svg"
+    for row in tomllib.loads(Path("formula.toml").read_text())["native"]:
+        if row.get("lists") == "yes":
+            expected[row["account"]] = ROOT/row["source"]/"listing/appstore/img/icon.svg"
     expected["auth-multi"] = ROOT/"branding/shared-accounts.svg"
     expected["tokens"] = ROOT/"psibase/packages/user/Tokens/listing/appstore/img/icon.svg"
     store = query("appstore", "{apps(first:100){edges{node{account name icon}} hasNextPage} featured{account}}")
@@ -539,7 +575,7 @@ def check_catalog(apps):
     cards = {e["node"]["account"]: e["node"] for e in store["apps"]["edges"]}
     require([c["account"] for c in store["featured"]] ==
             tomllib.loads(Path("formula.toml").read_text())["store"]["featured"], "wrong featured apps")
-    for account, title in (("ex", "Exchange"), ("fuel", "Fuel"), ("tokens", "Tokens"),
+    for account, title in (("ex", "Exchange"), ("fuel", "Fuel"), ("tokens", "Tokens"), ("invite", "Invite"),
                            ("activity", "Activity"), ("relay", "Psibase Relay"),
                            ("git", "Git"), ("github", "GitHub"), ("teams", "Teams")):
         require(cards.get(account, {}).get("name") == title, f"unexpected Store name for {account}")
@@ -614,6 +650,17 @@ def verify_front_page():
         conn.close()
 
 
+def check_code(pin, account, module):
+    """Compare deployed code with the uncompressed service module in the package."""
+    with tempfile.TemporaryDirectory(dir=OUT) as tmp:
+        path = Path(tmp)/"service.wasm"
+        path.write_bytes(module)
+        expected = run(binary(pin), "code-hash", "--raw", path, stdout=subprocess.PIPE).stdout.hex()
+    code = query("setcode", '{code(account:' + json.dumps(account) + '){codeHash}}')["code"]
+    require(code and code["codeHash"].lower() == expected, f"wrong code on {account}")
+    return expected
+
+
 def check_network(pin, packages):
     """Read back the real boot choices. Never change an existing chain during verify."""
     service = query("transact", "{billingService}")["billingService"]
@@ -638,6 +685,14 @@ def check_network(pin, packages):
         account = name.lower()
         path = OUT/"packages"/(name+".psi")
         require(digest(path.read_bytes()) == record["sha256"], f"{name} package changed")
+        if name == "InviteService":
+            # The service package installs three modules. The companion
+            # Invite package owns the Files site checked below.
+            with zipfile.ZipFile(path) as backend:
+                record["code"] = {service: check_code(pin, service,
+                                  backend.read("service/" + service.replace("+", "/") + ".wasm"))
+                                  for service in ("invite", "invite+1", "invite+2")}
+            continue
         tree = verify_files(account, path, binary(pin), "index.html")
         record.update(site=tree["root"], files=len(tree["files"]))
         with zipfile.ZipFile(path) as archive:
@@ -645,7 +700,10 @@ def check_network(pin, packages):
             if name == "Www":
                 verify_front_page()
                 module = "signing.html"
-            for asset in ("index.html", module):
+            assets = ["index.html", module]
+            if name == "Invite":
+                assets += ["accept.js", "accept.css", "cli/cli.wasm", "plugin.wasm", "profile.json"]
+            for asset in assets:
                 site_file = f"site/{account}/{asset}"
                 data = request(account, "/"+asset)
                 if tree["files"][asset]["encoding"] == "br":
@@ -655,13 +713,7 @@ def check_network(pin, packages):
                     expected = archive.read(site_file)
                 require(data == expected, f"wrong {account}/{asset}")
             if name == "Fuel":
-                with tempfile.TemporaryDirectory(dir=OUT) as tmp:
-                    module = Path(tmp)/"fuel.wasm"
-                    module.write_bytes(archive.read("service/fuel.wasm"))
-                    expected = run(binary(pin), "code-hash", "--raw", module, stdout=subprocess.PIPE).stdout
-                code = query("setcode", '{code(account:"fuel"){codeHash}}')["code"]
-                require(code and code["codeHash"].lower() == expected.hex(), "wrong Fuel service")
-                record["code"] = expected.hex()
+                record["code"] = check_code(pin, "fuel", archive.read("service/fuel.wasm"))
         print(f"@{account}: {record['files']} stored files, entry points matched", flush=True)
     print(f"Transact bills through @fuel in token {config['token']}, signup gives {signup['fuel']} fuel")
     return {"service": service, **config, "signupFuel": signup["fuel"], "proofPages": proof_pages}
@@ -729,8 +781,8 @@ def main():
     clients = runpy.run_path(str(ROOT/"tools/client-sites.py"))["clients"](build)
     if build:
         build_apps(apps, args.jobs, args.rebuild)
-    require(SDK.is_file() and digest(SDK.read_bytes()) == digest(
-            (OUT/"sdk/psidk-0.2.0-preview-macos-arm64/psidk").read_bytes()), "SDK version mismatch")
+    require(SDK.is_file() and SDK_TOOL.is_file() and digest(SDK.read_bytes()) == digest(SDK_TOOL.read_bytes()),
+            "SDK version mismatch")
     report = validate(apps, pin, packages)
     receipt = {"psinet": git("rev-parse", "HEAD"), "psibase": pin, "recipe": recipe(),
                "apps": report, "packages": packages, "clients": clients}

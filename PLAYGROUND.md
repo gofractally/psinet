@@ -33,7 +33,8 @@ existing chain. `sh tools/boot.sh stop` **removes that test chain and its data**
 
 Playground boots **the same psinet `ProdDefault`** used for a new network and test
 images. It uses the committed psinet Home, Invite, the Fuel billing service and all
-sixteen SDK apps. Accounts can sign up with the development provider and receive
+sixteen SDK apps. [Invite](invite/FROM.md) builds from this repository. Its two
+packages use the pinned platform SDK and Rust tester. Accounts can sign up with the development provider and receive
 test fuel. Transact bills their actions through `@fuel`. Guest browsing is enabled.
 Playground installs the pinned XIntro package on its local node so signed-in
 Home sessions can request introductions for apps such as Chat. Other hosts
@@ -112,14 +113,14 @@ Use the generated package set for these releases. On this pin, `psibase files de
 compressed server code, including for a stored-folder rollback. Keep the tested package
 and matching receipt to reinstall a version on a disposable chain. This process leaves the pinned base unchanged.
 
-To verify an exported physical Files directory with today's SDK, authenticate its
+To verify an exported physical Files directory with the pinned SDK, authenticate its
 inventory against a trusted build first. Keep the inventory outside the export. The
 restore tool checks each stored size and SHA-256 before decoding, bounds output to the
 declared size, checks the raw bytes and requires a fresh destination.
 
 ```sh
 python3 -I tools/restore-app.py out/playground/chat.json /path/to/stored /path/to/recovered
-out/sdk-work/psidk-0.2.0-preview/sdk/psidk verify /path/to/recovered
+out/sdk-work/psidk-0.3.0-preview/sdk/psidk verify /path/to/recovered
 ```
 
 ## Updating Teams and the editor
@@ -129,6 +130,14 @@ the tested app commits first. For each changed app, update its gitlink and
 pin together and increment `packageVersion`. The installer compares numeric
 versions and ignores the commit after `+`. Run `python3 -I tools/check-versions.py`
 and the Playground build from a clean checkout.
+
+With all app submodules initialized, run `python3 -I tools/check-transactions.py`
+to check clients and shipped examples, including apps outside the install list.
+The opener calls `host::open_transaction()` and submits or drops its own transaction.
+A receiving plugin uses `host::join_callers_transaction().await?` for a required
+transaction or `host::callers_transaction().await?` for an optional one. Only
+the broker identifies the transaction. Keep numeric IDs out of app arguments,
+including the PSSZ definitions copied into consumers.
 
 Teams publishes TeamsWire v3 at `@teams/message-schema`. Both the compiled
 schema and the live response must match the pinned source. Test peer sessions,

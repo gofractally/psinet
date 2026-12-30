@@ -34,7 +34,11 @@ is and what bringing it across takes.
   copy told below is the source of that pin as much as of the commit its
   own section names. Run again at that pin: the three lock checks, the
   plugin's 46 tests and the view's 19.
-- **The pin now:** `7c5cb13a14bc1841c935dbe57b0d503233a7c828` (28 Dec
+- **The pin now:** `7bcb9f233ad3e6ac648e6627c89936587731245c` (29 Dec
+  2026). The upstream VirtualServer on this branch charges transaction bytes
+  to the payer even with a reserve. Psinet keeps its existing Fuel behavior
+  from Set 18. The network copy still charges those bytes to the reserve.
+- **Set 18:** `7c5cb13a14bc1841c935dbe57b0d503233a7c828` (28 Dec
   2026). Between `6674213528` and it `packages/system/VirtualServer`
   differs in five files (`git -C psibase diff --stat 6674213528
   7c5cb13a14 -- packages/system/VirtualServer`): two that are copied,

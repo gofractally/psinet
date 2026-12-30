@@ -133,9 +133,37 @@ class TestNetwork(unittest.TestCase):
         platform = {row.split("|")[0].strip() for row in
                     (root/"psibase/rust/psibase_client_plugin/apps.txt").read_text().splitlines()
                     if "|" in row and not row.startswith("#")}
-        available = platform | {a["account"] for a in formula["account"]} | {"$billing"}
+        native = {a["account"] for a in formula["native"]}
+        self.assertTrue(native.isdisjoint(platform))
+        for entry in formula["native"]:
+            profile = json.loads((root/entry["source"]/"listing/profile.json").read_bytes())
+            self.assertEqual(config["names"][entry["account"]], profile["name"])
+        available = platform | native | {a["account"] for a in formula["account"]} | {"$billing"}
         self.assertFalse(set(config["start"]) - available)
         self.assertEqual(len(set(config["start"])), len(config["start"]))
+
+    def test_invite_comes_from_the_network_tree(self):
+        kit = runpy.run_path(str(TOOLS/"set-folder.py"))
+        native = kit["formula_packages"]("native")
+        self.assertEqual(native, [("InviteService", "invite", "invite"), ("Invite", "invite", "invite")])
+        self.assertFalse({name for name, _, _ in kit["formula_packages"]("base")} &
+                         {name for name, _, _ in native})
+        self.assertEqual(kit["all_needed"](["InviteService", "Tokens"],
+                         {"Tokens": {"depends": []}}, {"InviteService": object()}), (["Tokens"], []))
+        for name, account, source in native:
+            with self.assertRaises(SystemExit), patch("sys.stderr", io.StringIO()):
+                kit["own_package"](name, account, source, {name: {}})
+
+    def test_invite_listing_matches_the_network_catalog(self):
+        root = TOOLS.parent
+        profile = json.loads((root/"invite/listing/profile.json").read_bytes())
+        for filename in ("postinstall.json", "postboot.json"):
+            actions = json.loads((root/"invite"/filename).read_bytes())
+            self.assertEqual([a["data"] for a in actions if a["sender"] == "invite"
+                              and a["service"] == "appstore" and a["method"] == "listIfReady"],
+                             [dict(folder="/site", name=profile["name"], line=profile["summary"],
+                                   category=profile["category"])])
+        self.assertIn("invite", json.loads((root/"home/ui/src/app-catalog.json").read_bytes())["start"])
 
     def test_tokens_display_metadata_preserves_icons_and_code(self):
         rename = runpy.run_path(str(TOOLS/"set-folder.py"))["tokens_metadata"]
