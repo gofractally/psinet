@@ -1,6 +1,8 @@
 """Check host selection, install, staging and refusal without downloading an SDK."""
 from pathlib import Path
+import json
 import os
+import re
 import runpy
 import shutil
 import subprocess
@@ -29,8 +31,12 @@ class HostTest(unittest.TestCase):
             module = entry(system, machine)
             expected = module["SDK_NAME"] + "-" + suffix
             self.assertEqual(module["SDK_TOOL"].parent.name, expected)
-        with self.assertRaises(SystemExit):
+        # A machine kind that is known, and that the locked release names no
+        # program for, is refused by name.
+        with self.assertRaisesRegex(SystemExit, "no SDK for linux-arm64"):
             entry("Linux", "aarch64")
+        with self.assertRaisesRegex(SystemExit, "No locked SDK for Linux riscv64"):
+            entry("Linux", "riscv64")
 
     def test_reject_inconsistent_releases(self):
         read = runpy.run_path(str(TOOLS/"sdk-release.py"))["sdk_release"]
@@ -43,6 +49,13 @@ class HostTest(unittest.TestCase):
         pack = next(row for row in records if 'name = "psisdk-packs-' in row)
         with tempfile.TemporaryDirectory() as tmp:
             lock = Path(tmp)/"psinet.lock"
+            # A release may name a program for one machine kind only. It is
+            # then refused for the machine it does not name.
+            lock.write_text(text.replace("[[file]]"+host, ""))
+            self.assertEqual(read(lock), version)
+            self.assertEqual(read(lock, "linux-x86_64"), version)
+            with self.assertRaisesRegex(SystemExit, "no SDK for macos-arm64"):
+                read(lock, "macos-arm64")
             for reason, invalid in {
                 "stale Linux release": text.replace(f"{version}-linux", f"{version}-stale-linux"),
                 "stale unpack": text.replace(f'unpack = "sdk/psidk-{version}', 'unpack = "sdk/psidk-old', 1),
@@ -51,7 +64,7 @@ class HostTest(unittest.TestCase):
                 "stale pack": text.replace(packs, packs[:-1]+"-old/", 1),
                 "missing pack": text.replace("[[file]]"+pack, ""),
                 "duplicate pack": text+"\n[[file]]"+pack,
-                "missing SDK": text.replace("[[file]]"+host, ""),
+                "no SDK": "".join("[[file]]"+row for row in records if 'name = "psidk-' not in row),
                 "malformed table": "file = 1",
                 "empty lock": "",
             }.items():
@@ -94,15 +107,21 @@ class HostTest(unittest.TestCase):
             sdk = module["SDK_NAME"]
             (top/"out/fetched"/sdk.replace("psidk-", "psisdk-packs-")).mkdir(parents=True)
             write_exe(tools/"uname", f'case $1 in -s) echo {system};; -m) echo {machine};; esac\n')
-            # Log the sandbox argv. Only test fixture commands run under the stub.
-            write_exe(tools/"bwrap", 'echo "$@" >> "$HOME/bwrap.log"\n' +
-                      ('exit 37\n' if refuse else 'while [ "$1" != -- ];do shift;done\nshift\nexec "$@"\n'))
+            # Log the closed run's argv in the place of tools/closed-linux.py
+            # (Landlock and seccomp are Linux's). Only test fixture commands
+            # run under the stub.
+            (tools/"closed-linux.py").write_text(
+                'import os, sys\n'
+                'with open(os.path.join(os.environ["HOME"], "closed.log"), "a") as log:\n'
+                '    log.write("\\t".join(sys.argv[1:]) + "\\n")\n' +
+                ('sys.exit(37)\n' if refuse else
+                 'at = sys.argv.index("--")\nos.execvp(sys.argv[at+1], sys.argv[at+1:])\n'))
             (tools/"app-deps.py").write_text(
                 'import shutil, sys\nshutil.copytree(sys.argv[1],sys.argv[sys.argv.index("--out")+1])\n')
             write_exe(top/"out/sdk"/module["SDK_TOOL"].parent.name/"psidk", """
 case $1 in
     install) test "$2" = --offline && test "$6" = --dest; mkdir "$7"; cp "$0" "$7/psidk" ;;
-    build) test "$5" = --sandbox && test "$6" = -j; mkdir "$4"; echo '{}' > "$4/psibase.json" ;;
+    build) test "$5" = --sandbox && test "$6" = -j; mkdir -p "$4"; echo '{}' > "$4/psibase.json" ;;
     *) exit 1 ;;
 esac
 """)
@@ -125,30 +144,21 @@ esac
                 with self.assertRaisesRegex(SystemExit, "same release"):
                     entry(system, machine, tools)
             if system == "Linux":
-                calls = (top/"bwrap.log").read_text().splitlines()
+                calls = [line.split("\t") for line in (top/"closed.log").read_text().splitlines()]
                 self.assertEqual(len(calls), 1 if refuse else 3)
                 for call in calls:
-                    words = call.split(" -- ")[0]
-                    # The network and every other namespace, and a session
-                    # of its own (no keystrokes into the caller's terminal).
-                    self.assertIn("--unshare-all", words)
-                    self.assertIn("--new-session", words)
-                    self.assertIn("--ro-bind / /", words)
-                    # Where socket files live is empty inside. The order
-                    # matters: the tree is put back after its parents are
-                    # emptied, and the one writable folder after the tree.
-                    emptied = [words.index(f"--tmpfs {path}")
-                               for path in ("/tmp", "/run", "/var/tmp", str(top))]
-                    tree = words.index(f"--ro-bind {top} {top}")
-                    work = words.index(f"--bind {top}/out/sdk-work {top}/out/sdk-work")
-                    self.assertLess(words.index("--ro-bind / /"), min(emptied))
-                    self.assertLess(max(emptied), tree)
-                    self.assertLess(tree, work)
-                    self.assertEqual(words.count("--bind "), 1)
-                    for name in ("SSH_AUTH_SOCK", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR"):
-                        self.assertIn(f"--unsetenv {name}", words)
+                    # tools/closed-linux.py <always writable> <the folder made> -- <program...>:
+                    # out/sdk-work/, and one more folder under out/ that is
+                    # there before the program runs.
+                    self.assertEqual(call[0], f"{top}/out/sdk-work")
+                    self.assertTrue(call[1].startswith(f"{top}/out/"), call[1])
+                    self.assertEqual(call[2], "--")
+                if not refuse:
+                    self.assertEqual([Path(call[3]).name for call in calls], ["psidk", "python3", "psidk"])
+                    # The build writes the account's folder under its unfinished name.
+                    self.assertEqual(calls[2][1], f"{top}/out/accounts/example.part")
             else:
-                self.assertFalse((top/"bwrap.log").exists())
+                self.assertFalse((top/"closed.log").exists())
 
     def test_linux_launcher(self):
         self.build("Linux", "x86_64")

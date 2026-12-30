@@ -11,7 +11,8 @@
 #   url     where it is fetched from
 #   sha256  of the file
 #   bytes   its length (the download is refused before the hash if it differs)
-#   host    the machines it is for: any, macos-arm64, linux-x86_64
+#   host    the machines it is for: any, macos-arm64, linux-x86_64,
+#           linux-arm64
 #   unpack  (an archive that is unpacked) the folder under out/ it is
 #           unpacked into, which holds nothing else
 
@@ -36,6 +37,10 @@ sha256 = "af31903aee0d794b38b8424f05f4c59b5441f2aa8d3cb62114a1acd31e46de62"
 bytes = 27268128
 host = "linux-x86_64"
 unpack = "sdk/psidk-0.3.0-preview.7ded93d-linux-x86_64"
+
+# No program of this release is made for Linux on ARM64 yet. Until an entry
+# for it is here (host = "linux-arm64"), tools/accounts.sh and
+# tools/playground.py refuse that machine by name.
 
 [[file]]
 name = "psisdk-packs-0.3.0-preview.7ded93d/psisdk-common.tar.xz"

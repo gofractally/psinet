@@ -39,6 +39,7 @@ fi
 case "$(uname -s) $(uname -m)" in
     "Darwin arm64") machine=macos-arm64 ;;
     "Linux x86_64") machine=linux-x86_64 ;;
+    "Linux aarch64") machine=linux-arm64 ;;
     *) machine=other ;;
 esac
 

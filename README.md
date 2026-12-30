@@ -72,6 +72,7 @@ and which `sh tools/test-safe-remove.sh` tries on made-up folders.
 | `tools/prepare-boot.sh` | Builds and tests the local boot client in `tools/local-boot.rs` against the pinned Rust library |
 | `tools/check-outputs.sh` | holds a cache folder to its own manifest |
 | `tools/accounts.sh` | builds each account of the formula into `out/accounts/<account>/` |
+| `tools/closed-linux.py` | runs one program on Linux with no network and with writes held to the folders named |
 | `tools/deploy-lines.sh` | generates standalone diagnostic deployment commands |
 | `tools/run-lines.sh` | runs a file of lines: shows each, runs it, stops at the first failure |
 | `tools/fetch.sh` | fetches the files of `psinet.lock` and checks each before it is used |
@@ -139,8 +140,8 @@ target folders are `out/target/<commit>/` and the CMake build directory is
   node's own package: one writes the newest signed state of a stopped node's database to a
   file, the other makes a database from such a file.
 
-They are built with cargo from the copy, with the lock files of the tree. So far that was run on
-macOS (Apple silicon) only. It needs git, tar, and cargo with the compiler the tree names as its
+They are built with cargo from the copy, with the lock files of the tree. That was run on
+macOS (Apple silicon) and Linux (x86-64 and ARM64). It needs git, tar, and cargo with the compiler the tree names as its
 own (Rust 1.100.0 at this pin, through rustup). The crate `psio`, which psibase's tree names by
 a path that git does not carry, is fetched into the copy from the repository and at the commit
 that psibase's CMake declares. `PSINET_CARGO` names another cargo command, for example one that
@@ -157,8 +158,7 @@ compiler, Boost, cargo with the two wasm targets, node 24 or older, npm, yarn, p
 zstd, `wasm-opt` of binaryen 133 or newer, and WASI SDK 29 (selected by Playground from `psinet.lock`, or set `WASI_SDK_PREFIX` for a manual build; on
 Linux psibase's build fetches one itself). `build.sh` looks for the tools first and names each
 one that is missing. It also downloads the sources of the wasm libraries and the npm packages
-the pages need. **So far this build
-has run on macOS (Apple silicon) only; "What is not here yet" says how far.**
+the pages need. This build has run on macOS (Apple silicon) and Linux (x86-64 and ARM64).
 
 psibase's build starts builds of its own. `PSINET_JOBS` bounds the outer one only;
 `CMAKE_BUILD_PARALLEL_LEVEL` and `CARGO_BUILD_JOBS` in the environment bound most of the inner
@@ -369,7 +369,8 @@ builds: each is named in `psinet.lock` by its address and its sha256, `tools/fet
 downloads it to `out/fetched/`, checks it, and unpacks it into a folder of its own under
 `out/`. The SDK is installed from the fetched packs with no network. The tool is another
 party's program: it is run with the network closed and its writes held to its own folders
-under `out/` (on macOS by `sandbox-exec`; a machine with no such tool known here is refused),
+under `out/` (on macOS by `sandbox-exec`; on Linux by `tools/closed-linux.py`, which needs
+Linux 6.2 or newer with Landlock and no added privileges; any other machine is refused),
 and with the tool's own limits (`--sandbox`: by its help 8 GiB of memory, 2 GiB of scratch and
 600 seconds of processor time) and three jobs at most.
 
@@ -830,9 +831,14 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
 - The live verifier exercises one node. It does not simulate a multi-producer
   network or an upgrade of an existing database. A test image is local to one
   machine and one chain at a time.
-- The SDK launcher selects the locked executable for Apple silicon or Linux
-  x86-64. It requires the macOS network sandbox or Bubblewrap on Linux.
-  The complete Linux boot path still needs verification.
+- The SDK launcher selects the executable `psinet.lock` names for this
+  machine: macOS on Apple silicon, Linux on x86-64 or ARM64. `accounts.sh`
+  refuses any other machine, and a machine the locked release names no
+  program for (the release named today has none for Linux on ARM64). It
+  requires the macOS network sandbox, or Landlock with seccomp on Linux
+  (`tools/closed-linux.py`). With the release named today the Linux path
+  has not been run, and outputs built on macOS and on Linux have not been
+  compared byte for byte.
 - The platform cache verifies a manifest. The current `psibase.lock` does
   not record an official set of output hashes. Use a trusted base build and
   review the provenance of imported artifacts. `psinet.lock` fixes the

@@ -1,8 +1,9 @@
 # Run psinet locally
 
-Use a short path on an Apple silicon Mac with the [base build prerequisites](README.md#toolsbuildsh-the-cache),
-Python 3.11 or later and the Brotli 1.2.0 command line tool. The SDK build uses Apple's
-network sandbox. Playground fetches WASI SDK 29 using the host archive
+Use a short path on an Apple silicon Mac or Linux (x86-64 or ARM64) with the [base build prerequisites](README.md#toolsbuildsh-the-cache),
+Python 3.11 or later, the Brotli 1.2.0 command line tool and Chrome or Chromium, which the
+apps' test suites run in. The SDK build uses Apple's
+network sandbox on a Mac, and Landlock with seccomp on Linux (6.2 or newer). Playground fetches WASI SDK 29 using the host archive
 and checksum in `psinet.lock`. This keeps other local WASI installations out
 of the build. On macOS it can also find Homebrew's Node 24
 or 22 if the default Node version is unsuitable. The stock boot script requires a development CA with `ca.pem` and
@@ -172,7 +173,9 @@ launcher. Choose Allow once, Always allow or Not now. You can revoke the
 standing permission under Settings → Apps. This grants no signing authority.
 
 For a disposable local chain, run the Chromium checks with the local CA
-and playwright-core installed. Each creates a separate test user.
+and playwright-core installed. Each creates a separate test user. Set `CHROME` to the
+browser's program on Linux, and `PLAYWRIGHT_CORE` to the folder that holds
+`node_modules/playwright-core`.
 
 ```sh
 export PSIBASE_HOST=devchain.localhost

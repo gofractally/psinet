@@ -24,8 +24,6 @@ SOCKET = OUT / "chain/psinet-first/socket"
 HOST = os.environ.get("PSINET_HOST", "devchain.localhost")
 PORT = os.environ.get("PSINET_PORT", "8793")
 sdk_release = runpy.run_path(str(ROOT/"tools/sdk-release.py"))["sdk_release"]
-SDK_NAME = "psidk-" + sdk_release(ROOT/"psinet.lock")
-SDK = OUT / "sdk-work" / SDK_NAME / "sdk/psidk"
 
 
 def sdk_host():
@@ -35,10 +33,15 @@ def sdk_host():
             return "macos-arm64"
         case "Linux", "x86_64":
             return "linux-x86_64"
+        case "Linux", "aarch64":
+            return "linux-arm64"
         case _:
             raise SystemExit(f"No locked SDK for {system.sysname} {system.machine}")
 
 
+# The release psinet.lock names, which must name a program for this machine.
+SDK_NAME = "psidk-" + sdk_release(ROOT/"psinet.lock", sdk_host())
+SDK = OUT / "sdk-work" / SDK_NAME / "sdk/psidk"
 SDK_TOOL = OUT / "sdk" / f"{SDK_NAME}-{sdk_host()}" / "psidk"
 
 
@@ -380,8 +383,8 @@ def network_packages(pin, build):
     return result
 
 
-def put_schema(target, account, schema):
-    require(schema["service"] == account, f"wrong schema for {account}")
+def put_schema(target, account, schema, names=None):
+    require(schema["service"] in (names or (account,)), f"wrong schema for {account}")
     path = target/(account+".json")
     require(not path.exists() or read(path) == schema, f"conflicting schemas for {account}")
     path.write_text(json.dumps(schema))
@@ -398,7 +401,10 @@ def collect_schemas(target, package, selected):
             require(not suffix or int(suffix) <= 255, f"wrong suffix in {path}")
             schema = json.loads(package.read(path)).get("schema")
             require(schema, f"missing schema in {path}")
-            put_schema(target, service, schema)
+            # A package may install psibase's shared nop module under an
+            # account of its own (Events does, as events+3): that schema
+            # names nop.
+            put_schema(target, service, schema, (service, "nop"))
 
 
 def validate(apps, pin, packages, assembled=False):
@@ -899,7 +905,7 @@ def main():
     start = action in ("start", "run")
     require(build or not args.rebuild, "--rebuild needs build or run")
     if start:
-        require(len(os.fsencode(SOCKET)) < 104, "clone in a shorter path for the macOS Unix socket")
+        require(len(os.fsencode(SOCKET)) < 104, "clone in a shorter path for the Unix socket")
         require(not SOCKET.parent.exists() and not (OUT/"boot.log").exists(),
                 "a chain already exists here. Use verify or a fresh checkout")
     platform = deps["read_platform"](ROOT/"platform.lock")

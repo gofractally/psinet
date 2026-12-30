@@ -75,9 +75,11 @@
 # from the network, into out/sdk-work/, where its caches and scratch are
 # too. The tool is another party's program, so it is run
 #   - with the network closed and its writes held to out/sdk-work/ and the
-#     folder it makes. macOS uses sandbox-exec. On Linux, Bubblewrap
-#     exposes only sdk-work for writes and the caller moves the result.
-#     Refuse the build if the required isolation is unavailable.
+#     folder it makes, by the machine's own means for that (macOS:
+#     sandbox-exec; Linux: tools/closed-linux.py). The SDK release is the
+#     one psinet.lock names, and it must name a program for this machine
+#     (macOS on Apple silicon, Linux on x86-64 or ARM64): a machine it
+#     names none for is refused;
 #   - with the tool's own limits: --sandbox (by its help: 8 GiB of memory,
 #     2 GiB of scratch, 600 seconds of processor time), and three jobs at
 #     most (-j 3). A lower memory limit of ours (--max-memory 4GiB) stopped
@@ -317,6 +319,7 @@ select_sdk() {
     case "$(uname -s) $(uname -m)" in
         "Darwin arm64") sdk_host=macos-arm64 ;;
         "Linux x86_64") sdk_host=linux-x86_64 ;;
+        "Linux aarch64") sdk_host=linux-arm64 ;;
         *) sdk_host=unsupported ;;
     esac
     sdk_tool=$top/out/sdk/$sdk_name-$sdk_host/psidk
@@ -330,25 +333,14 @@ select_sdk() {
 closed() { # <folder it may write> <program> <arguments...>
     may_write=$1
     shift
-    if [ "$sdk_host" = linux-x86_64 ]; then
-        sdk_cache=${PSIDK_DEPENDENCY_CACHE:-$top/out/sdk-work/dependency-cache}
-        # Every namespace its own and a session of its own, so the program
-        # can push no keystrokes into the caller's terminal. A closed
-        # network does not close a socket FILE: an ssh agent, the session
-        # bus or a container daemon answers whoever can reach its path. So
-        # the host's /tmp, /run, /var/tmp and the user's own folder are
-        # empty in here, with psinet's tree put back read-only and
-        # out/sdk-work/ alone writable, and the three variables that name
-        # such sockets are not passed.
-        bwrap --unshare-all --die-with-parent --new-session \
-            --ro-bind / / --proc /proc --dev /dev \
-            --tmpfs /tmp --tmpfs /run --tmpfs /var/tmp --tmpfs "$HOME" \
-            --ro-bind "$top" "$top" \
-            --ro-bind-try "$sdk_cache" "$sdk_cache" \
-            --bind "$top/out/sdk-work" "$top/out/sdk-work" \
-            --unsetenv SSH_AUTH_SOCK --unsetenv DBUS_SESSION_BUS_ADDRESS \
-            --unsetenv XDG_RUNTIME_DIR -- "$@"
-        return $?
+    if [ "$sdk_host" != macos-arm64 ]; then
+        need python3 "it closes the network for the SDK (tools/closed-linux.py)"
+        # Landlock holds writes to folders that are there.
+        mkdir -p "$may_write" || refuse "could not make $may_write"
+        python3 -I "$here/closed-linux.py" "$top/out/sdk-work" "$may_write" -- "$@" && return
+        # As on macOS, a build that made nothing leaves no folder behind.
+        rmdir "$may_write" 2> /dev/null
+        return 1
     fi
     [ -x /usr/bin/sandbox-exec ] || refuse "this machine has no /usr/bin/sandbox-exec"
     /usr/bin/sandbox-exec -D TOP="$top" -D HOME="$HOME" -D WORK="$top/out/sdk-work" \
@@ -360,9 +352,12 @@ closed() { # <folder it may write> <program> <arguments...>
 install_sdk() {
     [ -n "$sdk_name" ] || select_sdk
     case $sdk_host in
-        linux-x86_64) need bwrap "Bubblewrap isolates SDK builds from the network" ;;
         unsupported) refuse "$1: no locked SDK for $(uname -s) $(uname -m)" ;;
     esac
+    # A release that names no program for this machine is refused by name,
+    # before anything of it is looked for under out/.
+    python3 -I "$here/sdk-release.py" "$top/psinet.lock" "$sdk_host" > /dev/null ||
+        refuse "$1: no locked SDK for $sdk_host"
     [ -x "$sdk_tool" ] && [ -d "$sdk_packs" ] ||
         refuse "$1: the SDK is not fetched. First: sh tools/fetch.sh"
     [ -f "$top/platform.lock" ] || refuse "$1: missing Psinet platform.lock"
@@ -424,16 +419,9 @@ from_sdk() { # <account> <submodule> <its pin> <the folder to make>
         refuse "$1: could not resolve pinned platform and app dependencies"
     copy=$resolved
     say "$1: psidk build of $2 at $3 (network closed; --sandbox -j 3)"
-    sdk_dest=$4
-    if [ "$sdk_host" = linux-x86_64 ]; then
-        sdk_dest=$sdk_work/built-$1-$$
-    fi
-    closed "$sdk_dest" "$sdk_work/sdk/psidk" build "$copy" --out "$sdk_dest" --sandbox -j 3 ||
+    closed "$4" "$sdk_work/sdk/psidk" build "$copy" --out "$4" --sandbox -j 3 ||
         refuse "$1: psidk did not build $2 at $3. What it said is above;" \
             "nothing else is tried"
-    if [ "$sdk_dest" != "$4" ]; then
-        mv "$sdk_dest" "$4" || refuse "$1: could not stage the SDK output"
-    fi
     made="the SDK tool $sdk_name (psinet.lock), platform.lock sha256 $platform_id, network closed, --sandbox -j 3"
 }
 

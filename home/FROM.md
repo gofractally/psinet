@@ -19,8 +19,10 @@ network wants its dock to show of its own apps is the network's to hold.
   whose library the page is compiled with. So nothing was brought across
   for this move, and the copy is the source of this pin as much as of the
   commit above.
-- **The pin now:** `7bcb9f233ad3e6ac648e6627c89936587731245c` (29 Dec
-  2026). Home is unchanged from Set 18. CommonApi removed its token coin
+- **The pin now:** `6ee5b2310563b0068f1a139cd0c7900dbaed85e9` (29 Dec
+  2026). Home, CommonApi and Supervisor are unchanged from `7bcb9f233a`,
+  the pin before. Between Set 18 and that pin Home is unchanged too, and
+  CommonApi removed its token coin
   recipe and exports. The Psinet dock uses none of those exports. The
   Supervisor patch now uses the adjacent fingerprint and standing exports
   as context.
@@ -237,7 +239,7 @@ before assembling the single psinet set.
 to either stops packaging. Unrelated changes in psibase need no update
 to this file. Compare the previously reviewed pin with the new one.
 
-    git -C psibase diff 7bcb9f233a HEAD -- packages/user/Home packages/user/CommonApi
+    git -C psibase diff 6ee5b23105 HEAD -- packages/user/Home packages/user/CommonApi
 
 Apply relevant fixes under `home/`, retain the network-specific behavior,
 and record the new reviewed commit here. After review, refresh the tree
