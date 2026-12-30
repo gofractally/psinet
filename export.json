@@ -1,5 +1,5 @@
 {
-  "source": "e736309962ac4d3d894642b5ddffa3d152208be3",
+  "source": "92cf6329e0a8674b1d72574d48a568707819d618",
   "packages": {
     "deps/auth-delg": "bafybeicmusxnqwqc2eqov7nztfwghicfhygtpb22tmntdkbexto2s5a4sa",
     "deps/auth-sig": "bafybeiglpgoklm5wpx2hu3xwqueosy7k4ze6y2qh3qq42hshiqyg7lt4f4",
@@ -20,7 +20,7 @@
     "deps/vserver": "bafybeiey52zhkbiglo7ccivmgfyjrmexuz7f56yxq54sdxms4fqiplz6aa",
     "libraries/client-picture": "bafybeibxd36srm7evf7w4s32xddibchabgc754xucl7t5s7yv6vwyrlyte",
     "libraries/invite-service": "bafybeieo6m6lhde5juztfwhqccgkb45sko3ho2qi67fn2ak2d52as4czra",
-    "libraries/nft-client-api": "bafybeidaatowaxr23uj2x774lssmqlmdqllsy2y57xeqxvqtvgly5b6zq4",
+    "libraries/nft-client-api": "bafybeigxo3turua6c2tejsfz3bo2axql5xjfaxruuwlzo3uddx43mnk5ti",
     "libraries/nft-service": "bafybeia7gthoqqjxfu3m4x7nr6touxt4xbhndwq5muusuzii65zn427z3q"
   },
   "platform": "7c5cb13a14bc1841c935dbe57b0d503233a7c828",
