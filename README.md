@@ -62,6 +62,7 @@ and which `sh tools/test-safe-remove.sh` tries on made-up folders.
 | `tools/playground.py` | Build, test and assemble psinet, then boot and verify a local node |
 | `fuel/` | the billing service as the account `fuel`: psibase's own, copied, the name turned |
 | `home/` | the dock (the account `home`): psibase's own, copied, with psinet's own changes laid on it |
+| `invite/` | Invite, its services, listing and client modules |
 | `psibase.lock` | the pin; later also the sha256 of each file of an official package set |
 | `formula.toml` | the accounts of the network, in order: account, source, pin, special acts |
 | `psinet.lock` | the files psinet fetches and never builds, each with its sha256 |
@@ -282,7 +283,8 @@ many files of the cache are the official ones, and refuses the others only with 
 
 | Table | Role |
 |---|---|
-| `[[base]]` | Add InviteService, Invite and Relay to the package closure. Relay keeps its platform verifier and uses a pinned app listing. |
+| `[[native]]` | Build [InviteService and Invite](invite/FROM.md) together from Psinet sources. |
+| `[[base]]` | Add Relay with its platform verifier and a pinned app listing. |
 | `[[site]]` | Build Psinet Home, the Supervisor site listener and the typed browser broker. Keep the base package metadata. |
 | `[[page]]` | Build the public [Www site](www/FROM.md) from Psinet sources and the pinned page kit. |
 | `[[account]]` | Build Fuel and the sixteen SDK applications, including their provider dependencies. |

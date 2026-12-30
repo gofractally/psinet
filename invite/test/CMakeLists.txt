@@ -1,0 +1,5 @@
+add_executable(Invite-test EXCLUDE_FROM_ALL "${PSINET_INVITE_SOURCE}/test/src/Invite-test.cpp")
+target_mapped_include_directories(Invite-test PUBLIC "${PSINET_INVITE_SOURCE}/include")
+target_compile_options(Invite-test PRIVATE ${invite_maps})
+target_link_libraries(Invite-test PRIVATE services_system services_user psitestlib catch2)
+set_target_properties(Invite-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${ROOT_BINARY_DIR}")

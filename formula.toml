@@ -130,16 +130,13 @@ source = "supervisor"
 package = "Supervisor"
 place = "packages/user/Supervisor"
 
-# Sign-up by invitation. psibase's ProdDefault does not name the invite
-# service (its DevDefault does: "a network that wants sign-up by invitation
-# names the package in its own set", CMakeLists.txt of the pin). psinet's
-# set names both packages: the service (the accounts invite, invite+1,
-# invite+2) and the app (its page, its client plugin, its terminal view).
-[[base]]
-package = "InviteService"
-
-[[base]]
-package = "Invite"
+# Psinet builds these two packages together. Each has its own set entry
+# and receipt. The Invite app depends on the three services in InviteService.
+[[native]]
+account = "invite"
+source = "invite"
+packages = ["InviteService", "Invite"]
+lists = "yes"
 
 # The remaining applications in the boot set. ReservedNames already owns
 # contacts. Veil is a client dependency without a supported Store category.

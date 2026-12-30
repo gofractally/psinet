@@ -33,7 +33,8 @@ existing chain. `sh tools/boot.sh stop` **removes that test chain and its data**
 
 Playground boots **the same psinet `ProdDefault`** used for a new network and test
 images. It uses the committed psinet Home, Invite, the Fuel billing service and all
-sixteen SDK apps. Accounts can sign up with the development provider and receive
+sixteen SDK apps. [Invite](invite/FROM.md) builds from this repository. Its two
+packages use the pinned platform SDK and Rust tester. Accounts can sign up with the development provider and receive
 test fuel. Transact bills their actions through `@fuel`. Guest browsing is enabled.
 Playground installs the pinned XIntro package on its local node so signed-in
 Home sessions can request introductions for apps such as Chat. Other hosts

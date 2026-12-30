@@ -1,0 +1,27 @@
+# Built as invite+2 by tools/invite-services.sh. Keep this workspace's
+# release profile and locked third-party dependencies aligned with the
+# pinned Producers query service.
+[package]
+name = "r-invite-pql"
+description = "The invite service's pql queries"
+version = "0.29.0"
+rust-version = "1.64"
+edition = "2021"
+publish = false
+
+[dependencies]
+invite-service-api = { path = "../client-plugin/service-api" }
+psio = { path = "../../psibase/external/psio/rust/psio" }
+psibase = { path = "../../psibase/rust/psibase", version = "0.29.0" }
+psibase_service = { path = "../../psibase/rust/psibase_service", version = "0.29.0" }
+serde = { version = "1.0.208", features = ["derive"] }
+serde_json = { version = "1.0.120", features = ["preserve_order"] }
+
+[workspace]
+
+[profile.release]
+opt-level = "s"
+panic = "abort"
+lto = true
+strip = true
+codegen-units = 1
