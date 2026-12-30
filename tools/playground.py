@@ -8,6 +8,7 @@ import hashlib
 import http.client
 import json
 import os
+import platform
 from pathlib import Path
 import re
 import socket
@@ -24,7 +25,9 @@ HOST = os.environ.get("PSINET_HOST", "playground18.localhost")
 PORT = os.environ.get("PSINET_PORT", "8793")
 SDK_NAME = "psidk-0.3.0-preview"
 SDK = OUT / "sdk-work" / SDK_NAME / "sdk/psidk"
-SDK_TOOL = OUT / "sdk" / f"{SDK_NAME}-macos-arm64" / "psidk"
+MACHINE = {("Darwin", "arm64"): "macos-arm64", ("Linux", "x86_64"): "linux-x86_64"}.get(
+    (platform.system(), platform.machine()), "unsupported")
+SDK_TOOL = OUT / "sdk" / f"{SDK_NAME}-{MACHINE}" / "psidk"
 
 
 PACKAGES = OUT / "playground"
@@ -307,7 +310,7 @@ def validate(apps, pin, packages, assembled=False):
                     service = match[1] + ("+" + match[2] if match[2] else "")
                     schema = json.loads(package.read(path)).get("schema")
                     if schema:
-                        require(schema["service"] == service, f"unexpected service in {path}")
+                        require(schema["service"] in (service, "nop"), f"unexpected service in {path}")
                         (target/(service + ".json")).write_text(json.dumps(schema))
         # Home has no service. Include the deployed billing provider's service schema.
         if not assembled and "Fuel" in packages:
@@ -764,7 +767,7 @@ def main():
     start = action in ("start", "run")
     require(build or not args.rebuild, "--rebuild needs build or run")
     if start:
-        require(len(os.fsencode(SOCKET)) < 104, "clone in a shorter path for the macOS Unix socket")
+        require(len(os.fsencode(SOCKET)) < 104, "clone in a shorter path for the Unix socket")
         require(not SOCKET.parent.exists() and not (OUT/"boot.log").exists(),
                 "a chain already exists here. Use verify or a fresh checkout")
     apps, pin = inputs(build)

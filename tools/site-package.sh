@@ -188,10 +188,12 @@ else
             [ "$(page_name "$top/$source/ui/package.json")" = "$(page_name "$src/$place/ui/package.json")" ] ||
             refuse "$source/ui/package.json does not name the page as the pin's does at $place/ui:" \
                 "psibase's yarn project knows the page by that name, and its lock names it"
-        # Every part this tool does not build must be the pin's.
+        # Every part this tool does not build must be the pin's, as the two
+        # commits hold it: psibase's build leaves files in the copy of the pin.
         for part in client-plugin site-settings postinstall.json; do
-            [ -e "$top/$source/$part" ] || [ -e "$src/$place/$part" ] || continue
-            diff -rq "$top/$source/$part" "$src/$place/$part" > /dev/null 2>&1 ||
+            ours=$(git -C "$top" rev-parse --verify -q "HEAD:$source/$part")
+            pins=$(git -C "$top/psibase" rev-parse --verify -q "$pin:$place/$part")
+            [ "$ours" = "$pins" ] ||
                 refuse "$source/$part is not the pin's $place/$part. This tool compiles the page" \
                     "and takes every other part of the package from the pin's own package: a" \
                     "change to $part needs a tool that builds it"
