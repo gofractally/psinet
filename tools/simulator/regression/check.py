@@ -76,6 +76,9 @@ def run():
     user = dest / "demo/packages/user"
     for name in ("merkle-core", "relay-core", "vectors"):
         shutil.copytree(relay / "rust" / name, user / name)
+    # The relay-core test imports the service-owned lookup by path.
+    (user / "relay/src").mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(relay / "rust/relay/src/transaction.rs", user / "relay/src/transaction.rs")
     workspace = user / "Cargo.toml"
     old = workspace.read_text()
     check(old.count("members = [") == 1, "Review the simulator workspace layout")

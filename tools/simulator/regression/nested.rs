@@ -53,6 +53,8 @@ mod nested {
             let wasm = std::fs::read(path).unwrap();
             runs.push(("linked", psibase::compress_code(&wasm), wasm));
         }
+        let mut accepted = Vec::new();
+        let mut environments = Vec::new();
         for (suffix, stored, raw) in runs {
             let (runtime, mut state, parent_hash) = runtime(suffix, stored, raw);
             for (fixture, calls) in [
@@ -71,7 +73,7 @@ mod nested {
                 claim.verifier = parent_hash;
                 let root = psibase::make_verify(&digest, &claim, &proof);
                 let before = state.rows.clone();
-                let outcome = runtime.transact(&mut state, &[root]);
+                let outcome = runtime.transact(&mut state, std::slice::from_ref(&root));
                 assert_eq!(state.rows, before);
                 let report = match outcome {
                     Err(err) if fixture == "wrong" => {
@@ -93,12 +95,49 @@ mod nested {
                 if fixture == "valid" {
                     assert_eq!(report.rejected, None);
                     assert_eq!(report.rets, vec![vec![1u8]]);
+                    println!(
+                        "{suffix}/accepted dispatch {}",
+                        psio::to_hex_lower(psibase::sha256(&root.rawData))
+                    );
+                    accepted.push((suffix, root));
                 } else {
                     assert_eq!(
                         report.rejected.as_deref(),
                         Some("the claim's code did not accept the proof")
                     );
                     assert!(report.rets.is_empty());
+                }
+            }
+            environments.push((suffix, runtime, state, parent_hash));
+        }
+
+        // Replay each accepted action verbatim in the other environment.
+        // The same service name must not substitute for a missing stored hash.
+        assert_eq!(accepted.len(), environments.len());
+        for (target, vm, mut state, installed) in environments {
+            let row = crate::checker_row(&state, account!("verify-rly")).unwrap();
+            assert_eq!(row.codeHash, installed);
+            for (source, root) in &accepted {
+                if *source == target {
+                    continue;
+                }
+                let (requested, _) = psibase::verify_run_names(root).unwrap();
+                let before = state.rows.clone();
+                let result = vm.transact(&mut state, std::slice::from_ref(root));
+                assert_eq!(state.rows, before);
+                let dispatch = psio::to_hex_lower(psibase::sha256(&root.rawData));
+                if requested == installed {
+                    let report = result.expect("an identical stored verifier must work");
+                    assert_eq!(report.rejected, None);
+                    assert_eq!(report.rets, vec![vec![1u8]]);
+                    assert_eq!(report.trace.len(), 7);
+                    assert!(report.trace[1..].iter().all(|v| v == "verify-k1.verifysys"));
+                    println!("{source} -> {target} dispatch {dispatch} accepted");
+                } else {
+                    assert!(!vm.verifiers.contains_key(&requested));
+                    let error = result.err().expect("the other verifier was substituted");
+                    assert_eq!(error, "Unknown proof verifier");
+                    println!("{source} -> {target} dispatch {dispatch} refused: {error}");
                 }
             }
         }

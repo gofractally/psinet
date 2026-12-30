@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess as sp
+import tarfile
 import tomllib
 import zipfile
 import zlib
@@ -38,7 +39,7 @@ def toml(path):
     return tomllib.loads(path.read_text())
 
 
-def stage_assets(cache, pin, deployment, kit, clients):
+def stage_assets(cache, pin, deployment, kit, clients, build):
     """Only read package bytes whose hash is in the Psinet cache manifest."""
     lines = (cache / "MANIFEST").read_text().splitlines()
     check("commit " + pin in lines, "cache is from a different Psibase revision")
@@ -102,10 +103,15 @@ def stage_assets(cache, pin, deployment, kit, clients):
             raw = z.read("site/" + account + "/" + path)
         wasm = sp.check_output(["node", "-e", "process.stdout.write(require('node:zlib').brotliDecompressSync(require('node:fs').readFileSync(0)))"], input=raw)
         check(wasm.startswith(b"\0asm"), f"Bad client for {account}")
-        (clients / (account + ".wasm")).write_bytes(wasm)
+        # Published package metadata still describes the chain. A client
+        # fixture may be rebuilt, but it must expose the same ABI.
+        client = build[account].read_bytes()
+        check_portable(client, clients.parent, account)
+        check(surface(wasm) == surface(client), f"Client imports or exports changed for {name}")
+        (clients / (account + ".wasm")).write_bytes(client)
         r = index[name]
         lock[account] = dict(pkg=name, version=r["version"], packageSHA256=r["sha256"],
-                             sha256=digest(wasm), services=r["services"])
+                             sha256=digest(client), services=r["services"])
     json_file(clients / "live.lock", lock)
 
 
@@ -185,6 +191,70 @@ def record(log, kit, deployment, reference, header):
     print("Tickets chain.json kit", identity, flush=True)
 
 
+def check_portable(wasm, work, name):
+    # Inspect the complete module including its data segments. Avoid
+    # matching legitimate Rust sources such as serde's private/de.rs.
+    check(wasm.startswith(b"\0asm"), f"Expected Wasm for {name}")
+    for prefix in (work, Path.home(), "/local", "/Users", "/home", "/private/var",
+                   "/var/folders", "/tmp", "/Volumes", "/root", "/Documents/Codex"):
+        check(os.fsencode(prefix) + b"/" not in wasm, f"Private path in {name}")
+
+
+def surface(wasm):
+    code = """
+    const w = new WebAssembly.Module(require("node:fs").readFileSync(0));
+    const sort = a => a.map(i => JSON.stringify(i)).sort();
+    console.log(JSON.stringify([sort(WebAssembly.Module.imports(w)),sort(WebAssembly.Module.exports(w))]));
+    """
+    return sp.check_output(["node", "-e", code], input=wasm)
+
+
+def build_clients(work, base, psio, pin, psio_pin, cargo_psibase):
+    # Rebuild only the client Wasms with the target and profile from
+    # Psibase's CMakeLists.txt. Never rewrite service or verifier bytes.
+    build = work / "client-build"
+    src = build / "clean-base"
+    for repo, revision, dest in ((base, pin, src), (psio, psio_pin, src / "external/psio")):
+        dest.mkdir(parents=True, exist_ok=True)
+        with sp.Popen(["git", "-C", repo, "archive", revision], stdout=sp.PIPE) as child:
+            with tarfile.open(fileobj=child.stdout, mode="r|") as archive:
+                archive.extractall(dest, filter="data")
+            check(child.wait() == 0, f"Cannot export {revision}")
+    # The pinned driver normalizes crate identities and source paths.
+    # Ordinary cargo builds with --remap-path-prefix still get distinct
+    # metadata hashes, even though the printed paths look identical.
+    env = module_env()
+    cargo = [cargo_psibase, "module"]
+    sp.run([*cargo, "-p", "psibase_broker", "--target", "wasm32-unknown-unknown",
+            "--manifest-path", src / "rust/Cargo.toml", "--target-dir", build / "target", "--", "--offline", "--locked",
+            "--config", 'profile.release.opt-level="s"', "--config", "profile.release.lto=true",
+            "--config", "profile.release.strip=true", "--config", "profile.release.codegen-units=1"],
+           cwd=src, env=env, check=True)
+    sp.run([*cargo, "-p", "tokens-client-plugin", "-p", "nft-client-plugin",
+            "--target", "wasm32-wasip1", "--manifest-path", src / "packages/user/Cargo.toml",
+            "--target-dir", build / "user", "--", "--offline", "--locked"], cwd=src, env=env, check=True)
+    plugins = build / "user/wasm32-wasip1/release"
+    return {"supervisor": build / "target/wasm32-unknown-unknown/release/psibase_broker.wasm",
+            "nft": plugins / "nft_client_plugin.wasm", "tokens": plugins / "tokens_client_plugin.wasm"}
+
+
+def module_env():
+    env = dict(os.environ, RUSTUP_TOOLCHAIN="1.100.0", CARGO_NET_OFFLINE="true")
+    for key in ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "RUSTC_WRAPPER",
+                "RUSTC_WORKSPACE_WRAPPER", "CARGO_BUILD_TARGET", "CARGO_BUILD_RUSTFLAGS",
+                "CARGO_TARGET_WASM32_WASIP1_RUSTFLAGS", "CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS",
+                "PSIDE_TEST_HEADER"):
+        env.pop(key, None)
+    return env
+
+
+def compiler_env(work, cache):
+    env = module_env()
+    env.update(CARGO_TARGET_DIR=str(work / "trial/target"),
+               PSIBASE_DATADIR=str(cache / "share/psibase"))
+    return env
+
+
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path, help="new scratch directory")
@@ -197,6 +267,7 @@ def run():
     parser.add_argument("--sdk", type=Path, required=True, help="PsiSDK source for Files CID verification")
     parser.add_argument("--tickets", type=Path, required=True, help="reviewed Rust Tickets deployment")
     parser.add_argument("--source-cid", required=True, help="expected Files CID of deployment/source")
+    parser.add_argument("--cargo-psibase", type=Path, required=True, help="cargo-psibase built at psibase.lock")
     parser.add_argument("--tester", type=Path, required=True, help="matching psitest-rs executable")
     parser.add_argument("--reference", type=Path, help="compare against the existing reviewed test kit")
     args = parser.parse_args()
@@ -225,16 +296,13 @@ def run():
     kit, clients = work / "kit", work / "out"
     kit.mkdir()
     clients.mkdir()
-    stage_assets(cache, pin, deployment, kit, clients)
+    cargo_psibase = args.cargo_psibase.resolve(strict=True)
+    build = build_clients(work, base, psio, pin, psio_pin, cargo_psibase)
+    stage_assets(cache, pin, deployment, kit, clients, build)
     user = copy_sources(base, psio, pside, deployment, work)
 
-    home = Path.home()
     target = work / "trial/target"
-    flags = (f"--remap-path-prefix={home}/.cargo=/cargo --remap-path-prefix={home}/.rustup=/rustup "
-             f"--remap-path-prefix={work}=/src --remap-path-prefix={home}=/local")
-    env = dict(os.environ, RUSTUP_TOOLCHAIN="1.100.0", CARGO_TARGET_DIR=str(target),
-               RUSTFLAGS=flags, PSIBASE_DATADIR=str(cache / "share/psibase"))
-    env.pop("PSIDE_TEST_HEADER", None)
+    env = compiler_env(work, cache)
 
     def cargo(*commands):
         sp.run(["cargo", *commands, "--offline", "--locked", "--lib"], cwd=user, env=env, check=True)
@@ -264,11 +332,17 @@ def run():
     sp.run(["python3", HERE / "check.py", oracle("retry.log"), kit], check=True)
     shutil.copytree(kit, user / "PsiDE/test-chain/kit")
     cargo("test", "-p", "pside-test-chain", "--features", "live")
+    env.pop("PSIDE_TEST_HEADER", None)
     for features, name in (("live", "test-chain"), ("debug-hooks", "debug-service")):
-        cargo("build", *wasm_target, "-p", "pside-test-chain", "--features", features)
+        sp.run([cargo_psibase, "module", "--manifest-path", user / "Cargo.toml",
+                "--target", "wasm32-wasip1", "--target-dir", target,
+                "-p", "pside-test-chain", "--", "--offline", "--locked", "--lib",
+                "--features", features], cwd=user, env=env, check=True)
         path = clients / (name + ".wasm")
-        shutil.copy(release / "pside_test_chain.wasm", path)
-        print(name, digest(path.read_bytes()))
+        wasm = (release / "pside_test_chain.wasm").read_bytes()
+        check_portable(wasm, work, name)
+        path.write_bytes(wasm)
+        print(name, digest(wasm))
 
 
 if __name__ == "__main__":

@@ -186,8 +186,8 @@ lists = "yes"
 [[account]]
 account = "oply"
 source = "apps/coinopoly"
-packageVersion = "0.1.5"
-pin = "78eb777dc7896f1efe7809494d931e931293b4b6"
+packageVersion = "0.1.6"
+pin = "a26b4ba7496887a32c8055c1b05c399cca18551a"
 new = "accounts"
 lists = "yes"
 
@@ -235,8 +235,8 @@ lists = "yes"
 [[account]]
 account = "pside"
 source = "apps/pside"
-pin = "c5e75eb0c1ba1de6595427fe5c6404efd21f5339"
-packageVersion = "0.1.5"
+pin = "875e2586a8b5df3c22327d884b753df322e7a54d"
+packageVersion = "0.1.6"
 new = "accounts"
 lists = "yes"
 
@@ -273,7 +273,7 @@ lists = "yes"
 package = "Relay"
 account = "relay"
 source = "apps/relay"
-pin = "214a93e359c0366b92d879a912b5cdf327185edc"
+pin = "cea0412e8070b77429e9ca31318168db1a7f433f"
 
 # Additional build candidates from the trial at bd5d7814f0. These are
 # opt-in inputs to accounts.sh, never part of the default image or deploy
@@ -282,7 +282,7 @@ pin = "214a93e359c0366b92d879a912b5cdf327185edc"
 [[catalog.account]]
 account = "psi"
 source = "apps/psi"
-pin = "8d764dc32916e046434292f962d33cca0d87fb90"
+pin = "00f08f52a84f1276af814f3a94c88ac401f58635"
 
 [[catalog.account]]
 account = "signhash"
@@ -299,7 +299,7 @@ new = "accounts"
 [[catalog.account]]
 account = "bridge"
 source = "apps/bridge"
-pin = "706c6bc8f76536600926533189b0182def26ef97"
+pin = "adc830c448d0c1e4dc859b219f5ccafcad6ba822"
 
 [[catalog.account]]
 account = "btc"
@@ -327,7 +327,7 @@ pin = "ab7df647134fba3e513c655d01e6a4c7f1abffa1"
 [[catalog.account]]
 account = "tickets"
 source = "apps/tickets"
-pin = "3e4d0dac5d2cddc5a70a91adade6c4a67865e432"
+pin = "60e5cd7d0d5efcab276fae2e45df2160dd991583"
 new = "accounts"
 
 [[catalog.account]]
