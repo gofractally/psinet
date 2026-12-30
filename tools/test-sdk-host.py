@@ -128,9 +128,25 @@ esac
                 calls = (top/"bwrap.log").read_text().splitlines()
                 self.assertEqual(len(calls), 1 if refuse else 3)
                 for call in calls:
-                    self.assertIn("--unshare-net", call)
-                    self.assertIn("--ro-bind / /", call)
-                    self.assertIn(f"--bind {top}/out/sdk-work {top}/out/sdk-work", call)
+                    words = call.split(" -- ")[0]
+                    # The network and every other namespace, and a session
+                    # of its own (no keystrokes into the caller's terminal).
+                    self.assertIn("--unshare-all", words)
+                    self.assertIn("--new-session", words)
+                    self.assertIn("--ro-bind / /", words)
+                    # Where socket files live is empty inside. The order
+                    # matters: the tree is put back after its parents are
+                    # emptied, and the one writable folder after the tree.
+                    emptied = [words.index(f"--tmpfs {path}")
+                               for path in ("/tmp", "/run", "/var/tmp", str(top))]
+                    tree = words.index(f"--ro-bind {top} {top}")
+                    work = words.index(f"--bind {top}/out/sdk-work {top}/out/sdk-work")
+                    self.assertLess(words.index("--ro-bind / /"), min(emptied))
+                    self.assertLess(max(emptied), tree)
+                    self.assertLess(tree, work)
+                    self.assertEqual(words.count("--bind "), 1)
+                    for name in ("SSH_AUTH_SOCK", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR"):
+                        self.assertIn(f"--unsetenv {name}", words)
             else:
                 self.assertFalse((top/"bwrap.log").exists())
 

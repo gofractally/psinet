@@ -331,10 +331,23 @@ closed() { # <folder it may write> <program> <arguments...>
     may_write=$1
     shift
     if [ "$sdk_host" = linux-x86_64 ]; then
-        # No shared network and no writable output paths outside SDK work.
-        bwrap --unshare-net --unshare-pid --die-with-parent \
+        sdk_cache=${PSIDK_DEPENDENCY_CACHE:-$top/out/sdk-work/dependency-cache}
+        # Every namespace its own and a session of its own, so the program
+        # can push no keystrokes into the caller's terminal. A closed
+        # network does not close a socket FILE: an ssh agent, the session
+        # bus or a container daemon answers whoever can reach its path. So
+        # the host's /tmp, /run, /var/tmp and the user's own folder are
+        # empty in here, with psinet's tree put back read-only and
+        # out/sdk-work/ alone writable, and the three variables that name
+        # such sockets are not passed.
+        bwrap --unshare-all --die-with-parent --new-session \
             --ro-bind / / --proc /proc --dev /dev \
-            --bind "$top/out/sdk-work" "$top/out/sdk-work" -- "$@"
+            --tmpfs /tmp --tmpfs /run --tmpfs /var/tmp --tmpfs "$HOME" \
+            --ro-bind "$top" "$top" \
+            --ro-bind-try "$sdk_cache" "$sdk_cache" \
+            --bind "$top/out/sdk-work" "$top/out/sdk-work" \
+            --unsetenv SSH_AUTH_SOCK --unsetenv DBUS_SESSION_BUS_ADDRESS \
+            --unsetenv XDG_RUNTIME_DIR -- "$@"
         return $?
     fi
     [ -x /usr/bin/sandbox-exec ] || refuse "this machine has no /usr/bin/sandbox-exec"
