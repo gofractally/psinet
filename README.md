@@ -373,14 +373,12 @@ under `out/` (on macOS by `sandbox-exec`; a machine with no such tool known here
 and with the tool's own limits (`--sandbox`: by its help 8 GiB of memory, 2 GiB of scratch and
 600 seconds of processor time) and three jobs at most.
 
-**The Dev Store is built this way**, by PsiSDK 0.2 (the release tagged `v0.2.0-preview`),
-which holds the SDK its lock (`pside.lock`) names, profile `pside-units`. The release
-candidates named here before are no longer listed by their publisher, and this release
-refuses a lock of the older form: the Dev Store is pinned at a commit whose lock is of the
-new form. Its folder holds the service `server/devstore.wasm` and the query
-service `server/devstore-query.wasm`, each with its `.schema.json` beside it; the client
-plugin `client/client-plugin.wasm`; the pages under `site/`; `profile.json`; and a copy of the
-project's sources under `source/`, which the tool adds. Its `psibase.json` gives the first
+**The Dev Store is built this way** with PsiSDK `v0.3.0-preview`. Its `pside.lock`
+selects the `pside-units` profile. Each app’s SDK hash and handle must match its
+profile in the pinned SDK. The Dev Store folder holds `server/devstore.wasm` and
+`server/devstore-query.wasm`, each with its `.schema.json` beside it. It also contains
+`client/client-plugin.wasm`, the pages under `site/`, `profile.json` and a copy of the
+project’s sources under `source/`. Its `psibase.json` gives the first
 code file to the account and the second to the account's sub-account `+1`. The build takes
 about 4.1 GiB of memory at its peak (the tool's own figure, of one run): under a limit of
 4 GiB the tool stopped it half way.

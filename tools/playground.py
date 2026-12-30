@@ -22,7 +22,9 @@ OUT = ROOT / "out"
 SOCKET = OUT / "chain/psinet-first/socket"
 HOST = os.environ.get("PSINET_HOST", "playground18.localhost")
 PORT = os.environ.get("PSINET_PORT", "8793")
-SDK = OUT / "sdk-work/psidk-0.2.0-preview/sdk/psidk"
+SDK_NAME = "psidk-0.3.0-preview"
+SDK = OUT / "sdk-work" / SDK_NAME / "sdk/psidk"
+SDK_TOOL = OUT / "sdk" / f"{SDK_NAME}-macos-arm64" / "psidk"
 
 
 PACKAGES = OUT / "playground"
@@ -779,8 +781,8 @@ def main():
     clients = runpy.run_path(str(ROOT/"tools/client-sites.py"))["clients"](build)
     if build:
         build_apps(apps, args.jobs, args.rebuild)
-    require(SDK.is_file() and digest(SDK.read_bytes()) == digest(
-            (OUT/"sdk/psidk-0.2.0-preview-macos-arm64/psidk").read_bytes()), "SDK version mismatch")
+    require(SDK.is_file() and SDK_TOOL.is_file() and digest(SDK.read_bytes()) == digest(SDK_TOOL.read_bytes()),
+            "SDK version mismatch")
     report = validate(apps, pin, packages)
     receipt = {"psinet": git("rev-parse", "HEAD"), "psibase": pin, "recipe": recipe(),
                "apps": report, "packages": packages, "clients": clients}

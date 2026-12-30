@@ -307,7 +307,7 @@ from_own() { # <account> <folder of psinet> <the folder to make>
 
 # ---- the SDK ----------------------------------------------------------------
 
-sdk_release=0.2.0-preview
+sdk_release=0.3.0-preview
 sdk_name=psidk-$sdk_release
 sdk_tool=$top/out/sdk/$sdk_name-macos-arm64/psidk
 sdk_work=$top/out/sdk-work/$sdk_name

@@ -113,14 +113,14 @@ Use the generated package set for these releases. On this pin, `psibase files de
 compressed server code, including for a stored-folder rollback. Keep the tested package
 and matching receipt to reinstall a version on a disposable chain. This process leaves the pinned base unchanged.
 
-To verify an exported physical Files directory with today's SDK, authenticate its
+To verify an exported physical Files directory with the pinned SDK, authenticate its
 inventory against a trusted build first. Keep the inventory outside the export. The
 restore tool checks each stored size and SHA-256 before decoding, bounds output to the
 declared size, checks the raw bytes and requires a fresh destination.
 
 ```sh
 python3 -I tools/restore-app.py out/playground/chat.json /path/to/stored /path/to/recovered
-out/sdk-work/psidk-0.2.0-preview/sdk/psidk verify /path/to/recovered
+out/sdk-work/psidk-0.3.0-preview/sdk/psidk verify /path/to/recovered
 ```
 
 ## Updating Teams and the editor
