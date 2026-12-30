@@ -117,7 +117,7 @@ package = "Www"
 source = "www"
 
 # The dock: the account home, package Home, built from the PsinetHome fork
-# (the submodule home/, a fork of gofractally/Home). tools/home-package.sh
+# (the submodule home/, a fork of gofractally/PsibaseHome). tools/home-package.sh
 # builds the whole package from the fork: page, client plugin, settings,
 # postinstall and metadata.
 [[site]]
