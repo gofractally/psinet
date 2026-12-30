@@ -103,6 +103,25 @@ class Providers(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "conflicting schemas"):
             pg["put_schema"](self.root, "provider+1", {"service": "provider+1", "actions": {}})
 
+    def test_assembled_chain_cannot_fall_back_to_build_schema(self):
+        out = self.root/"out"
+        base = out/"set/share/psibase/packages"
+        base.mkdir(parents=True)
+        (base/"index.json").write_text(json.dumps([
+            {"name":"ProdDefault", "depends":[], "file":"set.psi"}]))
+        with ZipFile(base/"set.psi", "w") as z:
+            z.writestr("service/example.json", '{"schema":{"service":"example"}}')
+        (self.src/"dependencies.lock").write_text('{"interfaces":{"example+1":{}}}')
+        build = out/"accounts/example"
+        shutil.copytree(self.src, build/"source")
+        (build/"psibase.json").write_text('{"code":{"example.wasm":"+1"}}')
+        (build/"example.schema.json").write_text('{"service":"example+1"}')
+        validate = pg["validate"]
+        with patch.dict(validate.__globals__, OUT=out, check_files=Mock(return_value=1),
+                        resolved_source=Mock(return_value=build/"source"), artifacts=Mock(return_value=[])):
+            with self.assertRaisesRegex(SystemExit, "missing deployed schemas.*example[+]1"):
+                validate([dict(self.app, pin="f"*40)], "pin", {}, assembled=True)
+
     def test_suite_requires_restored_project(self):
         self.pin("d"*40)
         final = self.root/"out/accounts/example/source"

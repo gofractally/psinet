@@ -327,18 +327,15 @@ def validate(apps, pin, packages, assembled=False):
             pending.extend(d["name"] for d in entry["depends"])
             with zipfile.ZipFile(base/entry["file"]) as package:
                 collect_schemas(target, package, selected)
-        # Home has no service. Include the deployed billing provider's service schema.
-        if not assembled and "Fuel" in packages:
-            with zipfile.ZipFile(OUT/"packages/Fuel.psi") as package:
-                schema = json.loads(package.read("service/fuel.json"))["schema"]
-                put_schema(target, "fuel", schema)
-        for app in apps:
-            name = app["account"]
-            build = OUT/"accounts"/name
-            for code, suffix in read(build/"psibase.json").get("code", {}).items():
-                require(suffix == "" or (re.fullmatch(r"\+[1-9][0-9]{0,2}", suffix)
-                        and int(suffix) <= 255), f"wrong code suffix for {name}")
-                put_schema(target, name+suffix, read((build/code).with_suffix(".schema.json")))
+        if not assembled:
+            # Before assembly, check the archives that will be added to
+            # ProdDefault. Afterwards its actual dependency closure is final.
+            additions = [PACKAGES/(app["account"]+".psi") for app in apps]
+            if "Fuel" in packages:
+                additions.append(OUT/"packages/Fuel.psi")
+            for archive in additions:
+                with zipfile.ZipFile(archive) as package:
+                    collect_schemas(target, package, selected)
         missing = selected - {p.stem for p in target.glob("*.json")}
         require(not missing, f"missing deployed schemas: {sorted(missing)}")
         for app in apps:
