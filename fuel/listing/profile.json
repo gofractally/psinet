@@ -1,8 +1,0 @@
-{
-    "name": "Fuel",
-    "summary": "Check your fuel balance, add fuel and track network costs.",
-    "category": "network",
-    "links": {
-        "source": "https://github.com/gofractally/psinet/tree/main/fuel"
-    }
-}

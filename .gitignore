@@ -1,6 +1,0 @@
-# Everything built or fetched goes under out/ and is never tracked:
-# package sets, node programs, cargo's target folders, chain directories,
-# logs, scratch copies of the psibase tree.
-/out/
-# A machine's own settings (tools/build.sh reads PSINET_CARGO from it).
-/local.env
