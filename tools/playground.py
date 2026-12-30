@@ -238,6 +238,8 @@ def network_packages(pin, build):
                 run("sh", "tools/package.sh", account)
             elif kind == "page":
                 run(sys.executable, "-I", "tools/landing.py")
+            elif account == "home":
+                run("sh", "tools/home-package.sh")
             else:
                 run("sh", "tools/site-package.sh", account)
         _, checksum, meta, tree = packages["own_package"](name, account, source, index, kind == "site")

@@ -134,3 +134,7 @@
 	path = apps/activity
 	url = https://github.com/gofractally/activity.git
 	branch = main
+[submodule "home"]
+	path = home
+	url = https://github.com/gofractally/PsinetHome.git
+	branch = main
