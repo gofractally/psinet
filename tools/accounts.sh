@@ -75,9 +75,9 @@
 # from the network, into out/sdk-work/, where its caches and scratch are
 # too. The tool is another party's program, so it is run
 #   - with the network closed and its writes held to out/sdk-work/ and the
-#     folder it makes, by the machine's own tool for that (macOS:
-#     sandbox-exec). A machine this script knows no such tool for is
-#     refused: the SDK is not run there yet;
+#     folder it makes. macOS uses sandbox-exec. On Linux, Bubblewrap
+#     exposes only sdk-work for writes and the caller moves the result.
+#     Refuse the build if the required isolation is unavailable.
 #   - with the tool's own limits: --sandbox (by its help: 8 GiB of memory,
 #     2 GiB of scratch, 600 seconds of processor time), and three jobs at
 #     most (-j 3). A lower memory limit of ours (--max-memory 4GiB) stopped
@@ -308,11 +308,21 @@ from_own() { # <account> <folder of psinet> <the folder to make>
 
 # ---- the SDK ----------------------------------------------------------------
 
-sdk_release=0.3.0-preview
-sdk_name=psidk-$sdk_release
-sdk_tool=$top/out/sdk/$sdk_name-macos-arm64/psidk
-sdk_work=$top/out/sdk-work/$sdk_name
-sdk_packs=$top/out/fetched/psisdk-packs-$sdk_release
+sdk_name=
+select_sdk() {
+    need python3 "it reads psinet.lock"
+    sdk_release=$(python3 -I "$here/sdk-release.py" "$top/psinet.lock") ||
+        refuse "cannot select a matching SDK from psinet.lock"
+    sdk_name=psidk-$sdk_release
+    case "$(uname -s) $(uname -m)" in
+        "Darwin arm64") sdk_host=macos-arm64 ;;
+        "Linux x86_64") sdk_host=linux-x86_64 ;;
+        *) sdk_host=unsupported ;;
+    esac
+    sdk_tool=$top/out/sdk/$sdk_name-$sdk_host/psidk
+    sdk_work=$top/out/sdk-work/$sdk_name
+    sdk_packs=$top/out/fetched/psisdk-packs-$sdk_release
+}
 
 # Runs another party's program with the network closed, and with no write
 # under psinet's tree or the user's own folder but in out/sdk-work/ and in
@@ -320,6 +330,13 @@ sdk_packs=$top/out/fetched/psisdk-packs-$sdk_release
 closed() { # <folder it may write> <program> <arguments...>
     may_write=$1
     shift
+    if [ "$sdk_host" = linux-x86_64 ]; then
+        # No shared network and no writable output paths outside SDK work.
+        bwrap --unshare-net --unshare-pid --die-with-parent \
+            --ro-bind / / --proc /proc --dev /dev \
+            --bind "$top/out/sdk-work" "$top/out/sdk-work" -- "$@"
+        return $?
+    fi
     [ -x /usr/bin/sandbox-exec ] || refuse "this machine has no /usr/bin/sandbox-exec"
     /usr/bin/sandbox-exec -D TOP="$top" -D HOME="$HOME" -D WORK="$top/out/sdk-work" \
         -D MADE="$may_write" -p '(version 1) (allow default) (deny network*)
@@ -327,17 +344,35 @@ closed() { # <folder it may write> <program> <arguments...>
             (allow file-write* (subpath (param "WORK")) (subpath (param "MADE")))' "$@"
 }
 
+install_sdk() {
+    [ -n "$sdk_name" ] || select_sdk
+    case $sdk_host in
+        linux-x86_64) need bwrap "Bubblewrap isolates SDK builds from the network" ;;
+        unsupported) refuse "$1: no locked SDK for $(uname -s) $(uname -m)" ;;
+    esac
+    [ -x "$sdk_tool" ] && [ -d "$sdk_packs" ] ||
+        refuse "$1: the SDK is not fetched. First: sh tools/fetch.sh"
+    [ -f "$top/platform.lock" ] || refuse "$1: missing Psinet platform.lock"
+    platform_id=$(sum "$top/platform.lock")
+    export PSIDK_DEPENDENCY_CACHE="${PSIDK_DEPENDENCY_CACHE:-$top/out/sdk-work/dependency-cache}"
+    export TMPDIR="$sdk_work/tmp" WASM_TOOLKIT_CACHE_DIR="$sdk_work/cache/$platform_id"
+    mkdir -p "$TMPDIR" "$WASM_TOOLKIT_CACHE_DIR" || refuse "could not make $sdk_work"
+    if [ ! -d "$sdk_work/sdk" ]; then
+        say "$1: installing the SDK from the packs of out/fetched/ (no network)"
+        closed "$sdk_work" "$sdk_tool" install --offline "$sdk_packs" --sdk all \
+            --dest "$sdk_work/sdk" || refuse "$1: psidk did not install its SDK from $sdk_packs"
+    fi
+    [ -x "$sdk_work/sdk/psidk" ] && cmp -s "$sdk_work/sdk/psidk" "$sdk_tool" ||
+        refuse "$1: installed SDK does not match the fetched executable"
+}
+
 from_sdk() { # <account> <submodule> <its pin> <the folder to make>
-    [ "$(uname -s) $(uname -m)" = "Darwin arm64" ] ||
-        refuse "$1: the SDK is run on macOS (Apple silicon) only so far: this script knows" \
-            "no tool that closes the network for it on $(uname -s) $(uname -m)"
     [ -e "$top/$2/.git" ] || refuse "$1: $2/ is empty. First: git submodule update --init $2"
     at=$(git -C "$top/$2" rev-parse HEAD) || refuse "$1: $2/ is not a git tree"
     [ "$at" = "$3" ] || refuse "$1: $2/ is at $at; formula.toml pins $3"
     [ -z "$(git -C "$top/$2" status --porcelain)" ] ||
         refuse "$1: $2/ holds edits or files that are not in the pin"
-    [ -x "$sdk_tool" ] && [ -d "$sdk_packs" ] ||
-        refuse "$1: the SDK is not fetched. First: sh tools/fetch.sh"
+    install_sdk "$1"
     need tar "it unpacks the copy of the pinned commit"
     copy=$top/out/src/$(basename "$2")-$3
     if [ -e "$copy" ]; then
@@ -366,16 +401,6 @@ from_sdk() { # <account> <submodule> <its pin> <the folder to make>
             refuse "$1: $2 holds no psibase.json, and its app.toml is not of the" \
                 "account $1 (it names '${named:-no account}')"
     fi
-    [ -f "$top/platform.lock" ] || refuse "$1: missing Psinet platform.lock"
-    platform_id=$(sum "$top/platform.lock")
-    export PSIDK_DEPENDENCY_CACHE="${PSIDK_DEPENDENCY_CACHE:-$top/out/sdk-work/dependency-cache}"
-    export TMPDIR="$sdk_work/tmp" WASM_TOOLKIT_CACHE_DIR="$sdk_work/cache/$platform_id"
-    mkdir -p "$TMPDIR" "$WASM_TOOLKIT_CACHE_DIR" || refuse "could not make $sdk_work"
-    if [ ! -d "$sdk_work/sdk" ]; then
-        say "$1: installing the SDK from the packs of out/fetched/ (no network)"
-        closed "$sdk_work" "$sdk_tool" install --offline "$sdk_packs" --sdk all \
-            --dest "$sdk_work/sdk" || refuse "$1: psidk did not install its SDK from $sdk_packs"
-    fi
     # Even a Cargo app with no provider imports needs the selected platform.
     # Only the tiny lock is staged. Rlibs stay in PSIDK_DEPENDENCY_CACHE.
     resolved="$sdk_work/resolved/$(basename "$2")-$3-$$"
@@ -386,14 +411,25 @@ from_sdk() { # <account> <submodule> <its pin> <the folder to make>
         refuse "$1: could not resolve pinned platform and app dependencies"
     copy=$resolved
     say "$1: psidk build of $2 at $3 (network closed; --sandbox -j 3)"
-    closed "$4" "$sdk_work/sdk/psidk" build "$copy" --out "$4" --sandbox -j 3 ||
+    sdk_dest=$4
+    if [ "$sdk_host" = linux-x86_64 ]; then
+        sdk_dest=$sdk_work/built-$1-$$
+    fi
+    closed "$sdk_dest" "$sdk_work/sdk/psidk" build "$copy" --out "$sdk_dest" --sandbox -j 3 ||
         refuse "$1: psidk did not build $2 at $3. What it said is above;" \
             "nothing else is tried"
+    if [ "$sdk_dest" != "$4" ]; then
+        mv "$sdk_dest" "$4" || refuse "$1: could not stage the SDK output"
+    fi
     made="the SDK tool $sdk_name (psinet.lock), platform.lock sha256 $platform_id, network closed, --sandbox -j 3"
 }
 
 # ---- the accounts, in the order of the formula ------------------------------
 
+if [ "$#" -eq 1 ] && [ "$1" = --install-sdk ]; then
+    install_sdk "Playground"
+    exit 0
+fi
 asked="$*"
 found=0
 mkdir -p "$out" || refuse "could not make $out"

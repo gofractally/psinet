@@ -13,8 +13,8 @@ cd psinet
 python3 -I tools/playground.py run
 ```
 
-Open [Home](https://home.playground18.localhost:8793/) or
-[Coinopoly](https://home.playground18.localhost:8793/@oply/). See
+Open [Home](https://home.devchain.localhost:8793/) or
+[Coinopoly](https://home.devchain.localhost:8793/@oply/). See
 [Playground](PLAYGROUND.md) for prerequisites, choosing a port, build caching
 and verification. This command creates a disposable loopback node with test
 billing, guest access and open development sign-up. Anyone who can reach the
@@ -373,7 +373,7 @@ under `out/` (on macOS by `sandbox-exec`; a machine with no such tool known here
 and with the tool's own limits (`--sandbox`: by its help 8 GiB of memory, 2 GiB of scratch and
 600 seconds of processor time) and three jobs at most.
 
-**The Dev Store is built this way** with PsiSDK `v0.3.0-preview`. Its `pside.lock`
+**The Dev Store is built this way** with the PsiSDK selected by `psinet.lock`. Its `pside.lock`
 selects the `pside-units` profile. Each app’s SDK hash and handle must match its
 profile in the pinned SDK. The Dev Store folder holds `server/devstore.wasm` and
 `server/devstore-query.wasm`, each with its `.schema.json` beside it. It also contains
@@ -830,9 +830,9 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
 - The live verifier exercises one node. It does not simulate a multi-producer
   network or an upgrade of an existing database. A test image is local to one
   machine and one chain at a time.
-- The standalone SDK build uses the macOS network sandbox. Some package
-  work has run on Linux, but `accounts.sh` refuses to run the SDK without
-  a supported sandbox.
+- The SDK launcher selects the locked executable for Apple silicon or Linux
+  x86-64. It requires the macOS network sandbox or Bubblewrap on Linux.
+  The complete Linux boot path still needs verification.
 - The platform cache verifies a manifest. The current `psibase.lock` does
   not record an official set of output hashes. Use a trusted base build and
   review the provenance of imported artifacts. `psinet.lock` fixes the

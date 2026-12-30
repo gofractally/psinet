@@ -20,11 +20,25 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
 SOCKET = OUT / "chain/psinet-first/socket"
-HOST = os.environ.get("PSINET_HOST", "playground18.localhost")
+HOST = os.environ.get("PSINET_HOST", "devchain.localhost")
 PORT = os.environ.get("PSINET_PORT", "8793")
-SDK_NAME = "psidk-0.3.0-preview"
+sdk_release = runpy.run_path(str(ROOT/"tools/sdk-release.py"))["sdk_release"]
+SDK_NAME = "psidk-" + sdk_release(ROOT/"psinet.lock")
 SDK = OUT / "sdk-work" / SDK_NAME / "sdk/psidk"
-SDK_TOOL = OUT / "sdk" / f"{SDK_NAME}-macos-arm64" / "psidk"
+
+
+def sdk_host():
+    system = os.uname()
+    match system.sysname, system.machine:
+        case "Darwin", "arm64":
+            return "macos-arm64"
+        case "Linux", "x86_64":
+            return "linux-x86_64"
+        case _:
+            raise SystemExit(f"No locked SDK for {system.sysname} {system.machine}")
+
+
+SDK_TOOL = OUT / "sdk" / f"{SDK_NAME}-{sdk_host()}" / "psidk"
 
 
 PACKAGES = OUT / "playground"
@@ -64,7 +78,37 @@ def recipe():
     # Validation, documentation and host configuration changes do not
     # invalidate the app compiler cache. Tests and provider checks run again.
     return {f: digest((ROOT/f).read_bytes()) for f in (
-        "psinet.lock", "platform.lock", "tools/accounts.sh", "tools/app-deps.py", "tools/check-rust-services.py", "tools/app_package.py")}
+        "psinet.lock", "platform.lock", "tools/accounts.sh", "tools/sdk-release.py", "tools/app-deps.py", "tools/check-rust-services.py", "tools/app_package.py")}
+
+
+def prepare_platform(platform, pin, cache, source):
+    # Only a cache miss with no explicit source permits rebuilding. Never
+    # mask damaged cache contents, a bad source or a mismatched release.
+    installed = cache/"platforms-v1"/platform["handle"]
+    if source is not None or installed.exists() or installed.is_symlink():
+        present = deps["platform_location"](platform, cache, source or cache)
+    else:
+        present = False
+        profiles = ROOT/"tools/platform/profiles"
+        matches = [p for p in profiles.glob("*.json") if read(p)["handle"] == platform["handle"]]
+        require(len(matches) == 1 and read(matches[0])["psibase"] == pin,
+                "no matching platform recipe for platform.lock and psibase.lock")
+        profile = matches[0]
+    run("sh", "tools/accounts.sh", "--install-sdk")
+    run(SDK, "doctor")
+    if not present:
+        if source is None:
+            print(f"Building platform {platform['handle']} from Psibase {pin}", flush=True)
+            with tempfile.TemporaryDirectory(dir=SDK.parent.parent) as scratch:
+                output = Path(scratch)/"platform"
+                run("node", "--stack-size=12288", ROOT/"tools/platform/build.mjs",
+                    SDK.parent, ROOT/"psibase", profile.stem, output)
+                require(deps["read_platform"](output/"platform.lock") == platform,
+                        "rebuilt platform differs from platform.lock")
+                run(SDK, "platform", "install", ROOT, "--source", output)
+        else:
+            run(SDK, "platform", "install", ROOT, "--source", source)
+    run(SDK, "platform", "check", ROOT)
 
 
 def prepare_providers(apps, links):
@@ -811,8 +855,10 @@ def main():
     action = args.action
     cache = Path(os.environ.get("PSIDK_DEPENDENCY_CACHE", OUT/"sdk-work/dependency-cache")).absolute()
     os.environ["PSIDK_DEPENDENCY_CACHE"] = str(cache)
-    source = args.platform_source or Path(os.environ.get("PSINET_PLATFORM_SOURCE", SDK.parent.parent/"providers"))
-    os.environ["PSINET_PLATFORM_SOURCE"] = str(source.absolute())
+    source = args.platform_source or os.environ.get("PSINET_PLATFORM_SOURCE")
+    source = Path(source).absolute() if source else None
+    if source:
+        os.environ["PSINET_PLATFORM_SOURCE"] = str(source)
     started = time.monotonic()
     os.chdir(ROOT)
     os.umask(0o077)
@@ -830,8 +876,8 @@ def main():
         require(not SOCKET.parent.exists() and not (OUT/"boot.log").exists(),
                 "a chain already exists here. Use verify or a fresh checkout")
     platform = deps["read_platform"](ROOT/"platform.lock")
-    if build:
-        deps["platform_location"](platform, cache, Path(os.environ["PSINET_PLATFORM_SOURCE"]))
+    if build and source:
+        deps["platform_location"](platform, cache, source)
     apps, pin = inputs(build)
     if not build:
         require(BUILD.is_file(), "run the build and tests first")
@@ -839,6 +885,7 @@ def main():
                 "missing or invalid build artifact")
     if build:
         run("sh", "tools/fetch.sh")
+        prepare_platform(platform, pin, cache, source)
         run("sh", "tools/build.sh")
     run("sh", "tools/check-outputs.sh")
     packages = network_packages(pin, build)

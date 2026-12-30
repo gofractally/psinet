@@ -8,31 +8,32 @@ network sandbox. The stock boot script requires a development CA with `ca.pem` a
 ```sh
 git clone https://github.com/gofractally/psinet.git
 cd psinet
-python3 -I tools/playground.py run --platform-source /path/to/platforms
+python3 -I tools/playground.py run
 ```
 
-The folder you pass contains the directory named by the Files CID in
-`platform.lock`. Obtain it with the matching development kit. Playground keeps
-the verified libraries in `out/sdk-work/dependency-cache/platforms-v1` by
-default. You can set `PSIDK_DEPENDENCY_CACHE` to share a preloaded cache.
-After the first install, leave out `--platform-source`. The platform is never
-downloaded by this tool. See [offline setup](tools/PROVIDERS.md#platform-selection).
+On a fresh checkout Playground selects both the executable and its four packs
+from `psinet.lock`. It builds the guest platform offline from the Psibase
+commit and the recipe matching `platform.lock`. The SDK verifies the Files CID
+and compiler ABI before use. Later builds reuse the verified platform under
+`out/sdk-work/dependency-cache/platforms-v1`. Use `--platform-source DIR` for
+an existing [offline platform](tools/PROVIDERS.md#platform-selection).
+A bad platform or incompatible recipe stops the build.
 
-Open [App Store under Home](https://home.playground18.localhost:8793/@appstore/),
-[Exchange](https://home.playground18.localhost:8793/@ex/),
-[Git](https://home.playground18.localhost:8793/@git/),
-[GitHub](https://home.playground18.localhost:8793/@github/),
-[Activity](https://home.playground18.localhost:8793/@activity/),
-[Psibase Relay](https://home.playground18.localhost:8793/@relay/),
-[Bitcoin Relay](https://home.playground18.localhost:8793/@btcrelay/),
-[Ethereum Relay](https://home.playground18.localhost:8793/@ethrelay/),
-[Fuel](https://home.playground18.localhost:8793/@fuel/),
-[PsiDE](https://home.playground18.localhost:8793/@pside/),
-[Coinopoly](https://home.playground18.localhost:8793/@oply/),
-[Dev Store](https://home.playground18.localhost:8793/@devstore/),
-[Teams](https://home.playground18.localhost:8793/@teams/),
-[Chat](https://home.playground18.localhost:8793/@chat/) or
-[Contacts](https://home.playground18.localhost:8793/@contacts/).
+Open [App Store under Home](https://home.devchain.localhost:8793/@appstore/),
+[Exchange](https://home.devchain.localhost:8793/@ex/),
+[Git](https://home.devchain.localhost:8793/@git/),
+[GitHub](https://home.devchain.localhost:8793/@github/),
+[Activity](https://home.devchain.localhost:8793/@activity/),
+[Psibase Relay](https://home.devchain.localhost:8793/@relay/),
+[Bitcoin Relay](https://home.devchain.localhost:8793/@btcrelay/),
+[Ethereum Relay](https://home.devchain.localhost:8793/@ethrelay/),
+[Fuel](https://home.devchain.localhost:8793/@fuel/),
+[PsiDE](https://home.devchain.localhost:8793/@pside/),
+[Coinopoly](https://home.devchain.localhost:8793/@oply/),
+[Dev Store](https://home.devchain.localhost:8793/@devstore/),
+[Teams](https://home.devchain.localhost:8793/@teams/),
+[Chat](https://home.devchain.localhost:8793/@chat/) or
+[Contacts](https://home.devchain.localhost:8793/@contacts/).
 To choose a separate local host and port, set `PSINET_HOST` and `PSINET_PORT`
 before running the commands. Use a single DNS label under `.localhost`.
 Each checkout owns one chain under `out/chain`. The start command refuses an
@@ -127,7 +128,8 @@ declared size, checks the raw bytes and requires a fresh destination.
 
 ```sh
 python3 -I tools/restore-app.py out/playground/chat.json /path/to/stored /path/to/recovered
-out/sdk-work/psidk-0.3.0-preview/sdk/psidk verify /path/to/recovered
+version=$(python3 -I tools/sdk-release.py psinet.lock)
+"out/sdk-work/psidk-$version/sdk/psidk" verify /path/to/recovered
 ```
 
 ## Updating Teams and the editor
@@ -170,7 +172,7 @@ For a disposable local chain, run the Chromium checks with the local CA
 and playwright-core installed. Each creates a separate test user.
 
 ```sh
-export PSIBASE_HOST=playground18.localhost
+export PSIBASE_HOST=devchain.localhost
 export PSIBASE_CA="$HOME/.psibase-dev-ca"
 export NODE_EXTRA_CA_CERTS="$PSIBASE_CA/ca.pem"
 node home/ui/e2e/psinet-account.mjs 8793

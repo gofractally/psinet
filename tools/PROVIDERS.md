@@ -35,8 +35,12 @@ ABI match nor successful linking establishes chain protocol compatibility.
 The selected guest can target an earlier protocol than the node. Verify
 schema projections and the relevant live calls before deploying.
 
-Build a platform with the [offline builder](platform/README.md) or obtain the
-verified release folder. Put the directory named by the handle under a local folder, for
+Playground runs the [offline builder](platform/README.md) on a cache miss
+when no explicit source is supplied. Exactly one recipe must select the locked
+Files CID and name the checkout’s Psibase commit. A different platform requires
+an explicit source or a new recipe.
+
+To supply a prebuilt platform, obtain the verified release folder. Put the directory named by the handle under a local folder, for
 example `/path/to/platforms/<CID>/`. Keep `abi.json` and its two library files
 together. No Git submodule contains those binaries. Use
 `--platform-source /path/to/platforms` on the first Playground build or set

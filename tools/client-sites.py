@@ -78,7 +78,9 @@ def token_page(pin, commits):
         ui.rename(tmp/"base")
         try:
             shutil.copytree(OUT/"src"/pin/"packages/user/Tokens/ui", ui)
-            apply(src, commits, "ui", ui, exclude="ui/src/components/token-icon.tsx")
+            # Only source changes belong in the native page. The standalone
+            # project's common and vendor directories are now CID mounts.
+            apply(src, commits, "ui/src", ui/"src", exclude="ui/src/components/token-icon.tsx")
             apply(src, commits, "tests/components", ui/"src/components", tests=True)
             # Same shared UI library, provided by the web workspace alias.
             icon = Path("ui/src/components/token-icon.tsx")

@@ -69,7 +69,7 @@ class PlatformSelection(unittest.TestCase):
             deps["check_platform_output"](self.src, self.out, self.selection)
 
     def test_switch_invalidates_receipt_and_preserves_app(self):
-        for name in ("psinet.lock","tools/accounts.sh","tools/app-deps.py","tools/check-rust-services.py","tools/app_package.py"):
+        for name in ("psinet.lock","tools/accounts.sh","tools/sdk-release.py","tools/app-deps.py","tools/check-rust-services.py","tools/app_package.py"):
             path = self.top/name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(name)
