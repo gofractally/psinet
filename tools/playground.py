@@ -111,6 +111,23 @@ def build_toolchain():
             break
 
 
+# What a platform recipe reads of Psibase: the four folders and two files of
+# tools/platform/tools/prepare-guest.mjs (tools/test-sdk-host.py holds the
+# two lists together).
+GUEST_INPUTS = ("rust/psibase", "rust/psibase_service", "rust/psibase_names",
+                "packages/user/Ipfs/core", "rust/Cargo.toml", "rust/Cargo.lock")
+
+
+def guest_inputs(commit):
+    # Their git ids at a commit: the same ids, the same bytes into the recipe.
+    try:
+        return [subprocess.check_output(
+            ["git", "--no-replace-objects", "-C", ROOT/"psibase", "rev-parse", "--verify", f"{commit}:{path}"],
+            text=True, stderr=subprocess.DEVNULL).strip() for path in GUEST_INPUTS]
+    except subprocess.CalledProcessError:
+        require(False, f"psibase/ does not hold the guest sources of Psibase {commit}")
+
+
 def prepare_platform(platform, pin, cache, source):
     # Only a cache miss with no explicit source permits rebuilding. Never
     # mask damaged cache contents, a bad source or a mismatched release.
@@ -121,14 +138,20 @@ def prepare_platform(platform, pin, cache, source):
         present = False
         profiles = ROOT/"tools/platform/profiles"
         matches = [p for p in profiles.glob("*.json") if read(p)["handle"] == platform["handle"]]
-        require(len(matches) == 1 and read(matches[0])["psibase"] == pin,
-                "no matching platform recipe for platform.lock and psibase.lock")
+        require(len(matches) == 1, "no matching platform recipe for platform.lock")
         profile = matches[0]
+        # A recipe names the Psibase commit it was reviewed at. A later pin
+        # keeps the platform when everything the recipe reads of Psibase is
+        # the same git object at both commits: the recipe then builds the
+        # same two libraries, byte for byte, from either.
+        recipe = read(profile)["psibase"]
+        require(recipe == pin or guest_inputs(recipe) == guest_inputs(pin),
+                f"the platform recipe is of Psibase {recipe}, and the guest sources at the pin {pin} are not the same")
     run("sh", "tools/accounts.sh", "--install-sdk")
     run(SDK, "doctor")
     if not present:
         if source is None:
-            print(f"Building platform {platform['handle']} from Psibase {pin}", flush=True)
+            print(f"Building platform {platform['handle']} from Psibase {recipe} (the pin is {pin})", flush=True)
             with tempfile.TemporaryDirectory(dir=SDK.parent.parent) as scratch:
                 output = Path(scratch)/"platform"
                 run("node", "--stack-size=12288", ROOT/"tools/platform/build.mjs",

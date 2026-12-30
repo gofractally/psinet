@@ -107,7 +107,28 @@ class Bootstrap(unittest.TestCase):
         self.assertFalse((folder/"abi.json").exists())
 
     def test_different_psibase_commit_is_not_used(self):
+        # psibase/ here is no repository: the recipe's commit cannot be compared.
         self.recipe("selected", "0"*40)
+        self.refuse()
+
+    def guest(self, at_recipe, at_pin):
+        ids = {"0"*40: at_recipe, self.pin: at_pin}
+        ctx = patch.dict(self.prepare.__globals__, guest_inputs=lambda commit: ids[commit])
+        ctx.start()
+        self.addCleanup(ctx.stop)
+
+    def test_later_pin_with_the_same_guest_keeps_the_recipe(self):
+        # The recipe was reviewed at an earlier commit, and everything it
+        # reads of Psibase is the same git object at the pin.
+        self.recipe("selected", "0"*40)
+        self.guest(["1"*40]*6, ["1"*40]*6)
+        self.prepare(self.lock, self.pin, self.cache, None)
+        self.assertEqual(self.calls[2][0], "node")
+        self.assertEqual(self.calls[-1], (self.sdk, "platform", "check", self.root))
+
+    def test_later_pin_with_another_guest_is_refused(self):
+        self.recipe("selected", "0"*40)
+        self.guest(["1"*40]*6, ["1"*40]*5 + ["2"*40])
         self.refuse()
 
     def test_ambiguous_recipe_is_not_selected(self):
