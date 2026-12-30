@@ -1,0 +1,12 @@
+account = "claimtest"
+
+[service]
+source = "rust/claim-probe"
+
+[pages]
+source = "site"
+entry = "ui/main.ts"
+
+[pages.policy]
+script-src = "'self' 'wasm-unsafe-eval'"
+style-src = "'self'"

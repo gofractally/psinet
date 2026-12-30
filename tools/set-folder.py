@@ -254,7 +254,7 @@ def sdk_packages(by_name):
                     or sha256_of(path) != state.get(account + ext)):
                 refuse(f"stale or missing {short(path)}. Run python3 -I tools/playground.py build")
         playground["check_files"](app)
-        check_rust([playground["resolved_source"](app)])
+        playground["resolved_source"](app)
         name, version = identity(app)
         meta, _ = meta_text(path)
         item = json.loads(meta)

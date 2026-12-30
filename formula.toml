@@ -90,8 +90,8 @@
 [[account]]
 account = "devstore"
 source = "apps/devstore"
-packageVersion = "0.1.1"
-pin = "44635b71906bd005ea6c5c7fbedcdf035b839462"
+packageVersion = "0.1.2"
+pin = "84904dda8859cb02b4f839ccb1e8ed88453e3bbd"
 new = "yes"
 lists = "yes"
 
@@ -148,16 +148,16 @@ package = "Invite"
 [[account]]
 account = "ai"
 source = "apps/ai"
-packageVersion = "0.1.1"
-pin = "df8eb63a07bf74b217d2071d978f6c437af04ad4"
+packageVersion = "0.1.2"
+pin = "ca49051ef29363fed4d6f1c2f68fb08fa21602ad"
 new = "accounts"
 lists = "yes"
 
 [[account]]
 account = "civility"
 source = "apps/civility"
-packageVersion = "0.1.1"
-pin = "aa7456ff35d178cf01504e4b4a8e74d3318e752c"
+packageVersion = "0.1.2"
+pin = "217f301c5878ba021211bb875455d685402556ab"
 new = "accounts"
 lists = "yes"
 
@@ -166,63 +166,63 @@ lists = "yes"
 [[account]]
 account = "veil"
 source = "apps/veil"
-packageVersion = "0.1.2"
-pin = "29adb70040c669fc952ce0c2569f63a84d5d45e3"
+packageVersion = "0.1.3"
+pin = "3aa6458844dbd055d87ecf41c728a1148a651f38"
 new = "accounts"
 
 [[account]]
 account = "contacts"
 source = "apps/contacts"
-packageVersion = "0.1.3"
-pin = "53bdf059c2bb7aa9aed882398a3b8635428ee901"
+packageVersion = "0.1.4"
+pin = "6abfea90f80cac0d8170df618ac7d82b547a0f0c"
 http = "self"
 lists = "yes"
 
 [[account]]
 account = "chat"
 source = "apps/chat"
-packageVersion = "0.1.3"
-pin = "08c65e5d1ffd5053999f327ecbda19421e754f70"
+packageVersion = "0.1.4"
+pin = "49b231c96f7604b063c97b11ee4912e71c95a50e"
 new = "accounts"
 lists = "yes"
 
 [[account]]
 account = "oply"
 source = "apps/coinopoly"
-packageVersion = "0.1.3"
-pin = "223def9a71e5ff9c93ca7b4059963273cf31026e"
+packageVersion = "0.1.4"
+pin = "36b87c521e8f865edb5f88855b5ebad2b25165f4"
 new = "accounts"
 lists = "yes"
 
 [[account]]
 account = "ex"
 source = "apps/exchange"
-packageVersion = "0.1.2"
-pin = "ebfc5115062a2137d0a2352bb83f48812b0905b9"
+packageVersion = "0.1.3"
+pin = "7a5fe11615f12601e14e02760046bdbe660685e0"
 new = "accounts"
 lists = "yes"
 
 [[account]]
 account = "forum"
 source = "apps/forum"
-packageVersion = "0.1.2"
-pin = "4dc4ae989e6d53ea0a03a88dd7c115808fcc001b"
+packageVersion = "0.1.3"
+pin = "e7b39451e1d00e92138699597521fbac7cd73a50"
 new = "accounts"
 lists = "yes"
 
 [[account]]
 account = "git"
 source = "apps/git"
-packageVersion = "0.1.2"
-pin = "1b3594188ed89135731a4a6e3a9878b645a2e3e4"
+packageVersion = "0.1.3"
+pin = "cf0d640bf14344296b8566f7e8531612c8e11b01"
 new = "accounts"
 lists = "yes"
 
 [[account]]
 account = "github"
 source = "apps/github"
-packageVersion = "0.1.1"
-pin = "dacafaa27ca2cb221a9500f4fe70d8b137683c37"
+packageVersion = "0.1.2"
+pin = "8985209d87bafe18b250a9cce8aea54937fdc6a6"
 new = "accounts"
 lists = "yes"
 
@@ -230,16 +230,16 @@ lists = "yes"
 account = "teamlab"
 http = "self"
 source = "apps/teams"
-packageVersion = "0.1.2"
-pin = "a1274d19848e51f6207dcaa9868bdd4398e18656"
+packageVersion = "0.1.3"
+pin = "ad72b447a3a636f3eca0f7450980cca4c713d353"
 new = "accounts"
 lists = "yes"
 
 [[account]]
 account = "pside"
 source = "apps/pside"
-packageVersion = "0.1.1"
-pin = "72d034b79ad7615c2bf848c52f8d05b630dd7279"
+packageVersion = "0.1.2"
+pin = "f95ab0c24112c0cd91b73c78d18a066e5f8545bd"
 new = "accounts"
 lists = "yes"
 
@@ -247,8 +247,8 @@ lists = "yes"
 [[account]]
 account = "activity"
 source = "apps/activity"
-packageVersion = "0.1.1"
-pin = "86c0d9517499543cee787d2a0cb64ee5aa8ce147"
+packageVersion = "0.1.2"
+pin = "fcb5212af2cbcd5fb2c8d73ffa531a37ccc71c4f"
 new = "accounts"
 lists = "yes"
 
@@ -256,8 +256,8 @@ lists = "yes"
 [[account]]
 account = "btcrelay"
 source = "apps/btc-relay"
-packageVersion = "0.1.3"
-pin = "774df533086deff5f6c79f16f982be00da5e9a0a"
+packageVersion = "0.1.4"
+pin = "d94249c50bf12a8a3acef3e51556bdbe92803b99"
 new = "accounts"
 lists = "yes"
 
@@ -265,8 +265,8 @@ lists = "yes"
 [[account]]
 account = "ethrelay"
 source = "apps/eth-relay"
-packageVersion = "0.1.4"
-pin = "5f84a43173ca4f5a18340bf831b3e511855db580"
+packageVersion = "0.1.5"
+pin = "835f8815e5700b044dc76d75bb8cfefd600012a7"
 new = "accounts"
 lists = "yes"
 
@@ -276,7 +276,7 @@ lists = "yes"
 package = "Relay"
 account = "relay"
 source = "apps/relay"
-pin = "c2593187a246ba47bcf8cc5b24c7b4475cb20190"
+pin = "57a37abbb95cb6a6d8391839c6482fa4b71b095a"
 
 # Additional build candidates from the trial at bd5d7814f0. These are
 # opt-in inputs to accounts.sh, never part of the default image or deploy
@@ -285,64 +285,64 @@ pin = "c2593187a246ba47bcf8cc5b24c7b4475cb20190"
 [[catalog.account]]
 account = "psi"
 source = "apps/psi"
-pin = "c30a5f053fe336360d2dd15fe3d3edb28f3a0376"
+pin = "2fd5cb5215bc033f1265744b4369cc230bc64b1b"
 
 [[catalog.account]]
 account = "signhash"
 source = "apps/signing"
-pin = "2acdbcb8e9ba1fed974fd819fa625dc03f234543"
+pin = "6f865bb9854f23941e4b09932576d39e9a0dfed0"
 new = "yes"
 
 [[catalog.account]]
 account = "pwp"
 source = "apps/powerplay"
-pin = "0fbe1493313faaa79706c4a67962640f93d55262"
+pin = "8e1eadbbd485f78756cbb56075ec8daf22651dcc"
 new = "accounts"
 
 [[catalog.account]]
 account = "bridge"
 source = "apps/bridge"
-pin = "dac66b764e213fba98f1a22a2e5b0218e7a5dcb2"
+pin = "6a4b78e58c50459b3e26a61e9fc0060427f8c35b"
 
 [[catalog.account]]
 account = "btc"
 source = "apps/bitcoin"
-pin = "64fafac3a220c6b06479df6d435f0f35b3b2503d"
+pin = "389104f20a73bba52406f176b9da55c1a09b192c"
 new = "accounts"
 
 [[catalog.account]]
 account = "eth"
 source = "apps/ethereum"
-pin = "5f44e843109a31a68c372d441e4f7aa46ab47d01"
+pin = "25f10cb746cf763fc5025918df82811945fc02f8"
 new = "accounts"
 
 [[catalog.account]]
 account = "favor"
 source = "apps/favor"
-pin = "d163d537e748b5cc86509d8c471b0f1945904aea"
+pin = "4a76d7bf64a8060b9beb84035f7556a6ec7728bf"
 new = "accounts"
 
 [[catalog.account]]
 account = "mail"
 source = "apps/mail"
-pin = "78de34df9b0472aa1db4ba4be459ae9ae1e8ee17"
+pin = "229b38ccbba427f97c33d50ed4bc494ebf27e63e"
 
 [[catalog.account]]
 account = "tickets"
 source = "apps/tickets"
-pin = "46d5743069fe4943c7828ca70a5e63828743f178"
+pin = "83412f00ff3a786e760a9258e462402fae62257f"
 new = "accounts"
 
 [[catalog.account]]
 account = "wiki"
 source = "apps/wiki"
-pin = "c5f0adbf7c701ac9b8034f67cfd94b54f6909b82"
+pin = "7aaaf87abbfaf27528bc2ce01c09478ccfa5fc05"
 new = "accounts"
 
 [[catalog.account]]
 account = "dns"
 source = "apps/dns"
-pin = "8859f9ac7cd9d4123367026a12db4753d16c4781"
+pin = "ef71b2e84623739542750bbd91df41e95ea070f4"
 new = "accounts"
 
 # Show both on the Store front page without adding either to personal grids.

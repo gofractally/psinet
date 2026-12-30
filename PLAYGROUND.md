@@ -8,8 +8,15 @@ network sandbox. The stock boot script requires a development CA with `ca.pem` a
 ```sh
 git clone https://github.com/gofractally/psinet.git
 cd psinet
-python3 -I tools/playground.py run
+python3 -I tools/playground.py run --platform-source /path/to/platforms
 ```
+
+The folder you pass contains the directory named by the Files CID in
+`platform.lock`. Obtain it with the matching development kit. Playground keeps
+the verified libraries in `out/sdk-work/dependency-cache/platforms-v1` by
+default. You can set `PSIDK_DEPENDENCY_CACHE` to share a preloaded cache.
+After the first install, leave out `--platform-source`. The platform is never
+downloaded by this tool. See [offline setup](tools/PROVIDERS.md#platform-selection).
 
 Open [App Store under Home](https://home.playground18.localhost:8793/@appstore/),
 [Exchange](https://home.playground18.localhost:8793/@ex/),

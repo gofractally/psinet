@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Check SDK package upgrades against local first-parent history or --base REV."""
 import argparse
+import json
 import os
 from pathlib import Path
+import re
 import runpy
 import subprocess
 import sys
@@ -36,7 +38,7 @@ def versions(text, source):
                 raise ValueError(f"duplicate SDK account @{name}")
             _, full = identity(app)
             version, pin = full.split("+")
-            result[name] = (tuple(map(int, version.split("."))), pin)
+            result[name] = (tuple(map(int, version.split("."))), pin, app["source"])
     except (KeyError, TypeError, ValueError) as error:
         raise SystemExit(f"check-versions: {source}: {error}") from error
     return result
@@ -48,8 +50,8 @@ def history(base):
         return
     # A follow-up commit, even one editing another row, must not hide a stale
     # pin. Compare today's rows to past images, so a correcting bump can pass.
-    commits = git("log", "--first-parent", "--format=%H", "--diff-filter=AM",
-                  "HEAD", "--", "formula.toml")
+    commits = git("log", "--first-parent", "--format=%H", "--diff-filter=AMD",
+                  "HEAD", "--", "formula.toml", "platform.lock")
     for commit in commits.splitlines():
         yield commit
         if commit == FIRST_VERSIONED:
@@ -59,19 +61,52 @@ def history(base):
               "Use --base REV with the previous release available locally for CI.", file=sys.stderr)
 
 
+def platform_at(commit):
+    if not git("ls-tree", "--name-only", commit, "--", "platform.lock").strip():
+        return None
+    return json.loads(git("cat-file", "blob", commit + ":platform.lock"))
+
+
+def uses_platform(source, pin):
+    # Only exempt a project when its immutable SDK profile proves it uses
+    # no platform. Uninitialized submodules cannot prove this.
+    if not re.fullmatch("apps/[a-z0-9-]+", source) or not (ROOT/source/".git").exists():
+        return True
+    module = ROOT/source
+    names = git("-C", module, "ls-tree", "-r", "--name-only", pin).splitlines()
+    if "pside.lock" not in names:
+        return True
+    for path in names:
+        if re.fullmatch(r"(?:(?:ui/examples|(?:ui/)?templates)/[A-Za-z0-9_-]+/)?pside[.]lock", path):
+            lock = json.loads(git("-C", module, "cat-file", "blob", pin+":"+path))
+            if lock.get("profile") not in ("pside-web", "pside-cpp", "pside-rust"):
+                return True
+    return False
+
+
 def check(base=None):
     current = versions((ROOT / "formula.toml").read_text(encoding="utf-8"), "formula.toml")
+    lock = ROOT/"platform.lock"
+    selected = json.loads(lock.read_bytes()) if lock.is_file() else None
     failures = {}
     for commit in history(base):
+        old_platform = platform_at(commit)
+        if old_platform is not None and selected is None:
+            raise SystemExit("check-versions: missing platform.lock")
+        if not git("ls-tree", "--name-only", commit, "--", "formula.toml").strip():
+            continue
         previous = versions(git("cat-file", "blob", commit + ":formula.toml"), commit[:12])
         for name in current.keys() & previous.keys():
-            version, pin = current[name]
-            old, old_pin = previous[name]
-            if version < old or (version == old and pin != old_pin):
+            version, pin, source = current[name]
+            old, old_pin, _ = previous[name]
+            different_platform = (selected != old_platform and version == old and pin == old_pin
+                                  and uses_platform(source, pin))
+            if version < old or (version == old and pin != old_pin) or different_platform:
                 before = ".".join(map(str, old))
                 after = ".".join(map(str, version))
+                why = " (platform.lock changed)" if different_platform else ""
                 failures.setdefault(name, f"@{name}: packageVersion {after} + {pin[:12]} "
-                                    f"does not upgrade {before} + {old_pin[:12]} at {commit[:12]}")
+                                    f"does not upgrade {before} + {old_pin[:12]} at {commit[:12]}{why}")
     if failures:
         details = "\n".join(failures[k] for k in sorted(failures))
         raise SystemExit("check-versions: formula.toml\n" + details +

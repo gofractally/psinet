@@ -62,7 +62,7 @@ def recipe():
     # Validation, documentation and host configuration changes do not
     # invalidate the app compiler cache. Tests and provider checks run again.
     return {f: digest((ROOT/f).read_bytes()) for f in (
-        "psinet.lock", "tools/accounts.sh", "tools/app-deps.py", "tools/app_package.py")}
+        "psinet.lock", "platform.lock", "tools/accounts.sh", "tools/app-deps.py", "tools/check-rust-services.py", "tools/app_package.py")}
 
 
 def prepare_providers(apps, links):
@@ -86,7 +86,6 @@ def inputs(prepare):
     require(not git("status", "--porcelain", "--ignore-submodules=none"),
             "start with a clean checkout, including submodules")
     formula = tomllib.loads(Path("formula.toml").read_text())
-    runpy.run_path(str(ROOT/"tools/check-versions.py"))["check"]()
     apps = [a for a in formula["account"] if a["source"].startswith("apps/")]
     listings = [r for r in formula["base"] if "source" in r]
     declared = formula["account"] + formula["catalog"]["account"] + listings
@@ -118,10 +117,11 @@ def inputs(prepare):
     for path, commit in modules.items():
         require((Path(path)/".git").exists() and git("-C", path, "rev-parse", "HEAD") == commit
                 and not git("-C", path, "status", "--porcelain"), f"{path} is not clean at {commit}")
+    runpy.run_path(str(ROOT/"tools/check-versions.py"))["check"]()
     if prepare:
         prepare_providers(apps, links)
-    # Thin apps need the restored crates. accounts.sh checks them before
-    # compilation and validate checks the packaged sources even on cache hits.
+    # The SDK app service graph is checked on verified mounts before
+    # compilation. The receipt also pins the checker and the exact inputs.
     runpy.run_path(str(ROOT/"tools/check-rust-services.py"))["check"](["fuel"])
     return apps, pin
 
@@ -212,12 +212,13 @@ def resolved_source(app):
     # check_files pins the entire emitted source tree to the build receipt.
     source = OUT/"accounts"/app["account"]/"source"
     original = ROOT/app["source"]
+    deps["check_platform_output"](original, source, ROOT/"platform.lock")
     for file in [original/"app.toml", original/"tests/suite.json", *deps["locks"](original)]:
         copy = source/file.relative_to(original)
         require(copy.is_file() and copy.read_bytes() == file.read_bytes(), f"stale source for {file}")
         if file.name == "dependencies.lock":
             for mount in deps["packages"](copy.parent):
-                require((copy.parent/mount).is_dir(), f"missing {mount} for {file}")
+                require(not (copy.parent/mount).exists(), f"embedded {mount} for {file}")
     return source
 
 
@@ -309,7 +310,6 @@ def validate(apps, pin, packages, assembled=False):
             lock = project/"dependencies.lock"
             if lock.is_file():
                 selected.update(read(lock).get("interfaces", {}))
-    runpy.run_path(str(ROOT/"tools/check-rust-services.py"))["check"](sources.values())
     base = (OUT/"set" if assembled else OUT/"cache"/pin)/"share/psibase/packages"
     with tempfile.TemporaryDirectory(dir=OUT, prefix="playground-") as work:
         target = Path(work)
@@ -741,8 +741,14 @@ def main():
                         help="run builds, tests, boots the full set and verifies it")
     parser.add_argument("--rebuild", action="store_true", help="ignore previous app build receipts")
     parser.add_argument("--jobs", type=int, choices=(1, 2), default=2, help="concurrent app builds")
+    parser.add_argument("--platform-source", type=Path,
+                        help="offline folder of platforms keyed by CID, for build or run")
     args = parser.parse_args()
     action = args.action
+    cache = Path(os.environ.get("PSIDK_DEPENDENCY_CACHE", OUT/"sdk-work/dependency-cache")).absolute()
+    os.environ["PSIDK_DEPENDENCY_CACHE"] = str(cache)
+    source = args.platform_source or Path(os.environ.get("PSINET_PLATFORM_SOURCE", SDK.parent.parent/"providers"))
+    os.environ["PSINET_PLATFORM_SOURCE"] = str(source.absolute())
     started = time.monotonic()
     os.chdir(ROOT)
     os.umask(0o077)
@@ -759,6 +765,9 @@ def main():
         require(len(os.fsencode(SOCKET)) < 104, "clone in a shorter path for the macOS Unix socket")
         require(not SOCKET.parent.exists() and not (OUT/"boot.log").exists(),
                 "a chain already exists here. Use verify or a fresh checkout")
+    platform = deps["read_platform"](ROOT/"platform.lock")
+    if build:
+        deps["platform_location"](platform, cache, Path(os.environ["PSINET_PLATFORM_SOURCE"]))
     apps, pin = inputs(build)
     if not build:
         require(BUILD.is_file(), "run the build and tests first")

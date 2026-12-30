@@ -31,6 +31,13 @@ class ProviderCache(unittest.TestCase):
         cls.mount, cls.pin = next(iter(cls.pins.items()))
         cls.cid = cls.pin["handle"]
         cls.cold = resolve(ROOT, PROJECT, cls.store, cls.result, BIN)
+        # Only psidk publishes a provider cache. The optional input mirror
+        # stays untouched, so create it explicitly for corruption tests.
+        assert not cls.store.exists()
+        assert files(cls.result) == files(PROJECT)
+        for mount, pin in cls.pins.items():
+            if not (cls.store / pin["handle"]).exists():
+                tool["checkout"](ROOT, mount, pin, cls.store / pin["handle"])
 
     @classmethod
     def tearDownClass(cls):

@@ -3,13 +3,15 @@
 
 Locations are optional hints, never the identity. Never fetch, execute repository
 code, or trust a Git checkout's working files. psidk checks the Files directory
-CID before any new bytes enter the shared cache. The output is a fresh folder.
+CID before any new bytes enter the shared cache. The output stays thin.
 """
 import argparse
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
 import re
+import runpy
 import shutil
 import subprocess
 import tempfile
@@ -30,6 +32,137 @@ def plain_tree(root):
     for file in root.rglob("*"):
         require(not file.is_symlink() and (file.is_dir() or file.is_file()),
                 f"Unsupported file: {file}")
+
+
+PLATFORM_LIBS = {"libpsibase.rlib", "libpsibase_service-93cb2e1d71b05438.rlib"}
+PLATFORM_PROFILES = {"pside-cargo", "pside-units"}
+
+
+def read_platform(lock):
+    require(lock.is_file() and not lock.is_symlink(), f"Missing platform lock: {lock}")
+    require(lock.stat().st_size <= 4096, f"Oversized platform lock: {lock}")
+    raw = lock.read_bytes()
+    require(b"\\" not in raw and raw.count(b":") == 3, f"Invalid platform lock: {lock}")
+    pin = json.loads(raw)
+    require(isinstance(pin, dict) and set(pin) == {"format", "handle", "abi"}
+            and type(pin["format"]) is int and pin["format"] == 1
+            and isinstance(pin["handle"], str) and CID.fullmatch(pin["handle"])
+            and isinstance(pin["abi"], str) and re.fullmatch("[0-9a-f]{64}", pin["abi"]),
+            f"Invalid platform lock: {lock}")
+    return pin
+
+
+def platform_location(pin, dependency_cache, source):
+    # Check presence before the build can fetch anything. Only the SDK verifies
+    # the Files directory CID and link ABI, on the actual bytes it consumes.
+    installed = dependency_cache / "platforms-v1" / pin["handle"]
+    present = installed.exists() or installed.is_symlink()
+    folder = installed if present else source / pin["handle"]
+    require(folder.is_dir() and not folder.is_symlink(),
+            f"Missing platform {pin['handle']}. Supply a folder of CIDs with --platform-source "
+            "or preload PSIDK_DEPENDENCY_CACHE")
+    require({p.name for p in folder.iterdir()} == PLATFORM_LIBS | {"abi.json"}
+            and all(not p.is_symlink() and p.is_file() and p.stat().st_size
+                    for p in folder.iterdir()), f"Invalid platform folder: {folder}")
+    return present
+
+
+def platform_locks(src):
+    # Only real projects, never sources supplied by a dependency.
+    scope = re.compile(r"(?:(?:ui/examples|(?:ui/)?templates)/[A-Za-z0-9_-]+/)?pside[.]lock")
+    for lock in sorted(src.rglob("pside.lock")):
+        if not scope.fullmatch(lock.relative_to(src).as_posix()):
+            continue
+        if json.loads(lock.read_bytes()).get("profile") in PLATFORM_PROFILES:
+            yield lock.with_name("platform.lock")
+
+
+def reject_embedded_platform(src):
+    for file in src.rglob("*.rlib"):
+        require(file.name not in PLATFORM_LIBS, f"Platform libraries must stay in the cache: {file}")
+
+
+def starter_snapshot(root, selected=None):
+    # Match PsiDE files.mjs: JS string ordering and compact UTF-8 JSON.
+    files = {p.relative_to(root).as_posix(): sha256(p.read_bytes()).hexdigest()
+             for p in root.rglob("*") if p.is_file()}
+    if selected is not None:
+        files["platform.lock"] = sha256(selected).hexdigest()
+    names = sorted(files, key=lambda key: key.encode("utf-16-be"))
+    rows = [[name, files[name]] for name in names]
+    data = json.dumps(rows, separators=(",", ":"), ensure_ascii=False).encode()
+    return names, sha256(data).hexdigest()
+
+
+def starter_changes(src, raw):
+    # Never leave a different offline snapshot under the original Git commit.
+    changes = {}
+    for lock in platform_locks(src):
+        if lock.is_file() and lock.read_bytes() == raw:
+            continue
+        folder = lock.parent
+        parent = folder.parent
+        if folder == src:
+            continue
+        if parent != src/"ui/examples":
+            index = parent/(folder.name+".json")
+            if not lock.exists() and index.is_file():
+                changes[index] = starter_snapshot(folder, raw)[0]
+            continue
+        index = parent/"index.json"
+        if not index.is_file():
+            continue
+        catalog = changes.setdefault(index, json.loads(index.read_bytes()))
+        matches = [item for item in catalog if item["folder"] == folder.name]
+        require(len(matches) == 1, f"Missing or duplicate starter: {folder.name}")
+        item = matches[0]
+        files, before = starter_snapshot(folder)
+        require(sorted(item["files"]) == sorted(files) and
+                item.get("source", {}).get("fingerprint") == before,
+                f"Stale starter catalog: {folder.name}")
+        files, after = starter_snapshot(folder, raw)
+        item["files"] = files
+        item["source"] = {"fingerprint": after}
+    return changes
+
+
+def stage_platform(src, dest, selection):
+    """Select Psinet's platform in a private copy. Never edit an app checkout."""
+    reject_embedded_platform(src)
+    locks = list(platform_locks(src))
+    if not locks:
+        return src
+    pin = read_platform(selection)
+    raw = selection.read_bytes()
+    for lock in locks:
+        if lock.exists():
+            require(read_platform(lock)["abi"] == pin["abi"], f"Incompatible platform ABI: {lock}")
+    if all(lock.is_file() and lock.read_bytes() == raw for lock in locks):
+        return src
+    patches = starter_changes(src, raw)
+    shutil.copytree(src, dest)
+    for index, body in patches.items():
+        (dest / index.relative_to(src)).write_text(json.dumps(body, indent=2, ensure_ascii=False) + "\n")
+    for lock in locks:
+        (dest / lock.relative_to(src)).write_bytes(raw)
+    return dest
+
+
+def check_platform_output(src, output, selection):
+    # Receipt replay uses the same selection, including the editor's nested
+    # Cargo examples, without relying on an SDK install or a populated cache.
+    reject_embedded_platform(output)
+    locks = list(platform_locks(src))
+    if not locks:
+        return
+    selected = selection.read_bytes()
+    for lock in locks:
+        built = output / lock.relative_to(src)
+        require(read_platform(built) == read_platform(selection) and built.read_bytes() == selected,
+                f"Stale platform: {built}")
+    for index, body in starter_changes(src, selected).items():
+        built = output / index.relative_to(src)
+        require(json.loads(built.read_bytes()) == body, f"Stale hosted catalog: {built}")
 
 
 def locations(mount, pin):
@@ -154,8 +287,9 @@ def stage(top, root, cache, pool):
     new = []
     for mount, pin in packages(root).items():
         cid = pin["handle"]
-        if (root / mount).exists() or (pool / cid).exists():
-            continue  # the SDK also verifies embedded packages
+        require(not (root / mount).exists(), f"Expected a thin checkout, found {mount}")
+        if (pool / cid).exists():
+            continue
         old = cache / cid
         if old.is_symlink() or old.exists():
             plain_tree(old)
@@ -166,16 +300,43 @@ def stage(top, root, cache, pool):
     return new
 
 
-def resolve(top, src, cache, dest, psidk):
+def audit_services(src, pool, targets, temp):
+    # Cargo's path traversal needs a mounted tree. Use the exact throwaway
+    # inputs just verified by psidk, never the SDK's private cache format.
+    check = runpy.run_path(str(Path(__file__).with_name("check-rust-services.py")))["check"]
+    if not targets:
+        check([src])
+        return
+    graph = temp / "audit"
+    shutil.copytree(src, graph)
+    for mount, cid in targets.items():
+        shutil.copytree(pool / cid, graph / mount)
+    check([graph])
+
+
+def resolve(top, src, cache, dest, psidk, selection=None, platform_source=None):
     plain_tree(src)
     require(not dest.exists() and not dest.is_symlink(), "Output already exists")
     for path in (dest, cache):
         require(not path.resolve().is_relative_to(src.resolve()), "Output inside project")
-    cache.mkdir(parents=True, exist_ok=True)
     require(not cache.is_symlink(), "Cache may not be a symbolic link")
     dest.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
         pool, output = Path(temp) / "pool", Path(temp) / "out"
+        env = dict(os.environ)
+        if selection is not None:
+            src = stage_platform(src, Path(temp) / "input", selection)
+            guest = next(platform_locks(src), None)
+            if guest is not None:
+                dependency_cache = Path(env.setdefault(
+                    "PSIDK_DEPENDENCY_CACHE", str(top / "out/sdk-work/dependency-cache")))
+                source = platform_source or cache
+                pin = read_platform(selection)
+                if not platform_location(pin, dependency_cache, source):
+                    subprocess.run([psidk, "platform", "install", guest.parent, "--source", source],
+                                   env=env, check=True)
+                    require(platform_location(pin, dependency_cache, source),
+                            "SDK did not install the selected platform")
         pool.mkdir()
         targets = {}
         fresh = []
@@ -184,33 +345,14 @@ def resolve(top, src, cache, dest, psidk):
             fresh.extend(stage(top, lock.parent, cache, pool))
             for mount, pin in entries.items():
                 targets[lock.parent.relative_to(src) / mount] = pin["handle"]
-        if not targets:
-            shutil.copytree(src, output)
-        else:
-            subprocess.run([psidk, "deps", "fetch", src, "--source", pool, "--out", output],
-                           check=True)
-        for original in src.rglob("*"):
-            if not original.is_file():
-                continue
-            rel = original.relative_to(src)
-            path = output / rel
-            if not path.exists() and original.name == ".gitignore":
-                path.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(original, path)
-            require(path.is_file() and path.read_bytes() == original.read_bytes(),
-                    f"Changed source file {rel} during dependency restore")
-        for target, cid in targets.items():
-            require((output / target).is_dir(), f"Unresolved mount {target} at {cid}")
-        for cid in fresh:
-            with tempfile.TemporaryDirectory(dir=cache) as part:
-                staged = Path(part) / cid
-                shutil.copytree(pool / cid, staged)
-                if not (cache / cid).exists():
-                    try:
-                        staged.rename(cache / cid)
-                    except OSError:
-                        if not (cache / cid).is_dir():
-                            raise
+        if targets:
+            subprocess.run([psidk, "deps", "fetch", src, "--source", pool],
+                           check=True, env=env)
+        if selection is not None:
+            audit_services(src, pool, targets, Path(temp))
+        shutil.copytree(src, output)
+        if selection is not None:
+            check_platform_output(src, output, selection)
         output.rename(dest)
     return len(fresh)
 
@@ -219,12 +361,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path)
     parser.add_argument("--top", type=Path, default=Path(__file__).resolve().parents[1])
-    parser.add_argument("--cache", required=True, type=Path)
+    parser.add_argument("--cache", required=True, type=Path, help="optional preloaded provider mirror (read-only)")
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--psidk", required=True, type=Path)
+    parser.add_argument("--platform-lock", type=Path, help="Psinet platform for staged Cargo and units projects")
+    parser.add_argument("--platform-source", type=Path, help="offline directory of platform folders keyed by CID")
     args = parser.parse_args()
-    count = resolve(args.top, args.project, args.cache, args.out, args.psidk)
-    print(f"Resolved {args.project.name}, {count} new packages from local commits")
+    count = resolve(args.top, args.project, args.cache, args.out, args.psidk,
+                    args.platform_lock, args.platform_source)
+    print(f"Resolved {args.project.name}, {count} packages from local commits")
 
 
 if __name__ == "__main__":

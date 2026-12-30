@@ -1,0 +1,93 @@
+{
+  "abiSha256": "439dd6867e079bea66c0cdb0433ff4858f26dc0e171094e4a2b8df2e6ddea790",
+  "compilerRelease": "https://github.com/gofractally/wasm-toolchain/releases/tag/v0.1.0-rc.1",
+  "psio": "https://github.com/gofractally/psio/tree/c9504032f069cdb49c6d6b7f6cf6a7add4a0413d",
+  "driver": {
+    "path": "ide/cargo-driver.mjs",
+    "sha256": "aa6eb7edd39e9c4d789f15846bc0cfec08dcc82448b836b3b70106d6782aeb47",
+    "size": 25648
+  },
+  "edgesSha256": "276ffd30e7a8800c457f73a001d1d2410ac4e66f839d2a70f726bfb61edea4e4",
+  "compilerSha256": "741861e97e67b42a6ae1ff6fe817cad2cc2a90b063e407b588753bbe6a45114b",
+  "dependenciesSha256": "b8decb81e433dd6e9f5ec81dd513fe80a7dca72baf9f343bd02f34a7440366ff",
+  "env": {
+    "CARGO_PKG_AUTHORS": "",
+    "CARGO_PKG_DESCRIPTION": "Library and command-line tool for interacting with psibase networks",
+    "CARGO_PKG_HOMEPAGE": "https://psibase.io",
+    "CARGO_PKG_LICENSE": "MIT",
+    "CARGO_PKG_LICENSE_FILE": "",
+    "CARGO_PKG_README": "README.md",
+    "CARGO_PKG_REPOSITORY": "https://github.com/gofractally/psibase",
+    "CARGO_PKG_RUST_VERSION": "1.64",
+    "CARGO_PKG_VERSION": "0.29.0",
+    "CARGO_PKG_VERSION_MAJOR": "0",
+    "CARGO_PKG_VERSION_MINOR": "29",
+    "CARGO_PKG_VERSION_PATCH": "0",
+    "CARGO_PKG_VERSION_PRE": ""
+  },
+  "crates": {
+    "psibase": {
+      "optLevel": "1",
+      "codegenUnits": 64,
+      "rustcHost": "js",
+      "cfg": [],
+      "entry": "rust/psibase/src/lib.rs",
+      "filename": "libpsibase.rlib",
+      "externs": {
+        "anyhow": "libanyhow-fdbb4c8ae835b84b.rlib",
+        "async_graphql": "libasync_graphql-24628504dd8cb460.rlib",
+        "async_trait": "async_trait-58914d142215edab.wasm",
+        "brotli": "libbrotli-3eaee74b25e1cd0e.rlib",
+        "chrono": "libchrono-0a47a14434c9e766.rlib",
+        "const_format": "libconst_format-a5f93a1b6b73e54b.rlib",
+        "custom_error": "libcustom_error-9e4fa78e4f215b1a.rlib",
+        "der": "libder-d4283eafa2f37fe4.rlib",
+        "flate2": "libflate2-2ae26b1d657aaa86.rlib",
+        "form_urlencoded": "libform_urlencoded-6fe67b09727d1a43.rlib",
+        "futures": "libfutures-d52654cb3636482c.rlib",
+        "getrandom": "libgetrandom-80a08a03a6bc9ba2.rlib",
+        "include_dir": "libinclude_dir-419a9be38e9c6897.rlib",
+        "indexmap": "libindexmap-1b65c0dc19d2fe14.rlib",
+        "indoc": "indoc-00236eee83b9f202.wasm",
+        "lazy_static": "liblazy_static-d6d0628a5472cd31.rlib",
+        "mime_guess": "libmime_guess-43a5bb5170dd9718.rlib",
+        "p256": "libp256-ab825fa2b1b768ab.rlib",
+        "paste": "paste-c59ea924b1f243a5.wasm",
+        "pem": "libpem-49cd3e2cce216d6b.rlib",
+        "percent_encoding": "libpercent_encoding-8f2995feb1ccafde.rlib",
+        "psibase_checker_list": "libpsibase_checker_list.rlib",
+        "psibase_code": "libpsibase_code.rlib",
+        "psibase_macros": "libpsibase_macros-59b1ea716d676bac.rlib",
+        "psibase_names": "libpsibase_names-e7d9e3edf5f1c3df.rlib",
+        "psibase_rust_workspace_hack": "libpsibase_rust_workspace_hack-23657d3e895e884f.rlib",
+        "psio": "libpsio-481b101a425cf523.rlib",
+        "rand_core": "librand_core-80986e4de437f61b.rlib",
+        "regex": "libregex-cc654592485ce489.rlib",
+        "ripemd": "libripemd-c9d5368c860b1c8e.rlib",
+        "scopeguard": "libscopeguard-aa90f439ae1f362f.rlib",
+        "sec1": "libsec1-c444dd32c656d55a.rlib",
+        "serde": "libserde-25a509493fe685aa.rlib",
+        "serde_aux": "libserde_aux-101eae358500fda9.rlib",
+        "serde_json": "libserde_json-43ddabf68936791c.rlib",
+        "sha2": "libsha2-79b376e4b67cd3bd.rlib",
+        "spki": "libspki-4ddf880a93b4098a.rlib",
+        "toml": "libtoml-9c7b8fcc921d473f.rlib",
+        "url": "liburl-ed91d6ab58051165.rlib",
+        "varisat": "libvarisat-ceec86b04a7f971b.rlib",
+        "zip": "libzip-b332027fe5840768.rlib"
+      }
+    },
+    "psibase_service": {
+      "optLevel": "1",
+      "codegenUnits": 32,
+      "rustcHost": "js",
+      "cfg": [],
+      "entry": "rust/psibase_service/src/lib.rs",
+      "filename": "libpsibase_service-93cb2e1d71b05438.rlib",
+      "externs": {
+        "psibase": "libpsibase.rlib",
+        "psibase_rust_workspace_hack": "libpsibase_rust_workspace_hack-23657d3e895e884f.rlib"
+      }
+    }
+  }
+}

@@ -129,9 +129,10 @@ class Providers(unittest.TestCase):
         suite = pg["suite"]
         run = Mock(return_value=Mock(stdout='{"total":1,"passed":1,"failed":0,"skipped":0}'))
         with patch.dict(suite.__globals__, ROOT=self.root, OUT=self.root/"out", run=run):
-            with self.assertRaisesRegex(SystemExit, "missing deps"):
-                suite(self.app)
             (final/"deps/my-provider").mkdir(parents=True)
+            with self.assertRaisesRegex(SystemExit, "embedded deps"):
+                suite(self.app)
+            shutil.rmtree(final/"deps")
             suite(self.app)
             self.assertEqual(run.call_args.args[2], final)
             (final/"dependencies.lock").write_text("{}")
