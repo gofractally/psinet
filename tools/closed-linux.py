@@ -27,9 +27,10 @@ WRITES = WRITE_FILE | sum(1 << bit for bit in range(4, 14)) | TRUNCATE
 PR_SET_SECCOMP, PR_SET_NO_NEW_PRIVS = 22, 38
 SECCOMP_MODE_FILTER = 2
 SECCOMP_ALLOW, SECCOMP_EPERM = 0x7FFF0000, 0x00050001
-AUDIT_ARCH_X86_64 = 0xC000003E
+# For each machine: its AUDIT_ARCH and the number of its socket call.
+MACHINES = {"x86_64": (0xC000003E, 41), "aarch64": (0xC00000B7, 198)}
 X32_SYSCALLS = 0x40000000
-SYS_SOCKET, SYS_IO_URING_SETUP = 41, 425
+SYS_IO_URING_SETUP = 425
 LOAD, EQUAL, AT_LEAST, RETURN = 0x20, 0x15, 0x35, 0x06
 
 libc = ctypes.CDLL(None, use_errno=True)
@@ -67,14 +68,14 @@ def hold_writes(folders):
     os.close(rules)
 
 
-def close_network():
+def close_network(arch, socket):
     # io_uring can open a socket without the socket call.
     steps = [
         (LOAD, 0, 0, 4),
-        (EQUAL, 0, 5, AUDIT_ARCH_X86_64),
+        (EQUAL, 0, 5, arch),
         (LOAD, 0, 0, 0),
         (AT_LEAST, 3, 0, X32_SYSCALLS),
-        (EQUAL, 2, 0, SYS_SOCKET),
+        (EQUAL, 2, 0, socket),
         (EQUAL, 1, 0, SYS_IO_URING_SETUP),
         (RETURN, 0, 0, SECCOMP_ALLOW),
         (RETURN, 0, 0, SECCOMP_EPERM),
@@ -89,11 +90,12 @@ def main(args):
         refuse("usage: closed-linux.py <folder>... -- <program> <arguments>...")
     split = args.index("--")
     folders, command = args[:split], args[split + 1:]
-    if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
-        refuse(f"this is {platform.system()} {platform.machine()}, not Linux x86_64")
+    if platform.system() != "Linux" or platform.machine() not in MACHINES:
+        refuse(f"this is {platform.system()} {platform.machine()}, not Linux on "
+               + " or ".join(MACHINES))
     call("no_new_privs", libc.prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0))
     hold_writes(folders)
-    close_network()
+    close_network(*MACHINES[platform.machine()])
     try:
         os.execvp(command[0], command)
     except OSError as e:

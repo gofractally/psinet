@@ -1,6 +1,6 @@
 # Run psinet locally
 
-Use a short path on an Apple silicon Mac or x86-64 Linux with the [base build prerequisites](README.md#toolsbuildsh-the-cache),
+Use a short path on an Apple silicon Mac or Linux (x86-64 or ARM64) with the [base build prerequisites](README.md#toolsbuildsh-the-cache),
 Python 3.11 or later, the Brotli 1.2.0 command line tool and Chrome or Chromium, which the
 apps' test suites run in. The SDK build uses Apple's
 network sandbox on a Mac, and Landlock with seccomp on Linux (6.2 or newer). The stock boot script requires a development CA with `ca.pem` and

@@ -25,7 +25,8 @@ HOST = os.environ.get("PSINET_HOST", "playground18.localhost")
 PORT = os.environ.get("PSINET_PORT", "8793")
 SDK_NAME = "psidk-0.3.0-preview"
 SDK = OUT / "sdk-work" / SDK_NAME / "sdk/psidk"
-MACHINE = {("Darwin", "arm64"): "macos-arm64", ("Linux", "x86_64"): "linux-x86_64"}.get(
+MACHINE = {("Darwin", "arm64"): "macos-arm64", ("Linux", "x86_64"): "linux-x86_64",
+           ("Linux", "aarch64"): "linux-arm64"}.get(
     (platform.system(), platform.machine()), "unsupported")
 SDK_TOOL = OUT / "sdk" / f"{SDK_NAME}-{MACHINE}" / "psidk"
 

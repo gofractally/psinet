@@ -141,7 +141,7 @@ target folders are `out/target/<commit>/` and the CMake build directory is
   file, the other makes a database from such a file.
 
 They are built with cargo from the copy, with the lock files of the tree. That was run on
-macOS (Apple silicon) and Linux (x86-64). It needs git, tar, and cargo with the compiler the tree names as its
+macOS (Apple silicon) and Linux (x86-64 and ARM64). It needs git, tar, and cargo with the compiler the tree names as its
 own (Rust 1.100.0 at this pin, through rustup). The crate `psio`, which psibase's tree names by
 a path that git does not carry, is fetched into the copy from the repository and at the commit
 that psibase's CMake declares. `PSINET_CARGO` names another cargo command, for example one that
@@ -158,7 +158,7 @@ compiler, Boost, cargo with the two wasm targets, node 24 or older, npm, yarn, p
 zstd, `wasm-opt` of binaryen 133 or newer, and a wasi-sdk 29 or newer (`WASI_SDK_PREFIX`; on
 Linux psibase's build fetches one itself). `build.sh` looks for the tools first and names each
 one that is missing. It also downloads the sources of the wasm libraries and the npm packages
-the pages need. This build has run on macOS (Apple silicon) and Linux (x86-64).
+the pages need. This build has run on macOS (Apple silicon) and Linux (x86-64 and ARM64).
 
 psibase's build starts builds of its own. `PSINET_JOBS` bounds the outer one only;
 `CMAKE_BUILD_PARALLEL_LEVEL` and `CARGO_BUILD_JOBS` in the environment bound most of the inner
@@ -831,9 +831,9 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
 - The live verifier exercises one node. It does not simulate a multi-producer
   network or an upgrade of an existing database. A test image is local to one
   machine and one chain at a time.
-- The SDK is published for macOS on Apple silicon and Linux on x86-64.
-  `accounts.sh` refuses any other machine, ARM Linux among them. Outputs
-  built on the two systems have not been compared byte for byte.
+- The SDK is published for macOS on Apple silicon and Linux on x86-64 and
+  ARM64. `accounts.sh` refuses any other machine. Outputs built on macOS and
+  on Linux have not been compared byte for byte.
 - The platform cache verifies a manifest. The current `psibase.lock` does
   not record an official set of output hashes. Use a trusted base build and
   review the provenance of imported artifacts. `psinet.lock` fixes the
