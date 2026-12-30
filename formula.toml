@@ -153,8 +153,8 @@ lists = "yes"
 [[account]]
 account = "civility"
 source = "apps/civility"
-packageVersion = "0.1.3"
-pin = "dd186688e16501336b6e926ba6dcce8fc0c725d2"
+packageVersion = "0.1.4"
+pin = "bb85d7a3e1ee8f1d6c1e9ffa7129354a6c371819"
 new = "accounts"
 lists = "yes"
 
