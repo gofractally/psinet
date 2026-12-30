@@ -5,10 +5,12 @@
 #   python3 -I tools/closed-linux.py <folder>... -- <program> <arguments>...
 #
 # Landlock refuses every write outside the folders (and /dev/null, /dev/shm).
-# seccomp refuses to open a socket of any kind. Both hold for the program and
-# all it starts, and need no privileges, so this also works in a container
-# that allows no namespaces. A machine that lacks either is refused: the
-# program is never run without them.
+# seccomp refuses to open a socket of any kind, and to push input into a
+# terminal (the program is started from a person's terminal, and what it
+# typed there would run with that person's rights, outside all of this).
+# Both hold for the program and all it starts, and need no privileges, so
+# this also works in a container that allows no namespaces. A machine that
+# lacks either is refused: the program is never run without them.
 import ctypes
 import os
 import platform
@@ -27,10 +29,19 @@ WRITES = WRITE_FILE | sum(1 << bit for bit in range(4, 14)) | TRUNCATE
 PR_SET_SECCOMP, PR_SET_NO_NEW_PRIVS = 22, 38
 SECCOMP_MODE_FILTER = 2
 SECCOMP_ALLOW, SECCOMP_EPERM = 0x7FFF0000, 0x00050001
-# For each machine: its AUDIT_ARCH and the number of its socket call.
-MACHINES = {"x86_64": (0xC000003E, 41), "aarch64": (0xC00000B7, 198)}
+# For each machine: its AUDIT_ARCH and the numbers of its socket and ioctl calls.
+MACHINES = {"x86_64": (0xC000003E, 41, 16), "aarch64": (0xC00000B7, 198, 29)}
 X32_SYSCALLS = 0x40000000
 SYS_IO_URING_SETUP = 425
+# The two terminal requests that put input where the terminal's reader takes
+# it for typed: TIOCSTI, and TIOCLINUX (a console's paste).
+TIOCSTI, TIOCLINUX = 0x5412, 0x541C
+# Where the filter reads in what the kernel hands it (struct seccomp_data,
+# both machines little-endian): the call's number, the machine, and the low
+# half of the call's second argument. The kernel takes an ioctl's request
+# from that half alone, so the other half is not compared: a filter that
+# compares both lets a request through with anything set in the upper half.
+NUMBER, ARCH, SECOND_ARGUMENT = 0, 4, 24
 LOAD, EQUAL, AT_LEAST, RETURN = 0x20, 0x15, 0x35, 0x06
 
 libc = ctypes.CDLL(None, use_errno=True)
@@ -68,18 +79,33 @@ def hold_writes(folders):
     os.close(rules)
 
 
-def close_network(arch, socket):
-    # io_uring can open a socket without the socket call.
-    steps = [
-        (LOAD, 0, 0, 4),
-        (EQUAL, 0, 5, arch),
-        (LOAD, 0, 0, 0),
-        (AT_LEAST, 3, 0, X32_SYSCALLS),
-        (EQUAL, 2, 0, socket),
-        (EQUAL, 1, 0, SYS_IO_URING_SETUP),
-        (RETURN, 0, 0, SECCOMP_ALLOW),
-        (RETURN, 0, 0, SECCOMP_EPERM),
+def filter_steps(arch, socket, ioctl):
+    """The filter, a step a line: (what, where to go if so, if not, the value).
+    A place to go is the name of a later step; "next" is the step below."""
+    named = [
+        ("", LOAD, "next", "next", ARCH),
+        ("", EQUAL, "next", "refuse", arch),
+        ("", LOAD, "next", "next", NUMBER),
+        ("", AT_LEAST, "refuse", "next", X32_SYSCALLS),
+        ("", EQUAL, "refuse", "next", socket),
+        # io_uring can open a socket without the socket call.
+        ("", EQUAL, "refuse", "next", SYS_IO_URING_SETUP),
+        ("", EQUAL, "terminal", "next", ioctl),
+        ("", RETURN, "next", "next", SECCOMP_ALLOW),
+        ("terminal", LOAD, "next", "next", SECOND_ARGUMENT),
+        ("", EQUAL, "refuse", "next", TIOCSTI),
+        ("", EQUAL, "refuse", "next", TIOCLINUX),
+        ("", RETURN, "next", "next", SECCOMP_ALLOW),
+        ("refuse", RETURN, "next", "next", SECCOMP_EPERM),
     ]
+    at = {name: index for index, (name, *_) in enumerate(named) if name}
+    # A jump counts the steps it passes over, and only goes down.
+    return [(what, *(0 if to == "next" else at[to] - index - 1 for to in (so, otherwise)), value)
+            for index, (_, what, so, otherwise, value) in enumerate(named)]
+
+
+def close_network(arch, socket, ioctl):
+    steps = filter_steps(arch, socket, ioctl)
     code = ctypes.create_string_buffer(b"".join(struct.pack("=HBBI", *s) for s in steps))
     program = struct.pack("@HP", len(steps), ctypes.addressof(code))
     call("seccomp", libc.prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, program, 0, 0))
