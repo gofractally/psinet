@@ -84,9 +84,15 @@ def recipe():
 
 def build_toolchain():
     """Find installed prerequisites when the calling shell has no build setup."""
-    wasi = Path.home()/"wasi-sdk"
-    if "WASI_SDK_PREFIX" not in os.environ and os.access(wasi/"bin/clang", os.X_OK):
-        os.environ["WASI_SDK_PREFIX"] = str(wasi)
+    # Match Psibase CI. Newer wasi-libc headers have already changed
+    # which declarations the tester gets from <fcntl.h>.
+    files = tomllib.loads((ROOT/"psinet.lock").read_text())["file"]
+    wasi = [f for f in files if f["name"].startswith("wasi-sdk-") and f["host"] == sdk_host()]
+    require(len(wasi) == 1, "expected a single locked WASI SDK for this host")
+    archive, folder = wasi[0]["name"], wasi[0]["unpack"]
+    prefix = OUT/folder/Path(archive).name.removesuffix(".tar.gz")
+    require(os.access(prefix/"bin/clang", os.X_OK), f"missing WASI compiler at {prefix}")
+    os.environ["WASI_SDK_PREFIX"] = str(prefix)
     if sys.platform != "darwin" or not shutil.which("brew"):
         return
     if shutil.which("node"):
@@ -905,8 +911,8 @@ def main():
         require(all(p.is_file() and not p.is_symlink() for a in apps for p in artifacts(a["account"])),
                 "missing or invalid build artifact")
     if build:
-        build_toolchain()
         run("sh", "tools/fetch.sh")
+        build_toolchain()
         prepare_platform(platform, pin, cache, source)
         run("sh", "tools/build.sh")
     run("sh", "tools/check-outputs.sh")

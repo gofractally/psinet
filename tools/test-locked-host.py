@@ -72,7 +72,7 @@ unpack = "sdk/{name}"
             fetch("cached executable")
 
     @patch("sys.platform", "darwin")
-    def test_tool_discovery_keeps_an_explicit_toolchain(self):
+    def test_locked_wasi_and_node_discovery(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"HOME":tmp}):
             root = Path(tmp)
             os.environ.pop("WASI_SDK_PREFIX", None)
@@ -80,15 +80,25 @@ unpack = "sdk/{name}"
             script(root/"bin/brew", 'echo "$HOME"')
             script(root/"bin/node", "echo v25.9.0")
             script(root/"opt/node@22/bin/node", "echo v22.2.0")
-            script(root/"wasi-sdk/bin/clang", "exit 0")
-            configure()
-            self.assertEqual(os.environ["WASI_SDK_PREFIX"], str(root/"wasi-sdk"))
-            self.assertEqual(shutil.which("node"), str(root/"opt/node@22/bin/node"))
-            os.environ["WASI_SDK_PREFIX"] = "/explicit"
-            script(root/"opt/node@24/bin/node", "echo v24.2.0")
-            configure()
-            self.assertEqual(os.environ["WASI_SDK_PREFIX"], "/explicit")
-            self.assertEqual(shutil.which("node"), str(root/"opt/node@22/bin/node"))
+            script(root/"wasi-sdk/bin/clang", "exit 33")
+            (root/"psinet.lock").write_text('''[[file]]
+name = "wasi-sdk-29.0-test.tar.gz"
+host = "fixture"
+unpack = "sdk/fixture"
+''')
+            prefix = root/"out/sdk/fixture/wasi-sdk-29.0-test"
+            with patch.dict(configure.__globals__, ROOT=root, OUT=root/"out", sdk_host=lambda: "fixture"):
+                with self.assertRaisesRegex(SystemExit, "missing WASI compiler"):
+                    configure()
+                script(prefix/"bin/clang", "exit 0")
+                configure()
+                self.assertEqual(os.environ["WASI_SDK_PREFIX"], str(prefix))
+                self.assertEqual(shutil.which("node"), str(root/"opt/node@22/bin/node"))
+                os.environ["WASI_SDK_PREFIX"] = "/unrelated"
+                script(root/"opt/node@24/bin/node", "echo v24.2.0")
+                configure()
+                self.assertEqual(os.environ["WASI_SDK_PREFIX"], str(prefix))
+                self.assertEqual(shutil.which("node"), str(root/"opt/node@22/bin/node"))
 
 
 if __name__ == "__main__":

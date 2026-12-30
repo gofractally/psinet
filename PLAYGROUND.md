@@ -2,8 +2,9 @@
 
 Use a short path on an Apple silicon Mac with the [base build prerequisites](README.md#toolsbuildsh-the-cache),
 Python 3.11 or later and the Brotli 1.2.0 command line tool. The SDK build uses Apple's
-network sandbox. Playground recognizes an installed `~/wasi-sdk` when
-`WASI_SDK_PREFIX` is unset. On macOS it can also find Homebrew's Node 24
+network sandbox. Playground fetches WASI SDK 29 using the host archive
+and checksum in `psinet.lock`. This keeps other local WASI installations out
+of the build. On macOS it can also find Homebrew's Node 24
 or 22 if the default Node version is unsuitable. The stock boot script requires a development CA with `ca.pem` and
 `ca.key` under `~/.psibase-dev-ca` or `$PSIBASE_CA`. Keep its key private.
 

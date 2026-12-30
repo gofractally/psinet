@@ -154,7 +154,7 @@ builds the ones it lacks, and the manifest says which were added.
 **The packages** (the wasm services and the pages) are built by psibase's own CMake build in the
 copy: the target `package-index`. That build needs much more: cmake 3.20 or newer, make, a C++
 compiler, Boost, cargo with the two wasm targets, node 24 or older, npm, yarn, python3, perl,
-zstd, `wasm-opt` of binaryen 133 or newer, and a wasi-sdk 29 or newer (`WASI_SDK_PREFIX`; on
+zstd, `wasm-opt` of binaryen 133 or newer, and WASI SDK 29 (selected by Playground from `psinet.lock`, or set `WASI_SDK_PREFIX` for a manual build; on
 Linux psibase's build fetches one itself). `build.sh` looks for the tools first and names each
 one that is missing. It also downloads the sources of the wasm libraries and the npm packages
 the pages need. **So far this build

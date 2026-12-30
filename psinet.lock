@@ -68,3 +68,21 @@ handle = "bafybeihg7wk2hnk3hcfjpdcsxaa4zlgbehstesaqu5qtpoiimb6yxmfqu4"
 sha256 = "7cdd19033573004859cd33ef0610a2a75bc7d032b46cb3d523b001a47851272f"
 bytes = 46874212
 host = "any"
+
+# Use the same WASI compiler as the pinned Psibase CI build.
+[[file]]
+name = "wasi-sdk-29.0-arm64-macos.tar.gz"
+url = "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-29/wasi-sdk-29.0-arm64-macos.tar.gz"
+handle = "bafybeierfrkewihv6xtb4fgft3zllubz52yblehzvacxqq2iedn6xqlwva"
+sha256 = "e11552913e3f99e834d7fe7da1bd081abaf764759ed76b6097a34c63fc83665e"
+bytes = 111352175
+host = "macos-arm64"
+unpack = "toolchains/wasi-29.0-arm64-macos"
+[[file]]
+name = "wasi-sdk-29.0-x86_64-linux.tar.gz"
+url = "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-29/wasi-sdk-29.0-x86_64-linux.tar.gz"
+handle = "bafybeihadn2njhx2z5dcajywpiv7sqbvqa5sqieozm4cavpsiex4njdobm"
+sha256 = "87d1d1a2879d139cdc624b968efad3d4a97b8078cdff95e63ac88ecafd1a0171"
+bytes = 119441678
+host = "linux-x86_64"
+unpack = "toolchains/wasi-29.0-x86_64-linux"
