@@ -131,6 +131,14 @@ pin together and increment `packageVersion`. The installer compares numeric
 versions and ignores the commit after `+`. Run `python3 -I tools/check-versions.py`
 and the Playground build from a clean checkout.
 
+With all app submodules initialized, run `python3 -I tools/check-transactions.py`
+to check clients and shipped examples, including apps outside the install list.
+The opener calls `host::open_transaction()` and submits or drops its own transaction.
+A receiving plugin uses `host::join_callers_transaction().await?` for a required
+transaction or `host::callers_transaction().await?` for an optional one. Only
+the broker identifies the transaction. Keep numeric IDs out of app arguments,
+including the PSSZ definitions copied into consumers.
+
 Teams publishes TeamsWire v3 at `@teams/message-schema`. Both the compiled
 schema and the live response must match the pinned source. Test peer sessions,
 device sync and Chat handoffs with the three multi-user scenarios in
