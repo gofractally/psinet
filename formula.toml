@@ -343,8 +343,8 @@ featured = ["chat", "pside"]
 # is its gitlink in this repository. Never replace the system services.
 [[client]]
 source = "apps/accounts"
-since = "1c73b7fe4a3a206a5968ef8241043d6f75158463"
+since = "cb40b5ea793846e16320a1419b459ee6a6b7d2cd"
 
 [[client]]
 source = "apps/tokens"
-since = "20415788c5543aa29fcab7543fffbeb438af24cf"
+since = "0f395a707a9997d7080929751bcacedd22844ff0"
