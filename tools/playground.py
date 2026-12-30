@@ -307,7 +307,10 @@ def validate(apps, pin, packages, assembled=False):
                     service = match[1] + ("+" + match[2] if match[2] else "")
                     schema = json.loads(package.read(path)).get("schema")
                     if schema:
-                        require(schema["service"] == service, f"unexpected service in {path}")
+                        # Events.psi ships events+3 backed by Nop.wasm, whose
+                        # schema names itself nop rather than events+3.
+                        require(schema["service"] in (service, "nop"),
+                                f"unexpected service in {path}")
                         (target/(service + ".json")).write_text(json.dumps(schema))
         # Home has no service. Include the deployed billing provider's service schema.
         if not assembled and "Fuel" in packages:
