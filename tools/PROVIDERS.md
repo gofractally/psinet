@@ -40,6 +40,21 @@ keep their own original locks. If a starter changes, its local catalog gets
 a new fingerprint and no longer claims its original upstream commit. A
 stale catalog fails staging before the selection changes.
 
+## Native Cargo workspaces
+
+The [native staging command](native-workspace.py) prepares a disposable workspace for
+apps such as [Bridge](../apps/bridge/README.md) that expect Psibase in a sibling
+folder. Use Python 3.12+, Git, the matching `psidk` and a local PSIO checkout.
+Initialize the app, Psibase and the library provider submodules first. The provider
+repositories must contain the commits named in the app's dependency lock.
+
+The command reads committed sources, verifies the library CIDs with an empty
+cache, and checks the selected service declarations against the platform profile.
+That keeps the native checker and lets the pinned library provide the Tokens
+actions exactly once. All preparation happens outside the checkouts. Run
+`cargo build --workspace --locked` and `cargo test --workspace --locked` in
+the printed directory. Add `--offline` when Cargo's own crates are cached.
+
 ## Offline builds
 
 Initialize the submodules and obtain the export refs before closing the network. In this development cut those refs live in each provider's local Git mirror under `refs/tags/cid45/`. Keep the refs when transporting mirrors. A shallow checkout may lack the export commits. You may also prepopulate a local mirror with one directory per CID and pass its parent as `--cache`. This is an optional read-only build input. It is separate from the SDK's private, deduplicated cache.

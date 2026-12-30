@@ -299,7 +299,7 @@ new = "accounts"
 [[catalog.account]]
 account = "bridge"
 source = "apps/bridge"
-pin = "adc830c448d0c1e4dc859b219f5ccafcad6ba822"
+pin = "c1ff602387ac69ec723eef3cf13074b37e080a4c"
 
 [[catalog.account]]
 account = "btc"
