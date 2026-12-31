@@ -436,6 +436,31 @@ class TestPackage(unittest.TestCase):
         self.assertEqual({p.relative_to(restored).as_posix(): p.read_bytes()
                           for p in restored.rglob("*") if p.is_file()}, self.files)
 
+    def test_install_steps_are_sent_in_order_before_the_listing(self):
+        steps = [dict(service="example", method="init"),
+                 dict(service="branding", method="setTitle", arguments=dict(title="Example", pages=[1, 2]))]
+        listed = dict(sender="example", service="appstore", method="listIfReady",
+                      data=dict(folder="/site", name="Example", line="An example", category="tools"))
+        sent = [dict(sender="example", service="example", method="init", data={}),
+                dict(sender="example", service="branding", method="setTitle",
+                     data=dict(title="Example", pages=[1, 2]))]
+
+        def scripts(app, install):
+            (self.folder/"psibase.json").write_text(json.dumps(dict(self.manifest, install=install)))
+            build(app, self.folder, self.out)
+            with ZipFile(self.out) as z:
+                return {name[7:-5]: json.loads(z.read(name)) for name in z.namelist()
+                        if name.startswith("script/")}
+
+        self.assertEqual(scripts(self.app, steps), dict(postinstall=sent+[listed], postboot=[listed]))
+        self.assertEqual(scripts(dict(self.app, lists="no"), steps), dict(postinstall=sent))
+        self.assertEqual(scripts(dict(self.app, lists="no"), []), {})
+        for wrong in ({}, [["init"]], [dict(method="init")], [dict(service="example", method=1)],
+                      [dict(service="example", method="init", sender="other")],
+                      [dict(service="example", method="init", arguments=["x"])]):
+            with self.subTest(wrong=wrong), self.assertRaisesRegex(ValueError, "invalid install step"):
+                scripts(self.app, wrong)
+
     def test_only_a_packaging_change_can_skip_recompilation(self):
         build(self.app, self.folder, self.out)
         receipt = {f.name: hashlib.sha256(f.read_bytes()).hexdigest()

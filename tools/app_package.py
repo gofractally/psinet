@@ -104,15 +104,29 @@ def build_package(app, root, dest):
         # Only the local installer archive needs the raw service module.
         files[prefix+".wasm"] = wasm.read_bytes()
 
+    # What the app says is sent when it is installed (the manifest's
+    # "install", from app.toml's [[install]]): in its order, as the app's
+    # account, before the listing. An install runs them, on a new chain and
+    # on a running one. The end of a boot does not send them again.
+    steps = manifest.get("install", [])
+    require(isinstance(steps, list) and all(
+        isinstance(step, dict) and set(step) <= {"service", "method", "arguments"}
+        and isinstance(step.get("service"), str) and isinstance(step.get("method"), str)
+        and isinstance(step.get("arguments", {}), dict) for step in steps),
+        "invalid install step")
+    actions = [dict(sender=name, service=step["service"], method=step["method"],
+                    data=step.get("arguments", {})) for step in steps]
     needs = ["Ipfs", "HttpServer"]
     if app.get("lists") == "yes":
         needs.append("AppStore")
         profile = json.loads((root/"profile.json").read_bytes())
         listing = dict(folder="/site", name=profile["name"], line=profile["summary"],
                        category=profile["category"])
-        actions = [dict(sender=name, service="appstore", method="listIfReady", data=listing)]
-        for event in ("postinstall", "postboot"):
-            files["script/"+event+".json"] = json_bytes(actions)
+        listed = dict(sender=name, service="appstore", method="listIfReady", data=listing)
+        actions.append(listed)
+        files["script/postboot.json"] = json_bytes([listed])
+    if actions:
+        files["script/postinstall.json"] = json_bytes(actions)
     package, version = identity(app)
     files["meta.json"] = json_bytes(dict(
         name=package, version=version,
