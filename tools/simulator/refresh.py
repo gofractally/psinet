@@ -268,7 +268,7 @@ def run():
     parser.add_argument("--tickets", type=Path, required=True, help="reviewed Rust Tickets deployment")
     parser.add_argument("--source-cid", required=True, help="expected Files CID of deployment/source")
     parser.add_argument("--cargo-psibase", type=Path, required=True, help="cargo-psibase built at psibase.lock")
-    parser.add_argument("--tester", type=Path, required=True, help="matching psitest-rs executable")
+    parser.add_argument("--tester", type=Path, required=True, help="matching psitestr executable")
     parser.add_argument("--reference", type=Path, help="compare against the existing reviewed test kit")
     args = parser.parse_args()
     net = args.psinet.resolve()

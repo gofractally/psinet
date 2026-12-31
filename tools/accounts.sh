@@ -24,7 +24,7 @@
 #   app-build layout <project> <built> <folder>    makes the folder
 # What it is built from is the copy of the pin, out/src/<pin>/, which
 # tools/build.sh makes: nothing is written in psibase/. The three programs
-# this needs (app-build; cargo-psibase, which compiles a service; psitest-rs,
+# this needs (app-build; cargo-psibase, which compiles a service; psitestr,
 # the tester, which writes a service's schema) are built once by cargo from
 # that copy into out/target/<pin>/, and used from there.
 # AN APP'S PAGES are laid out only where they are a folder taken as it is
@@ -192,7 +192,7 @@ psibase_is_the_pin() {
 
 app_build=$target/app-build/release/app-build
 cargo_psibase=$target/rust/release/cargo-psibase
-tester=$target/rust-node/release/psitest-rs
+tester=$target/rust-node/release/psitestr
 tools_ready=0
 build_tools() { # the three programs, once: a program that is there is used
     [ "$tools_ready" = 0 ] || return 0
@@ -217,10 +217,10 @@ build_tools() { # the three programs, once: a program that is there is used
             refuse "cargo-psibase was not built"
     fi
     if [ ! -x "$tester" ]; then
-        say "building psitest-rs (the workspace rust/node of the pin)"
+        say "building psitestr (the workspace rust/node of the pin)"
         (cd "$src" && $cargo build -r --locked --manifest-path rust/node/Cargo.toml \
-            --target-dir "$target/rust-node" -p psitest --bin psitest-rs) ||
-            refuse "psitest-rs was not built"
+            --target-dir "$target/rust-node" -p psitest --bin psitestr) ||
+            refuse "psitestr was not built"
     fi
     for program in "$app_build" "$cargo_psibase" "$tester"; do
         [ -x "$program" ] || refuse "cargo ended well and $program is not there"

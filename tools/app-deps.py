@@ -37,7 +37,20 @@ def plain_tree(root):
                 f"Unsupported file: {file}")
 
 
-PLATFORM_LIBS = {"libpsibase.rlib", "libpsibase_service-93cb2e1d71b05438.rlib"}
+# A platform holds every library of Psibase an app links, and abi.json, which
+# lists them: the library or the macro module of a crate named psibase,
+# psibase_*, psio or psio_*. The SDK holds the same rule (ide/platform.mjs)
+# and is the one that checks the bytes.
+PLATFORM_LIBRARY = re.compile(r"lib((?:psibase|psio)(?:_[a-z0-9]+)*)(?:-[0-9a-f]{16})?\.rlib"
+                              r"|((?:psibase|psio)(?:_[a-z0-9]+)*)-[0-9a-f]{16}\.wasm")
+PLATFORM_LIMIT = 24
+
+
+def platform_library(name):
+    found = PLATFORM_LIBRARY.fullmatch(name)
+    return bool(found) and not (found[1] or found[2]).endswith("_workspace_hack")
+
+
 PLATFORM_PROFILES = {"pside-cargo", "pside-units"}
 
 
@@ -64,7 +77,10 @@ def platform_location(pin, dependency_cache, source):
     require(folder.is_dir() and not folder.is_symlink(),
             f"Missing platform {pin['handle']}. Supply a folder of CIDs with --platform-source "
             "or preload PSIDK_DEPENDENCY_CACHE")
-    require({p.name for p in folder.iterdir()} == PLATFORM_LIBS | {"abi.json"}
+    names = {p.name for p in folder.iterdir()}
+    libraries = names - {"abi.json"}
+    require("abi.json" in names and 1 <= len(libraries) <= PLATFORM_LIMIT
+            and all(platform_library(name) for name in libraries)
             and all(not p.is_symlink() and p.is_file() and p.stat().st_size
                     for p in folder.iterdir()), f"Invalid platform folder: {folder}")
     return present
@@ -81,36 +97,67 @@ def platform_locks(src):
 
 
 def reject_embedded_platform(src):
-    for file in src.rglob("*.rlib"):
-        require(file.name not in PLATFORM_LIBS, f"Platform libraries must stay in the cache: {file}")
+    for file in src.rglob("*"):
+        require(not platform_library(file.name), f"Platform libraries must stay in the cache: {file}")
+
+
+def sdk_locks(psidk):
+    """The lock of each compiler profile that links a platform, as the
+    installed SDK has it: what `psidk lock` writes in a project of that
+    profile."""
+    kit = Path(psidk).resolve().parent
+    units = sorted(kit.glob("profiles/*/ide/units/network/sdk/units.lock"))
+    require(len(units) == 1, f"Expected one units profile in the SDK at {kit}")
+    found = {"pside-cargo": kit / "ide/sdk/cargo.lock", "pside-units": units[0]}
+    require(set(found) == PLATFORM_PROFILES, "A profile that links a platform has no SDK lock")
+    locks = {}
+    for profile, path in found.items():
+        require(path.is_file() and not path.is_symlink() and path.stat().st_size <= 4096,
+                f"Missing SDK lock: {path}")
+        locks[profile] = path.read_bytes()
+        require(json.loads(locks[profile]).get("profile") == profile, f"Unexpected SDK lock: {path}")
+    return locks
+
+
+def selected_files(src, raw, sdk):
+    """What Psinet selects in each project that links a platform: its
+    platform, and the SDK that is installed. An app's own two locks say what
+    it is built with alone; the network names both for a build of its own."""
+    files = {}
+    for lock in platform_locks(src):
+        own = lock.with_name("pside.lock")
+        files[lock] = raw
+        files[own] = sdk[json.loads(own.read_bytes())["profile"]]
+    return files
 
 
 def starter_snapshot(root, selected=None):
     # Match PsiDE files.mjs: JS string ordering and compact UTF-8 JSON.
     files = {p.relative_to(root).as_posix(): sha256(p.read_bytes()).hexdigest()
              for p in root.rglob("*") if p.is_file()}
-    if selected is not None:
-        files["platform.lock"] = sha256(selected).hexdigest()
+    for name, data in (selected or {}).items():
+        files[name] = sha256(data).hexdigest()
     names = sorted(files, key=lambda key: key.encode("utf-16-be"))
     rows = [[name, files[name]] for name in names]
     data = json.dumps(rows, separators=(",", ":"), ensure_ascii=False).encode()
     return names, sha256(data).hexdigest()
 
 
-def starter_changes(src, raw):
+def starter_changes(src, selected):
     # Never leave a different offline snapshot under the original Git commit.
     changes = {}
     for lock in platform_locks(src):
-        if lock.is_file() and lock.read_bytes() == raw:
-            continue
         folder = lock.parent
+        staged = {path.name: data for path, data in selected.items() if path.parent == folder}
+        if all((folder/name).is_file() and (folder/name).read_bytes() == data for name, data in staged.items()):
+            continue
         parent = folder.parent
         if folder == src:
             continue
         if parent != src/"ui/examples":
             index = parent/(folder.name+".json")
             if not lock.exists() and index.is_file():
-                changes[index] = starter_snapshot(folder, raw)[0]
+                changes[index] = starter_snapshot(folder, staged)[0]
             continue
         index = parent/"index.json"
         if not index.is_file():
@@ -123,46 +170,49 @@ def starter_changes(src, raw):
         require(sorted(item["files"]) == sorted(files) and
                 item.get("source", {}).get("fingerprint") == before,
                 f"Stale starter catalog: {folder.name}")
-        files, after = starter_snapshot(folder, raw)
+        files, after = starter_snapshot(folder, staged)
         item["files"] = files
         item["source"] = {"fingerprint": after}
     return changes
 
 
-def stage_platform(src, dest, selection):
-    """Select Psinet's platform in a private copy. Never edit an app checkout."""
+def stage_platform(src, dest, selection, sdk):
+    """Select Psinet's platform and SDK in a private copy. Never edit an app checkout."""
     reject_embedded_platform(src)
     locks = list(platform_locks(src))
     if not locks:
         return src
-    pin = read_platform(selection)
-    raw = selection.read_bytes()
+    read_platform(selection)
     for lock in locks:
         if lock.exists():
-            require(read_platform(lock)["abi"] == pin["abi"], f"Incompatible platform ABI: {lock}")
-    if all(lock.is_file() and lock.read_bytes() == raw for lock in locks):
+            read_platform(lock)
+    selected = selected_files(src, selection.read_bytes(), sdk)
+    if all(path.is_file() and path.read_bytes() == data for path, data in selected.items()):
         return src
-    patches = starter_changes(src, raw)
+    patches = starter_changes(src, selected)
     shutil.copytree(src, dest)
     for index, body in patches.items():
         (dest / index.relative_to(src)).write_text(json.dumps(body, indent=2, ensure_ascii=False) + "\n")
-    for lock in locks:
-        (dest / lock.relative_to(src)).write_bytes(raw)
+    for path, data in selected.items():
+        (dest / path.relative_to(src)).write_bytes(data)
     return dest
 
 
-def check_platform_output(src, output, selection):
+def check_platform_output(src, output, selection, sdk):
     # Receipt replay uses the same selection, including the editor's nested
-    # Cargo examples, without relying on an SDK install or a populated cache.
+    # Cargo examples, without relying on a populated cache.
     reject_embedded_platform(output)
     locks = list(platform_locks(src))
     if not locks:
         return
-    selected = selection.read_bytes()
+    selected = selected_files(src, selection.read_bytes(), sdk)
     for lock in locks:
         built = output / lock.relative_to(src)
-        require(read_platform(built) == read_platform(selection) and built.read_bytes() == selected,
+        require(read_platform(built) == read_platform(selection) and built.read_bytes() == selected[lock],
                 f"Stale platform: {built}")
+        own = lock.with_name("pside.lock")
+        built = output / own.relative_to(src)
+        require(built.is_file() and built.read_bytes() == selected[own], f"Stale SDK lock: {built}")
     for index, body in starter_changes(src, selected).items():
         built = output / index.relative_to(src)
         require(json.loads(built.read_bytes()) == body, f"Stale hosted catalog: {built}")
@@ -328,7 +378,8 @@ def resolve(top, src, cache, dest, psidk, selection=None, platform_source=None):
         pool, output = Path(temp) / "pool", Path(temp) / "out"
         env = dict(os.environ)
         if selection is not None:
-            src = stage_platform(src, Path(temp) / "input", selection)
+            sdk = sdk_locks(psidk)
+            src = stage_platform(src, Path(temp) / "input", selection, sdk)
             guest = next(platform_locks(src), None)
             if guest is not None:
                 dependency_cache = Path(env.setdefault(
@@ -355,7 +406,7 @@ def resolve(top, src, cache, dest, psidk, selection=None, platform_source=None):
             audit_services(src, pool, targets, Path(temp))
         shutil.copytree(src, output)
         if selection is not None:
-            check_platform_output(src, output, selection)
+            check_platform_output(src, output, selection, sdk)
         output.rename(dest)
     return len(fresh)
 

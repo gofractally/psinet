@@ -25,6 +25,16 @@ class PlatformSelection(unittest.TestCase):
         self.cache = self.top/"platforms-v1"
         self.select(self.first)
         self.platform(self.first)
+        # The installed SDK, as far as the selector reads it: its program's
+        # place and the lock of each profile that links a platform.
+        self.kit = self.top/"kit"
+        self.sdk = {}
+        for profile, place in (("cargo", "ide/sdk/cargo.lock"),
+                               ("units", "profiles/"+"c"*64+"/ide/units/network/sdk/units.lock")):
+            lock = self.kit/place
+            lock.parent.mkdir(parents=True)
+            lock.write_text(json.dumps(dict(format=2, profile="pside-"+profile, sdk=profile[0]*64)))
+            self.sdk["pside-"+profile] = lock.read_bytes()
         self.project("", "units")
         env = patch.dict(os.environ, PSIDK_DEPENDENCY_CACHE=str(self.top))
         env.start()
@@ -41,7 +51,8 @@ class PlatformSelection(unittest.TestCase):
         folder = self.cache/pin["handle"]
         folder.mkdir(parents=True)
         # Presence tests only. psidk checks real binary hashes, ABI and CID.
-        for name in deps["PLATFORM_LIBS"] | {"abi.json"}:
+        for name in ("abi.json", "libpsibase-0123456789abcdef.rlib", "libpsibase_service-0123456789abcdef.rlib",
+                     "psibase_macros_derive-0123456789abcdef.wasm"):
             (folder/name).write_bytes(b"fixture")
         return folder
 
@@ -50,7 +61,10 @@ class PlatformSelection(unittest.TestCase):
 
     def resolve(self):
         return deps["resolve"](self.top, self.src, self.top/"providers",
-                               self.out, self.top/"no-compiler", self.selection)
+                               self.out, self.kit/"psidk", self.selection)
+
+    def check(self):
+        deps["check_platform_output"](self.src, self.out, self.selection, self.sdk)
 
     def test_stages_all_cargo_roots_without_embedding_libraries(self):
         nested = self.project("ui/examples/tickets", "cargo")
@@ -63,10 +77,20 @@ class PlatformSelection(unittest.TestCase):
                           "ui/templates/funding/platform.lock"})
         self.assertFalse((nested/"platform.lock").exists())
         self.assertFalse(list(self.out.rglob("*.rlib")))
-        deps["check_platform_output"](self.src, self.out, self.selection)
+        self.check()
+        # Each project that links a platform is given the installed SDK's
+        # lock of its profile. A project of another profile keeps its own.
+        self.assertEqual((self.out/"pside.lock").read_bytes(), self.sdk["pside-units"])
+        self.assertEqual((self.out/"ui/examples/tickets/pside.lock").read_bytes(), self.sdk["pside-cargo"])
+        self.assertEqual(json.loads((self.out/"ui/templates/help/pside.lock").read_text()), dict(profile="pside-web"))
+        self.assertEqual(json.loads((self.src/"pside.lock").read_text()), dict(profile="pside-units"))
+        (self.out/"pside.lock").write_text(json.dumps(dict(profile="pside-units")))
+        with self.assertRaisesRegex(ValueError, "Stale SDK lock"):
+            self.check()
+        (self.out/"pside.lock").write_bytes(self.sdk["pside-units"])
         (self.out/"ui/templates/funding/platform.lock").unlink()
         with self.assertRaisesRegex(ValueError, "Missing platform"):
-            deps["check_platform_output"](self.src, self.out, self.selection)
+            self.check()
 
     def test_switch_invalidates_receipt_and_preserves_app(self):
         for name in ("psinet.lock","tools/accounts.sh","tools/sdk-release.py","tools/app-deps.py","tools/check-rust-services.py","tools/app_package.py"):
@@ -81,7 +105,7 @@ class PlatformSelection(unittest.TestCase):
             self.select(self.next)
             self.assertNotEqual(before, recipe())
         with self.assertRaisesRegex(ValueError, "Stale platform"):
-            deps["check_platform_output"](self.src, self.out, self.selection)
+            self.check()
         self.platform(self.next)
         shutil.rmtree(self.out)
         self.resolve()
@@ -89,16 +113,29 @@ class PlatformSelection(unittest.TestCase):
         self.assertEqual(pg["read"](self.src/"platform.lock"), self.first)
 
     def test_incompatible_selection_and_embedded_library_refused(self):
+        # An app's own lock may name another platform and another compiler
+        # ABI: the network's selection replaces it in the copy. A lock that
+        # is no lock is still refused.
         lock = self.src/"platform.lock"
         lock.write_text(json.dumps(dict(self.first, abi="f"*64)))
-        with self.assertRaisesRegex(ValueError, "Incompatible platform"):
+        self.resolve()
+        self.assertEqual(pg["read"](self.out/"platform.lock"), self.first)
+        self.assertEqual(pg["read"](lock)["abi"], "f"*64)
+        shutil.rmtree(self.out)
+        lock.write_text(json.dumps(dict(self.first, abi="not an abi")))
+        with self.assertRaisesRegex(ValueError, "Invalid platform lock"):
             self.resolve()
         self.assertFalse(self.out.exists())
         lock.unlink()
-        (self.src/"libpsibase.rlib").write_bytes(b"local")
-        with self.assertRaisesRegex(ValueError, "stay in the cache"):
-            self.resolve()
-        self.assertFalse(self.out.exists())
+        for name in ("libpsibase.rlib", "libpsio-0123456789abcdef.rlib", "psio_macros-0123456789abcdef.wasm"):
+            (self.src/name).write_bytes(b"local")
+            with self.assertRaisesRegex(ValueError, "stay in the cache"):
+                self.resolve()
+            self.assertFalse(self.out.exists())
+            (self.src/name).unlink()
+        # A workspace's bookkeeping crate is no library of Psibase.
+        self.assertFalse(deps["platform_library"]("libpsibase_rust_workspace_hack-0123456789abcdef.rlib"))
+        self.assertFalse(deps["platform_library"]("libserde-0123456789abcdef.rlib"))
 
     def test_absent_cache_or_wrong_contents(self):
         self.select(self.next)
@@ -115,9 +152,13 @@ class PlatformSelection(unittest.TestCase):
             self.resolve()
         self.assertFalse(self.out.exists())
 
-    def starter(self):
+    def starter(self, pinned=True):
+        # A starter that names Psinet's platform and, unless told otherwise,
+        # the installed SDK: nothing of it is then replaced.
         folder = self.project("ui/examples/example", "cargo")
         shutil.copyfile(self.selection, folder/"platform.lock")
+        if pinned:
+            (folder/"pside.lock").write_bytes(self.sdk["pside-cargo"])
         files, digest = deps["starter_snapshot"](folder)
         entry = dict(folder="example", files=files, source=dict(repository="example",
                      commit="1"*40, fingerprint=digest))
@@ -144,7 +185,22 @@ class PlatformSelection(unittest.TestCase):
         self.assertEqual(pg["read"](folder/"platform.lock"), self.first)
         built.write_bytes(index.read_bytes())
         with self.assertRaisesRegex(ValueError, "Stale hosted catalog"):
-            deps["check_platform_output"](self.src, self.out, self.selection)
+            self.check()
+
+    def test_a_starter_of_another_sdk_is_reissued_for_the_installed_one(self):
+        folder, index = self.starter(pinned=False)
+        original = pg["read"](index)
+        self.resolve()
+        built = self.out/"ui/examples/index.json"
+        entry, = pg["read"](built)
+        names, digest = deps["starter_snapshot"](built.parent/"example")
+        self.assertEqual(entry["files"], names)
+        self.assertEqual(entry["source"], {"fingerprint": digest})
+        self.assertNotEqual(digest, original[0]["source"]["fingerprint"])
+        self.assertEqual((built.parent/"example/pside.lock").read_bytes(), self.sdk["pside-cargo"])
+        self.assertEqual(pg["read"](index), original)
+        self.assertEqual(pg["read"](folder/"pside.lock"), dict(profile="pside-cargo"))
+        self.check()
 
     def test_corrupt_starter_is_not_recertified(self):
         folder, _ = self.starter()

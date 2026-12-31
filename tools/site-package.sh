@@ -300,20 +300,32 @@ if [ "$account" = supervisor ]; then
     plugin=site/supervisor/supervisor.wasm
     [ -f "$staged/base/$plugin.br" ] || refuse "missing pinned broker"
 fi
+from_base() { # <member>: the base's own bytes of it are staged, if the base has it
+    if [ -f "$staged/base/$1.br" ]; then
+        mkdir -p "$(dirname "$staged/package/$1")" && node -e '
+            const fs = require("fs"), zlib = require("zlib");
+            fs.writeFileSync(process.argv[2], zlib.brotliDecompressSync(fs.readFileSync(process.argv[1])));
+        ' "$staged/base/$1.br" "$staged/package/$1" ||
+            refuse "node could not write the base's $1 back out of Brotli"
+        kept="$kept $1.br"
+    elif [ -f "$staged/base/$1" ]; then
+        mkdir -p "$(dirname "$staged/package/$1")" && cp "$staged/base/$1" "$staged/package/$1" ||
+            refuse "could not stage the base's $1"
+        kept="$kept $1"
+    else
+        return 1
+    fi
+}
 if [ "$account" = supervisor ] && [ -z "$as_the_pin" ]; then
     $run sh "$top/supervisor/build-broker.sh" "$pin" "$staged/package/$plugin" \
         "${PSINET_CARGO:-$(in_file PSINET_CARGO)}" || refuse "could not build the browser broker"
-elif [ -f "$staged/base/$plugin.br" ]; then
-    mkdir -p "$site/client" && node -e '
-        const fs = require("fs"), zlib = require("zlib");
-        fs.writeFileSync(process.argv[2], zlib.brotliDecompressSync(fs.readFileSync(process.argv[1])));
-    ' "$staged/base/$plugin.br" "$staged/package/$plugin" ||
-        refuse "node could not write the base's client plugin back out of Brotli"
-    kept="$kept $plugin.br"
-elif [ -f "$staged/base/$plugin" ]; then
-    mkdir -p "$site/client" && cp "$staged/base/$plugin" "$staged/package/$plugin" ||
-        refuse "could not stage the base's client plugin"
-    kept="$kept $plugin"
+else
+    from_base "$plugin" || :
+fi
+if [ "$account" = supervisor ]; then
+    # The host frame fetches this module to make a transaction. The pin
+    # builds it and no patch here touches it: the base's bytes are kept.
+    from_base site/supervisor/transaction-maker.wasm || refuse "missing pinned transaction maker"
 fi
 "$cargo_psibase" compress-site "$site" || refuse "the pin's cargo-psibase did not compress the site"
 # What was taken from the base's package is the base's bytes again.

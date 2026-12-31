@@ -12,10 +12,10 @@ build=$(CDPATH= cd -- "$2" && pwd -P)
 out=$(CDPATH= cd -- "$3" && pwd -P)
 case $4 in /*) packer=$4 ;; *) packer=$PWD/$4 ;; esac
 pin=$(awk -F'"' '/^commit = / {print $2; exit}' "$top/psibase.lock")
-tester=${PSIBASE_TESTER_EXECUTABLE:-"$top/out/target/$pin/rust-node/release/psitest-rs"}
+tester=${PSIBASE_TESTER_EXECUTABLE:-"$top/out/target/$pin/rust-node/release/psitestr"}
 deps=${PSINET_WASM_DEPS:-"$top/out/build/$pin/wasm/deps"}
 sdk=${WASI_SDK_PREFIX:?Set WASI_SDK_PREFIX to the SDK used for the platform wasm build}
-[ -x "$packer" ] && [ -x "$tester" ] || fail "prepare cargo-psibase and psitest-rs with tools/accounts.sh fuel"
+[ -x "$packer" ] && [ -x "$tester" ] || fail "prepare cargo-psibase and psitestr with tools/accounts.sh fuel"
 [ -f "$deps/lib/libCatch2.a" ] || fail "build the platform packages locally or set PSINET_WASM_DEPS to their wasm/deps directory"
 [ -f "$src/external/psio/CMakeLists.txt" ] || fail "missing pinned psio source"
 [ -f "$src/external/rapidjson/include/rapidjson/document.h" ] || fail "prepare the pinned rapidjson submodule"

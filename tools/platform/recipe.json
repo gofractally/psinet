@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "helpers": [
+    {"package": "unicode-ident", "version": "1.0.12", "crate": "unicode_ident", "edition": "2018", "kind": "rlib"},
+    {"package": "proc-macro2", "version": "1.0.107", "crate": "proc_macro2", "edition": "2021", "kind": "rlib", "cfg": ["feature=\"default\"", "feature=\"proc-macro\"", "feature=\"span-locations\"", "wrap_proc_macro", "span_locations", "proc_macro_span_location", "proc_macro_span_file"], "deps": ["unicode_ident"]},
+    {"package": "quote", "version": "1.0.47", "crate": "quote", "edition": "2021", "kind": "rlib", "cfg": ["feature=\"default\"", "feature=\"proc-macro\""], "deps": ["proc_macro2"]},
+    {"package": "syn", "version": "1.0.109", "crate": "syn", "edition": "2018", "kind": "rlib", "cfg": ["feature=\"clone-impls\"", "feature=\"default\"", "feature=\"derive\"", "feature=\"extra-traits\"", "feature=\"full\"", "feature=\"parsing\"", "feature=\"printing\"", "feature=\"proc-macro\"", "feature=\"quote\"", "feature=\"visit\"", "feature=\"visit-mut\"", "syn_disable_nightly_tests"], "deps": ["proc_macro2", "quote", "unicode_ident"], "replace": {"from": "any(target_os = \"unknown\", target_os = \"wasi\")", "to": "target_os = \"unknown\"", "count": 8}},
+    {"package": "syn", "version": "2.0.119", "crate": "syn", "edition": "2021", "kind": "rlib", "cfg": ["feature=\"clone-impls\"", "feature=\"default\"", "feature=\"derive\"", "feature=\"extra-traits\"", "feature=\"fold\"", "feature=\"full\"", "feature=\"parsing\"", "feature=\"printing\"", "feature=\"proc-macro\"", "feature=\"visit\"", "feature=\"visit-mut\""], "deps": ["proc_macro2", "quote", "unicode_ident"]},
+    {"package": "ident_case", "version": "1.0.1", "crate": "ident_case", "edition": "2015", "kind": "rlib"},
+    {"package": "strsim", "version": "0.10.0", "crate": "strsim", "edition": "2015", "kind": "rlib"},
+    {"package": "strsim", "version": "0.11.1", "crate": "strsim", "edition": "2015", "kind": "rlib"},
+    {"package": "darling_core", "version": "0.14.4", "crate": "darling_core", "edition": "2018", "kind": "rlib", "cfg": ["feature=\"strsim\"", "feature=\"suggestions\""], "deps": ["fnv", "ident_case", "proc_macro2", "quote", "strsim@0.10.0", "syn@1.0.109"]},
+    {"package": "darling_macro", "version": "0.14.4", "crate": "darling_macro", "edition": "2018", "kind": "proc-macro", "deps": ["darling_core@0.14.4", "quote", "syn@1.0.109"]},
+    {"package": "darling", "version": "0.14.4", "crate": "darling", "edition": "2018", "kind": "rlib", "cfg": ["feature=\"default\"", "feature=\"suggestions\""], "deps": ["darling_core@0.14.4", "darling_macro@0.14.4"]},
+    {"package": "darling_core", "version": "0.20.10", "crate": "darling_core", "edition": "2021", "kind": "rlib", "cfg": ["feature=\"strsim\"", "feature=\"suggestions\""], "deps": ["fnv", "ident_case", "proc_macro2", "quote", "strsim@0.11.1", "syn@2.0.119"]},
+    {"package": "darling_macro", "version": "0.20.10", "crate": "darling_macro", "edition": "2021", "kind": "proc-macro", "deps": ["darling_core@0.20.10", "quote", "syn@2.0.119"]},
+    {"package": "darling", "version": "0.20.10", "crate": "darling", "edition": "2021", "kind": "rlib", "cfg": ["feature=\"default\"", "feature=\"suggestions\""], "deps": ["darling_core@0.20.10", "darling_macro@0.20.10"]},
+    {"package": "proc-macro-error", "version": "1.0.4", "crate": "proc_macro_error", "edition": "2018", "kind": "rlib", "cfg": ["feature=\"default\"", "feature=\"syn\"", "feature=\"syn-error\"", "use_fallback"], "deps": ["proc_macro2", "proc_macro_error_attr", "quote", "syn@1.0.109"]},
+    {"package": "ansi_term", "version": "0.12.1", "crate": "ansi_term", "edition": "2015", "kind": "rlib"},
+    {"package": "dissimilar", "version": "1.0.9", "crate": "dissimilar", "edition": "2018", "kind": "rlib"},
+    {"package": "colored-diff", "version": "0.2.3", "crate": "colored_diff", "edition": "2015", "kind": "rlib", "deps": ["ansi_term", "dissimilar", "itertools"]}
+  ],
+  "libraries": [
+    {"package": "psibase_names", "crate": "psibase_names", "kind": "rlib", "source": "psibase", "root": "rust/psibase_names", "opt": "1", "units": 32, "deps": ["psibase_rust_workspace_hack"]},
+    {"package": "psio-macros", "crate": "psio_macros", "kind": "proc-macro", "source": "psio", "root": "rust/psio-macros", "opt": "s", "units": 1, "deps": ["proc_macro2", "quote", "syn@1.0.109"]},
+    {"package": "psio", "crate": "psio", "kind": "rlib", "source": "psio", "root": "rust/psio", "cfg": ["feature=\"async-graphql\"", "feature=\"chrono\"", "feature=\"default\"", "feature=\"pjson\""], "opt": "s", "units": 1, "deps": ["async_graphql", "chrono", "paste", "psio_macros", "ryu", "serde", "serde_json", "xxhash_rust"]},
+    {"package": "psibase-macros-lib", "crate": "psibase_macros_lib", "kind": "rlib", "source": "psibase", "root": "rust/psibase_macros/psibase-macros-lib", "opt": "s", "units": 1, "deps": ["colored_diff", "darling@0.20.10", "indexmap", "proc_macro2", "syn@2.0.119", "quote", "proc_macro_error", "psibase_rust_workspace_hack"], "inside": true},
+    {"package": "psibase-macros-derive", "crate": "psibase_macros_derive", "kind": "proc-macro", "source": "psibase", "root": "rust/psibase_macros/psibase-macros-derive", "opt": "s", "units": 1, "deps": ["darling@0.14.4", "proc_macro_error", "proc_macro2", "psibase_names", "psio", "quote", "syn@1.0.109", "toml", "psibase_macros_lib", "psibase_rust_workspace_hack"]},
+    {"package": "psibase_macros", "crate": "psibase_macros", "kind": "rlib", "source": "psibase", "root": "rust/psibase_macros", "opt": "s", "units": 1, "deps": ["psibase_macros_derive", "psibase_rust_workspace_hack"]},
+    {"package": "psibase_code", "crate": "psibase_code", "kind": "rlib", "source": "psibase", "root": "rust/psibase_code", "opt": "1", "units": 32, "deps": ["brotli", "brotli_decompressor"]},
+    {"package": "psibase_checker_list", "crate": "psibase_checker_list", "kind": "rlib", "source": "psibase", "root": "rust/psibase_checker_list", "opt": "1", "units": 32},
+    {"package": "psibase", "crate": "psibase", "kind": "rlib", "source": "psibase", "root": "rust/psibase", "cfg": ["psibase_sdk", "psibase_sdk_tester"], "opt": "1", "units": 64, "trees": ["rust/psibase_names", "packages/user/Ipfs/core"], "deps": ["anyhow", "async_graphql", "async_trait", "brotli", "chrono", "const_format", "custom_error", "der", "flate2", "form_urlencoded", "futures", "getrandom=libgetrandom-80a08a03a6bc9ba2.rlib", "include_dir", "indexmap", "indoc", "lazy_static", "mime_guess", "p256", "paste", "pem", "percent_encoding", "psibase_checker_list", "psibase_code", "psibase_macros", "psibase_names", "psibase_rust_workspace_hack", "psio", "rand_core", "regex", "ripemd", "scopeguard", "sec1", "serde", "serde_aux", "serde_json", "sha2", "spki", "toml", "url", "varisat", "zip"]},
+    {"package": "psibase_service", "crate": "psibase_service", "kind": "rlib", "source": "psibase", "root": "rust/psibase_service", "opt": "1", "units": 32, "deps": ["psibase", "psibase_rust_workspace_hack"]},
+    {"package": "psio-pql-macros", "crate": "psio_pql_macros", "kind": "proc-macro", "source": "psio", "root": "rust/psio-pql-macros", "opt": "s", "units": 1, "deps": ["psio", "proc_macro2", "quote", "syn@1.0.109"]},
+    {"package": "psibase_client_plugin", "crate": "psibase_client_plugin", "kind": "rlib", "source": "psibase", "root": "rust/psibase_client_plugin", "cfg": ["feature=\"view\""], "opt": "1", "units": 32, "trees": ["rust/psibase_names"], "patch": "plugin-host.patch", "deps": ["paste", "psio", "ratatui"]}
+  ]
+}

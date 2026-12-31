@@ -82,7 +82,7 @@ for part in programs packages; do
     [ -n "$line" ] || whole=0
     if [ "$part" = programs ] && [ -n "$line" ]; then
         lacks=
-        for program in rust/rust-node-target/release/psinode-rs rust/release/psibase \
+        for program in rust/rust-node-target/release/psinoder rust/release/psibase \
                 rust/release/psicl; do
             awk -v f="$program" '$1 == "sha256" && $3 == f { found = 1 }
                 END { exit !found }' "$manifest" || lacks="$lacks ${program##*/}"

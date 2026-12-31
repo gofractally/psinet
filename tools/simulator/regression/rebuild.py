@@ -40,7 +40,7 @@ def run():
         cli.add_argument("--" + opt, type=Path, help="checkout at the pinned revision")
     cli.add_argument("--cache", type=Path, required=True, help="trusted Psinet pin cache")
     cli.add_argument("--cargo-psibase", type=Path, required=True)
-    cli.add_argument("--psitest", type=Path, required=True, help="psitest-rs from the same build")
+    cli.add_argument("--psitest", type=Path, required=True, help="psitestr from the same build")
     cli.add_argument("-j", "--jobs", type=int, default=2)
     args = cli.parse_args()
     work, net, cache = args.output.resolve(), args.psinet.resolve(), args.cache.resolve()

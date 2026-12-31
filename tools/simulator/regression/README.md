@@ -28,7 +28,7 @@ python3 tools/simulator/regression/rebuild.py "$CHECK_DIR" \
   --cache "$PWD/out/cache/$pin" \
   --psio "$PWD/out/src/$pin/external/psio" \
   --cargo-psibase "$build/rust/release/cargo-psibase" \
-  --psitest "$build/rust/rust-node-target/release/psitest-rs"
+  --psitest "$build/rust/rust-node-target/release/psitestr"
 ```
 
 Use `--psinet`, `--psibase`, `--relay` or `--bridge` to point at separate checkouts. The script checks the Psinet pin, both app revisions from formula.toml, the psio revision from Psibase's kit.toml and the trusted local cache manifest, package index and verifier flags. Supply the native tools from the same pin build. A cache manifest records a local build and must come from a trusted source.

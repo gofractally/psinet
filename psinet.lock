@@ -16,62 +16,185 @@
 #   unpack  (an archive that is unpacked) the folder under out/ it is
 #           unpacked into, which holds nothing else
 
-# PsiSDK 0.3.0-preview.7ded93d. The compiler, four offline packs and separate
-# platform.lock must agree. Handles identify the exact Files objects.
-# The bootstrap fetcher verifies byte counts and SHA-256 before use.
+# PsiSDK 0.4.0-local.1. LOCAL, NOT PUBLISHED: no release has this name, so the
+# addresses below answer nothing yet. The program was built on one machine
+# from the SDK's working branch and the four packs were cut there; they are
+# put in out/fetched/ by hand, and tools/fetch.sh checks each against the
+# byte count and sha256 here as it does a downloaded file. A published
+# release replaces these tables, with a program for each machine kind.
+#
+# This SDK holds no library of Psibase. platform.lock names the platform
+# that supplies them, and tools/platform builds it from the pin.
 
 [[file]]
-name = "psidk-0.3.0-preview.7ded93d-macos-arm64.tar.gz"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.3.0-preview.7ded93d/psidk-macos-arm64.tar.gz"
-handle = "bafybeidzhu6nxnfpiyv7qvsxv4ezuwlgc2yuhw2n63fn2npifqih6ce5ee"
-sha256 = "d34355221f473930a2a38e8a6cd15bf4986497c190632817391752cd92254b81"
-bytes = 23392816
+name = "psidk-0.4.0-local.1-macos-arm64.tar.gz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.1/psidk-macos-arm64.tar.gz"
+sha256 = "68391c763259279a75f3d7c2a5ccf9ffac6f635204835eeb6f998ff4c63ab569"
+bytes = 26559923
 host = "macos-arm64"
-unpack = "sdk/psidk-0.3.0-preview.7ded93d-macos-arm64"
+unpack = "sdk/psidk-0.4.0-local.1-macos-arm64"
+
+# No program of this SDK is made for Linux yet. Until an entry for a machine
+# kind is here, tools/accounts.sh and tools/playground.py refuse that machine
+# by name.
 
 [[file]]
-name = "psidk-0.3.0-preview.7ded93d-linux-x86_64.tar.gz"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.3.0-preview.7ded93d/psidk-linux-x86_64.tar.gz"
-handle = "bafybeiburfm47iahheutvr4evjnudagymxtlnorvgle5epa5i3jklre43y"
-sha256 = "af31903aee0d794b38b8424f05f4c59b5441f2aa8d3cb62114a1acd31e46de62"
-bytes = 27268128
-host = "linux-x86_64"
-unpack = "sdk/psidk-0.3.0-preview.7ded93d-linux-x86_64"
-
-# No program of this release is made for Linux on ARM64 yet. Until an entry
-# for it is here (host = "linux-arm64"), tools/accounts.sh and
-# tools/playground.py refuse that machine by name.
-
-[[file]]
-name = "psisdk-packs-0.3.0-preview.7ded93d/psisdk-common.tar.xz"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.3.0-preview.7ded93d/psisdk-common.tar.xz"
-handle = "bafybeidgywxy4f5zwhptduywze5fmgmvrmpdm6wm5n6yzz7oefflcuw26m"
-sha256 = "2e94c948beef8143413b74b53e0ca57748db2adf57a2f8b8f5f7ff4c09fc5240"
-bytes = 9629256
+name = "psisdk-packs-0.4.0-local.1/psisdk-common.tar.xz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.1/psisdk-common.tar.xz"
+sha256 = "eaf87f2afb6207157a34939d46d1ac24e230abc70c87164fa4588e565d62f6a0"
+bytes = 9631536
 host = "any"
 
 [[file]]
-name = "psisdk-packs-0.3.0-preview.7ded93d/psisdk-rust.tar.xz"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.3.0-preview.7ded93d/psisdk-rust.tar.xz"
-handle = "bafybeig7shliofxtg5uvfwknpfca6wnhhxf7eq6mj644soiqjlk2fgtw2a"
-sha256 = "6dc219922f8a2c4153afc3f2f3141da5a3f817673a2238320f560e5fb141b1eb"
-bytes = 104395412
+name = "psisdk-packs-0.4.0-local.1/psisdk-rust.tar.xz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.1/psisdk-rust.tar.xz"
+sha256 = "c47f5fd3fde21e639b062386caefe67183a4ca7dd9103f85826d783deefa7088"
+bytes = 95376964
 host = "any"
 
 [[file]]
-name = "psisdk-packs-0.3.0-preview.7ded93d/psidk-units.tar.xz"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.3.0-preview.7ded93d/psidk-units.tar.xz"
-handle = "bafybeiecsqmugkpoe4zjznposfbyma5rvlfewxtuwejjs7y4k3rcfxm53q"
-sha256 = "0c9baf76e3463f837fad9eec9f2c922fafa2b3f41b0271a46eb65a5897d0ba60"
-bytes = 24539044
+name = "psisdk-packs-0.4.0-local.1/psidk-units.tar.xz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.1/psidk-units.tar.xz"
+sha256 = "38bb0629b0c9480bb54e65143be8d178ed99b10d18c7530819a09560f4720fbf"
+bytes = 24537992
 host = "any"
 
 [[file]]
-name = "psisdk-packs-0.3.0-preview.7ded93d/psisdk-cpp.tar.xz"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.3.0-preview.7ded93d/psisdk-cpp.tar.xz"
-handle = "bafybeihg7wk2hnk3hcfjpdcsxaa4zlgbehstesaqu5qtpoiimb6yxmfqu4"
+name = "psisdk-packs-0.4.0-local.1/psisdk-cpp.tar.xz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.1/psisdk-cpp.tar.xz"
 sha256 = "7cdd19033573004859cd33ef0610a2a75bc7d032b46cb3d523b001a47851272f"
 bytes = 46874212
+host = "any"
+
+# The outside crates Psibase's macro modules are made of, as the pin's
+# rust/Cargo.lock names them. The SDK holds no copy of them as libraries:
+# tools/platform/build.mjs compiles them, and holds each archive to the pin's
+# lock as well as to the sha256 here.
+
+[[file]]
+name = "crates/unicode-ident-1.0.12.crate"
+url = "https://static.crates.io/crates/unicode-ident/unicode-ident-1.0.12.crate"
+sha256 = "3354b9ac3fae1ff6755cb6db53683adb661634f67557942dea4facebec0fee4b"
+bytes = 42168
+host = "any"
+
+[[file]]
+name = "crates/proc-macro2-1.0.107.crate"
+url = "https://static.crates.io/crates/proc-macro2/proc-macro2-1.0.107.crate"
+sha256 = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
+bytes = 59588
+host = "any"
+
+[[file]]
+name = "crates/quote-1.0.47.crate"
+url = "https://static.crates.io/crates/quote/quote-1.0.47.crate"
+sha256 = "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001"
+bytes = 31622
+host = "any"
+
+[[file]]
+name = "crates/syn-1.0.109.crate"
+url = "https://static.crates.io/crates/syn/syn-1.0.109.crate"
+sha256 = "72b64191b275b66ffe2469e8af2c1cfe3bafa67b529ead792a6d0160888b4237"
+bytes = 237611
+host = "any"
+
+[[file]]
+name = "crates/syn-2.0.119.crate"
+url = "https://static.crates.io/crates/syn/syn-2.0.119.crate"
+sha256 = "872831b642d1a07999a962a351ed35b955ea2cfc8f3862091e2a240a84f17297"
+bytes = 307407
+host = "any"
+
+[[file]]
+name = "crates/ident_case-1.0.1.crate"
+url = "https://static.crates.io/crates/ident_case/ident_case-1.0.1.crate"
+sha256 = "b9e0384b61958566e926dc50660321d12159025e767c18e043daf26b70104c39"
+bytes = 3492
+host = "any"
+
+[[file]]
+name = "crates/strsim-0.10.0.crate"
+url = "https://static.crates.io/crates/strsim/strsim-0.10.0.crate"
+sha256 = "73473c0e59e6d5812c5dfe2a064a6444949f089e20eec9a2e5506596494e4623"
+bytes = 11355
+host = "any"
+
+[[file]]
+name = "crates/strsim-0.11.1.crate"
+url = "https://static.crates.io/crates/strsim/strsim-0.11.1.crate"
+sha256 = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
+bytes = 14266
+host = "any"
+
+[[file]]
+name = "crates/darling_core-0.14.4.crate"
+url = "https://static.crates.io/crates/darling_core/darling_core-0.14.4.crate"
+sha256 = "109c1ca6e6b7f82cc233a97004ea8ed7ca123a9af07a8230878fcfda9b158bf0"
+bytes = 57485
+host = "any"
+
+[[file]]
+name = "crates/darling_macro-0.14.4.crate"
+url = "https://static.crates.io/crates/darling_macro/darling_macro-0.14.4.crate"
+sha256 = "a4aab4dbc9f7611d8b55048a3a16d2d010c2c8334e46304b40ac1cc14bf3b48e"
+bytes = 1896
+host = "any"
+
+[[file]]
+name = "crates/darling-0.14.4.crate"
+url = "https://static.crates.io/crates/darling/darling-0.14.4.crate"
+sha256 = "7b750cb3417fd1b327431a470f388520309479ab0bf5e323505daf0290cd3850"
+bytes = 25168
+host = "any"
+
+[[file]]
+name = "crates/darling_core-0.20.10.crate"
+url = "https://static.crates.io/crates/darling_core/darling_core-0.20.10.crate"
+sha256 = "95133861a8032aaea082871032f5815eb9e98cef03fa916ab4500513994df9e5"
+bytes = 65015
+host = "any"
+
+[[file]]
+name = "crates/darling_macro-0.20.10.crate"
+url = "https://static.crates.io/crates/darling_macro/darling_macro-0.20.10.crate"
+sha256 = "d336a2a514f6ccccaa3e09b02d41d35330c07ddf03a62165fcec10bb561c7806"
+bytes = 1874
+host = "any"
+
+[[file]]
+name = "crates/darling-0.20.10.crate"
+url = "https://static.crates.io/crates/darling/darling-0.20.10.crate"
+sha256 = "6f63b86c8a8826a49b8c21f08a2d07338eec8d900540f8630dc76284be802989"
+bytes = 32031
+host = "any"
+
+[[file]]
+name = "crates/proc-macro-error-1.0.4.crate"
+url = "https://static.crates.io/crates/proc-macro-error/proc-macro-error-1.0.4.crate"
+sha256 = "da25490ff9892aab3fcf7c36f08cfb902dd3e71ca0f9f9517bea02a73a5ce38c"
+bytes = 25293
+host = "any"
+
+[[file]]
+name = "crates/ansi_term-0.12.1.crate"
+url = "https://static.crates.io/crates/ansi_term/ansi_term-0.12.1.crate"
+sha256 = "d52a9bb7ec0cf484c551830a7ce27bd20d67eac647e1befb56b0be4ee39a55d2"
+bytes = 24838
+host = "any"
+
+[[file]]
+name = "crates/dissimilar-1.0.9.crate"
+url = "https://static.crates.io/crates/dissimilar/dissimilar-1.0.9.crate"
+sha256 = "59f8e79d1fbf76bdfbde321e902714bf6c49df88a7dda6fc682fc2979226962d"
+bytes = 27652
+host = "any"
+
+[[file]]
+name = "crates/colored-diff-0.2.3.crate"
+url = "https://static.crates.io/crates/colored-diff/colored-diff-0.2.3.crate"
+sha256 = "410208eb08c3f3ad44b95b51c4fc0d5993cbcc9dd39cfadb4214b9115a97dcb5"
+bytes = 6111
 host = "any"
 
 # Use the same WASI compiler as the pinned Psibase CI build.

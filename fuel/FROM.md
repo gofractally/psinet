@@ -34,7 +34,14 @@ is and what bringing it across takes.
   copy told below is the source of that pin as much as of the commit its
   own section names. Run again at that pin: the three lock checks, the
   plugin's 46 tests and the view's 19.
-- **The pin now:** `6ee5b2310563b0068f1a139cd0c7900dbaed85e9` (29 Dec
+- **The pin now:** `da4c197db42a27cc68e88536cc6e766a7aad9a1f` (30 Dec
+  2026). Between `6ee5b23105` and it `packages/system/VirtualServer`
+  differs in two files (`git -C psibase diff --stat 6ee5b23105 da4c197db4
+  -- packages/system/VirtualServer`): one that is copied,
+  `service/src/tables/user_settings.rs`, where a comment names the node
+  program by its new name, `psinoder`; and one that is not, `ui/DEMO.md`.
+  The comment was brought across; the service's code is the same.
+- **The pin of 29 Dec:** `6ee5b2310563b0068f1a139cd0c7900dbaed85e9` (29 Dec
   2026). Its VirtualServer service is Set 18's (`git -C psibase diff --stat
   7c5cb13a14 6ee5b23105 -- packages/system/VirtualServer/service` prints
   nothing), so a reserve pays for a transaction's bytes there as it does

@@ -197,7 +197,7 @@ project=$staged/$source
 target=$top/out/target/$pin
 app_build=$target/app-build/release/app-build
 cargo_psibase=$target/rust/release/cargo-psibase
-tester=$target/rust-node/release/psitest-rs
+tester=$target/rust-node/release/psitestr
 tool=$top/out/cache/$pin/rust/release/psibase
 for program in "$app_build" "$cargo_psibase" "$tester" "$tool"; do
     [ -x "$program" ] || refuse "there is no $program." \

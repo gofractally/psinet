@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Stage a native Cargo workspace with the app's locked libraries and Psinet platform."""
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -29,12 +28,9 @@ def snapshot(repo, revision, dest, *paths):
 def platform(base, psio, app, dest):
     selection = DEPS["read_platform"](app / "platform.lock")
     require(selection == DEPS["read_platform"](TOP / "platform.lock"), "App platform differs from Psinet")
-    profiles = (json.loads(path.read_bytes()) for path in (TOP / "tools/platform/profiles").glob("*.json"))
-    matched = [p for p in profiles if p["handle"] == selection["handle"]]
-    require(len(matched) == 1, "Expected one matching platform profile")
-    profile = matched[0]
+    # The platform is of the pin: tools/platform/build.mjs makes it from that
+    # commit, and holds what it makes to platform.lock.
     pin = tomllib.loads((TOP / "psibase.lock").read_text())["pin"]["commit"]
-    require(pin == profile["psibase"], "Native and guest Psibase pins differ")
     snapshot(base, pin, dest, "rust", "packages", "doc", "libraries", "native")
     kit = tomllib.loads((dest / "libraries/psibase/kit.toml").read_text())
     snapshot(psio, kit["psio"]["commit"], dest / "external/psio", "rust")
@@ -43,19 +39,26 @@ def platform(base, psio, app, dest):
     # guest projection. The verified CID libraries supply the action wrappers.
     for name in ("mod.rs", "tokens.rs"):
         path = "rust/psibase/src/services/" + name
-        text = (dest / path).read_text()
-        if name == "mod.rs":
-            for module in ("nft", "invite"):
-                text = text.replace(f"#[allow(non_snake_case)]\npub mod {module};\n", "")
-        else:
-            for start, end in [("/// WHAT A TOKEN IS CALLED", "/// A token's whole name"),
-                               ('#[crate::service(name = "tokens"', "// THE NAMED VALUES OF THE QUERY SCHEMA")]:
-                pos = text.index(start)
-                text = text[:pos] + text[text.index(end, pos):]
-        data = text.encode()
-        require(hashlib.sha256(data).hexdigest() == profile["patchedSha256"][path],
-                f"Platform source mismatch in {path}")
-        (dest / path).write_bytes(data)
+        (dest / path).write_text(projected(name, (dest / path).read_text()))
+
+
+def projected(name, text):
+    """One service source file with the declarations the guest platform lacks removed.
+
+    The guest build drops them by Psibase's own switch (--cfg psibase_sdk). A
+    native build has no switch set, so what the switch marks goes as text."""
+    mark = "#[cfg(not(psibase_sdk))]\n"
+    if name == "mod.rs":
+        cut = mark + "#[allow(non_snake_case)]\npub mod nft;\n"
+        require(text.count(cut) == 1, "Expected the NFT module under the SDK switch")
+        return text.replace(cut, "")
+    for start, end in [(mark + "/// WHAT A TOKEN IS CALLED", "/// A token's whole name"),
+                       (mark + '#[crate::service(name = "tokens"', "// THE NAMED VALUES OF THE QUERY SCHEMA")]:
+        require(text.count(start) == 1, "Expected the Tokens actions under the SDK switch")
+        pos = text.index(start)
+        text = text[:pos] + text[text.index(end, pos):]
+    require("psibase_sdk" not in text, "Tokens names the SDK switch outside its actions")
+    return text
 
 
 def libraries(app, scratch, psidk, source=None):

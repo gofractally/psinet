@@ -1,7 +1,7 @@
 [submodule "psibase"]
 	path = psibase
 	url = https://github.com/gofractally/psibase.git
-	branch = bytemaster/next
+	branch = bytemaster/head
 [submodule "apps/devstore"]
 	path = apps/devstore
 	url = https://github.com/gofractally/devstore.git

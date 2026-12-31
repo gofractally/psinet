@@ -20,11 +20,11 @@
 # is where psibase's boot script looks):
 #
 #   out/cache/<pinned commit>/         or   out/cache/edited/
-#       rust/rust-node-target/release/psinode-rs    the node program
+#       rust/rust-node-target/release/psinoder    the node program
 #       rust/release/psibase                        the `psibase` tool
 #       rust/release/psicl                          the terminal client
-#       rust/rust-node-target/release/psinode-rs-create-snapshot
-#       rust/rust-node-target/release/psinode-rs-load-snapshot
+#       rust/rust-node-target/release/psinoder-create-snapshot
+#       rust/rust-node-target/release/psinoder-load-snapshot
 #                                                   the two image programs
 #       share/psibase/packages/index.json           the package index, and
 #       share/psibase/packages/*.psi                each package it names
@@ -71,14 +71,14 @@
 #
 # THE PROGRAMS are built with cargo, with the lock files of the tree
 # (--locked):
-#   psinode-rs   the node program: the package psinode of the workspace
+#   psinoder   the node program: the package psinode of the workspace
 #                rust/node, as psibase installs it (without the feature
 #                psinode/crash-points, by which psibase's own tests make a
 #                node fail at a chosen place)
 #   psibase      the command-line tool that boots a chain and installs
 #                packages, of the workspace rust/
 #   psicl        the terminal client, of the same workspace
-#   psinode-rs-create-snapshot, psinode-rs-load-snapshot
+#   psinoder-create-snapshot, psinoder-load-snapshot
 #                the two image programs, of the node's own package (psinode):
 #                one writes the newest signed state of a chain's database to
 #                a file, the other makes a database from such a file
@@ -113,10 +113,10 @@
 # A MACHINE THAT IS NOT TO COMPILE THE PROGRAMS takes them from a build
 # somebody made for the same kind of machine, on this one or on another:
 # --programs-from <folder> <commit>. The folder is laid out as a cache is
-# (rust/rust-node-target/release/psinode-rs, rust/release/psibase, ...) or
+# (rust/rust-node-target/release/psinoder, rust/release/psibase, ...) or
 # holds the programs in bin/; <commit> is the commit of psibase the caller
 # says that build was made at. The two a boot cannot do without,
-# psinode-rs and psibase, must be there. EACH OF THE OTHER THREE (the
+# psinoder and psibase, must be there. EACH OF THE OTHER THREE (the
 # terminal client and the two image programs) IS TAKEN WHERE THE FOLDER
 # HAS IT; one it lacks is named, `build.sh programs` builds it later, and
 # until then a boot does not ask its third question (no terminal client)
@@ -384,10 +384,10 @@ part_folder() { case $1 in programs) echo rust ;; packages) echo share ;; esac; 
 part_sums() { # <part>: the manifest's sha256 lines of the part
     awk -v d="$(part_folder "$1")/" '$1 == "sha256" && index($3, d) == 1' "$manifest"
 }
-program_names="psinode-rs psibase psicl psinode-rs-create-snapshot psinode-rs-load-snapshot"
+program_names="psinoder psibase psicl psinoder-create-snapshot psinoder-load-snapshot"
 program_place() { # <program>: its place in the cache
     case $1 in
-        psinode-rs*) echo "rust/rust-node-target/release/$1" ;;
+        psinoder*) echo "rust/rust-node-target/release/$1" ;;
         *) echo "rust/release/$1" ;;
     esac
 }
@@ -689,7 +689,7 @@ fetch_submodules() {
 
 build_program() { # <program>: cargo leaves it in the target folder; its path is said
     case $1 in
-        psinode-rs*)
+        psinoder*)
             (cd "$src" && $cargo build -r --locked --manifest-path rust/node/Cargo.toml \
                 --target-dir "$target/rust-node" -p psinode --bin "$1") || return 1
             built=$target/rust-node/release/$1 ;;
@@ -742,7 +742,7 @@ programs() {
 # The programs, TAKEN from a build made elsewhere at a commit the caller
 # names: the two a boot needs, and each of the others the folder has. The
 # top of this file says what is checked and what is the caller's word.
-needed_names="psinode-rs psibase"
+needed_names="psinoder psibase"
 their_place() { # <program>: where the folder $from_dir has it, or nothing
     for their_one in "$(program_place "$1")" "bin/$1"; do
         if [ -f "$from_dir/$their_one" ] && [ -x "$from_dir/$their_one" ]; then

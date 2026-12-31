@@ -160,41 +160,6 @@ esac
             else:
                 self.assertFalse((top/"closed.log").exists())
 
-    def test_guest_inputs(self):
-        module = entry("Darwin", "arm64")
-        # The list is the recipe's own: what prepare-guest.mjs reads of Psibase.
-        text = (TOOLS/"platform/tools/prepare-guest.mjs").read_text()
-        roots = json.loads(re.search(r"const roots = (\[[^\]]+\]);", text)[1])
-        self.assertIn('...roots, "rust/Cargo.toml", "rust/Cargo.lock")', text)
-        self.assertEqual(list(module["GUEST_INPUTS"]), roots + ["rust/Cargo.toml", "rust/Cargo.lock"])
-        # A commit that leaves them alone has the same ids. One that
-        # changes a file of the guest does not.
-        with tempfile.TemporaryDirectory() as tmp:
-            repo = Path(tmp).resolve()/"psibase"
-            for path in module["GUEST_INPUTS"]:
-                file = repo/path if path.endswith((".toml", ".lock")) else repo/path/"src/lib.rs"
-                file.parent.mkdir(parents=True, exist_ok=True)
-                file.write_text(path + "\n")
-            env = dict(HOME=tmp, PATH=os.environ["PATH"], GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
-            def git(*args):
-                return subprocess.check_output(
-                    ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", *args],
-                    cwd=repo, env=env, text=True).strip()
-            def commit(path, text):
-                (repo/path).parent.mkdir(parents=True, exist_ok=True)
-                (repo/path).write_text(text)
-                git("add", "-A")
-                git("commit", "-qm", path)
-                return git("rev-parse", "HEAD")
-            git("init", "-q")
-            first = commit("doc/a.md", "a\n")
-            elsewhere = commit("packages/user/Tokens/src/lib.rs", "b\n")
-            guest = commit("rust/psibase/src/lib.rs", "c\n")
-            inputs = module["guest_inputs"]
-            with patch.dict(inputs.__globals__, ROOT=repo.parent):
-                self.assertEqual(inputs(first), inputs(elsewhere))
-                self.assertNotEqual(inputs(first), inputs(guest))
-
     def test_linux_launcher(self):
         self.build("Linux", "x86_64")
 

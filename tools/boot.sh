@@ -275,7 +275,7 @@ done
 in_manifest() { # <program's place>: the manifest lists it
     awk -v f="$1" '$1 == "sha256" && $3 == f { found = 1 } END { exit !found }' "$manifest"
 }
-for program in rust/rust-node-target/release/psinode-rs rust/release/psibase; do
+for program in rust/rust-node-target/release/psinoder rust/release/psibase; do
     in_manifest "$program" ||
         refuse "the cache lacks the program $program. First: $build programs"
 done

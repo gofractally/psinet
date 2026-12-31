@@ -109,11 +109,11 @@ The cache is one folder for each pinned commit, laid out as psibase's own build 
 
 ```
 out/cache/<pinned commit>/
-    rust/rust-node-target/release/psinode-rs    the node program
+    rust/rust-node-target/release/psinoder    the node program
     rust/release/psibase                        the psibase command-line tool
     rust/release/psicl                          the terminal client
-    rust/rust-node-target/release/psinode-rs-create-snapshot
-    rust/rust-node-target/release/psinode-rs-load-snapshot
+    rust/rust-node-target/release/psinoder-create-snapshot
+    rust/rust-node-target/release/psinoder-load-snapshot
                                                 the two image programs
     share/psibase/packages/index.json           the package index
     share/psibase/packages/*.psi                each package the index names
@@ -132,11 +132,11 @@ target folders are `out/target/<commit>/` and the CMake build directory is
 
 **The programs.** A normal build prepares five programs. A minimal imported build needs the first two.
 
-- `psinode-rs`, the node program: it runs a chain and serves it.
+- `psinoder`, the node program: it runs a chain and serves it.
 - `psibase`, the command-line tool: it boots a chain and installs packages on it.
 - `psicl`, the terminal client: a person's sign-in, keys and apps against a running chain.
   For psinet set `PSICL_FUEL_APP=fuel` to select the active billing app.
-- `psinode-rs-create-snapshot` and `psinode-rs-load-snapshot`, the two image programs, of the
+- `psinoder-create-snapshot` and `psinoder-load-snapshot`, the two image programs, of the
   node's own package: one writes the newest signed state of a stopped node's database to a
   file, the other makes a database from such a file.
 
@@ -193,7 +193,7 @@ from a build somebody made on the same machine:
 sh tools/build.sh programs --programs-from <folder> <commit>
 ```
 
-`<folder>` holds `psinode-rs` and `psibase`, laid out as a cache is or in `bin/`; `<commit>`
+`<folder>` holds `psinoder` and `psibase`, laid out as a cache is or in `bin/`; `<commit>`
 is the commit of psibase the caller says that build was made at. **What a program was built
 from cannot be read off it: the commit is the caller's word, and the manifest says so.** What
 is checked: a `BUILT-FROM` of the folder must name the commit and a `SHA256SUMS` of the folder
@@ -344,7 +344,7 @@ and stays there until a person looks at it and removes it.
 **An app of the psibase tree** (a folder with an `app.toml`) is built by psibase's own app
 build, `psibase/rust/app-build`, from the copy of the pin under `out/src/`: `plan` reads the
 description, `build` compiles its Rust services, `layout` makes the folder. The three programs
-that takes (`app-build`, `cargo-psibase`, and the tester `psitest-rs`, which writes a service's
+that takes (`app-build`, `cargo-psibase`, and the tester `psitestr`, which writes a service's
 schema) are built once by cargo into `out/target/<pin>/`. At this pin that build compiles Rust
 services only, and lays out pages only where they are a folder taken as it is (`[pages]
 source`); it says so when an app needs more, and `accounts.sh` runs no build of pages itself.
@@ -729,13 +729,13 @@ image.**
 block-signing key. The test producer account is unsigned and gets the same
 local AuthAny package as Playground. The script sets the signed snapshot
 interval to 60 seconds, waits for a signed state, stops the node and uses
-`psinode-rs-create-snapshot` to save the image. It removes that temporary
+`psinoder-create-snapshot` to save the image. It removes that temporary
 chain. The receipt `out/images/<name>/IMAGE` records the pin, full package
 index hash, snapshot hash, chain ID, block and account code hashes.
 The tool refuses to overwrite an existing image.
 
 `start <name>` makes a new database from the image with the pin's own program
-(`psinode-rs-load-snapshot`) and starts the cache's node on it with the image's key: a test
+(`psinoder-load-snapshot`) and starts the cache's node on it with the image's key: a test
 node, on the host and the port of `boot.sh` and in the same folder, so there is still one
 chain at a time, and `boot.sh stop` removes it. It prints the chain id and the head, as the
 loading program says them and as the running chain answers, and the code of each account,

@@ -111,57 +111,49 @@ def build_toolchain():
             break
 
 
-# What a platform recipe reads of Psibase: the four folders and two files of
-# tools/platform/tools/prepare-guest.mjs (tools/test-sdk-host.py holds the
-# two lists together).
-GUEST_INPUTS = ("rust/psibase", "rust/psibase_service", "rust/psibase_names",
-                "packages/user/Ipfs/core", "rust/Cargo.toml", "rust/Cargo.lock")
-
-
-def guest_inputs(commit):
-    # Their git ids at a commit: the same ids, the same bytes into the recipe.
-    try:
-        return [subprocess.check_output(
-            ["git", "--no-replace-objects", "-C", ROOT/"psibase", "rev-parse", "--verify", f"{commit}:{path}"],
-            text=True, stderr=subprocess.DEVNULL).strip() for path in GUEST_INPUTS]
-    except subprocess.CalledProcessError:
-        require(False, f"psibase/ does not hold the guest sources of Psibase {commit}")
-
-
 def prepare_platform(platform, pin, cache, source):
     # Only a cache miss with no explicit source permits rebuilding. Never
     # mask damaged cache contents, a bad source or a mismatched release.
     installed = cache/"platforms-v1"/platform["handle"]
+    present = False
     if source is not None or installed.exists() or installed.is_symlink():
         present = deps["platform_location"](platform, cache, source or cache)
-    else:
-        present = False
-        profiles = ROOT/"tools/platform/profiles"
-        matches = [p for p in profiles.glob("*.json") if read(p)["handle"] == platform["handle"]]
-        require(len(matches) == 1, "no matching platform recipe for platform.lock")
-        profile = matches[0]
-        # A recipe names the Psibase commit it was reviewed at. A later pin
-        # keeps the platform when everything the recipe reads of Psibase is
-        # the same git object at both commits: the recipe then builds the
-        # same two libraries, byte for byte, from either.
-        recipe = read(profile)["psibase"]
-        require(recipe == pin or guest_inputs(recipe) == guest_inputs(pin),
-                f"the platform recipe is of Psibase {recipe}, and the guest sources at the pin {pin} are not the same")
     run("sh", "tools/accounts.sh", "--install-sdk")
     run(SDK, "doctor")
     if not present:
         if source is None:
-            print(f"Building platform {platform['handle']} from Psibase {recipe} (the pin is {pin})", flush=True)
+            # The platform is every library of Psibase an app links, built
+            # from the pin by tools/platform/build.mjs. What it makes is
+            # installed only if it is the platform that platform.lock names.
+            print(f"Building platform {platform['handle']} from Psibase {pin}", flush=True)
+            run("sh", "tools/build.sh", "page-sources")
             with tempfile.TemporaryDirectory(dir=SDK.parent.parent) as scratch:
                 output = Path(scratch)/"platform"
                 run("node", "--stack-size=12288", ROOT/"tools/platform/build.mjs",
-                    SDK.parent, ROOT/"psibase", profile.stem, output)
-                require(deps["read_platform"](output/"platform.lock") == platform,
-                        "rebuilt platform differs from platform.lock")
+                    SDK.parent, ROOT/"psibase", pin, OUT/"src"/pin/"external/psio",
+                    OUT/"fetched/crates", output, "--expect", ROOT/"platform.lock")
                 run(SDK, "platform", "install", ROOT, "--source", output)
         else:
             run(SDK, "platform", "install", ROOT, "--source", source)
     run(SDK, "platform", "check", ROOT)
+
+
+def check_platform_sources(platform, pin, cache):
+    # What the installed platform says it is made of, held to the pin and to
+    # the recipe here: the git id of each folder it was compiled from, the
+    # recipe and its patches. Nothing is compiled. A platform of another
+    # commit's sources, or of another recipe, is refused by name, whether it
+    # was built here, supplied or found in the cache.
+    record = read(cache/"platforms-v1"/platform["handle"]/"abi.json")["compatibility"]
+    again = "build the platform again (tools/platform) and put its platform.lock at the root"
+    for name, repo, at in (("psibase", ROOT/"psibase", pin), ("psio", OUT/"src"/pin/"external/psio", "HEAD")):
+        for folder, tree in record["source"][name]["trees"].items():
+            require(git("-C", repo, "rev-parse", "--verify", f"{at}:{folder}") == tree,
+                    f"platform.lock names a platform of another {name} {folder}: {again}")
+    made = record["recipe"]
+    for item in [made["file"], *made["patches"]]:
+        require(digest((ROOT/item["path"]).read_bytes()) == item["sha256"],
+                f"platform.lock names a platform of another {item['path']}: {again}")
 
 
 def prepare_providers(apps, links):
@@ -323,7 +315,7 @@ def resolved_source(app):
     # check_files pins the entire emitted source tree to the build receipt.
     source = OUT/"accounts"/app["account"]/"source"
     original = ROOT/app["source"]
-    deps["check_platform_output"](original, source, ROOT/"platform.lock")
+    deps["check_platform_output"](original, source, ROOT/"platform.lock", deps["sdk_locks"](SDK))
     for file in [original/"app.toml", original/"tests/suite.json", *deps["locks"](original)]:
         copy = source/file.relative_to(original)
         require(copy.is_file() and copy.read_bytes() == file.read_bytes(), f"stale source for {file}")
@@ -944,6 +936,7 @@ def main():
         build_toolchain()
         prepare_platform(platform, pin, cache, source)
         run("sh", "tools/build.sh")
+        check_platform_sources(platform, pin, cache)
     run("sh", "tools/check-outputs.sh")
     packages = network_packages(pin, build)
     # Use the app clients with the base's system services and current interfaces.

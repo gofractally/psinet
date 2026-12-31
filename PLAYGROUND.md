@@ -16,12 +16,13 @@ python3 -I tools/playground.py run
 ```
 
 On a fresh checkout Playground selects both the executable and its four packs
-from `psinet.lock`. It builds the guest platform offline from the Psibase
-commit and the recipe matching `platform.lock`. The SDK verifies the Files CID
-and compiler ABI before use. Later builds reuse the verified platform under
+from `psinet.lock`. It builds the platform, every library of Psibase an app
+links, offline from the pinned Psibase commit, and installs it only if it is
+the one `platform.lock` names. The SDK verifies the Files CID and compiler ABI
+before use. Later builds reuse the verified platform under
 `out/sdk-work/dependency-cache/platforms-v1`. Use `--platform-source DIR` for
 an existing [offline platform](tools/PROVIDERS.md#platform-selection).
-A bad platform or incompatible recipe stops the build.
+A bad platform, or one that is not the one named, stops the build.
 
 Open [App Store under Home](https://home.devchain.localhost:8793/@appstore/),
 [Exchange](https://home.devchain.localhost:8793/@ex/),

@@ -19,13 +19,23 @@ network wants its dock to show of its own apps is the network's to hold.
   whose library the page is compiled with. So nothing was brought across
   for this move, and the copy is the source of this pin as much as of the
   commit above.
-- **The pin now:** `6ee5b2310563b0068f1a139cd0c7900dbaed85e9` (29 Dec
+- **The pin of 29 Dec:** `6ee5b2310563b0068f1a139cd0c7900dbaed85e9` (29 Dec
   2026). Home, CommonApi and Supervisor are unchanged from `7bcb9f233a`,
   the pin before. Between Set 18 and that pin Home is unchanged too, and
   CommonApi removed its token coin
   recipe and exports. The Psinet dock uses none of those exports. The
   Supervisor patch now uses the adjacent fingerprint and standing exports
   as context.
+- **The pin now:** `da4c197db42a27cc68e88536cc6e766a7aad9a1f` (30 Dec
+  2026). Home and CommonApi are unchanged from `6ee5b23105` (`git -C
+  psibase diff --stat 6ee5b23105 da4c197db4 -- packages/user/Home
+  packages/user/CommonApi` prints nothing). Supervisor changed: the host
+  frame now makes the transaction, with a new module
+  `/transaction-maker.wasm` that the pin builds and
+  `tools/site-package.sh` keeps from the base package. No file the three
+  Supervisor patches touch changed under `packages/user/Supervisor`; in
+  `rust/psibase_client_plugin` one did, `src/host.rs`, in comments only.
+  All three patches apply to this pin.
 - **Not copied:** nothing of that folder.
 - **psinet's own file here:** this one.
 - **Why here:** psibase gives the base's dock, and a network may put its
@@ -239,7 +249,7 @@ before assembling the single psinet set.
 to either stops packaging. Unrelated changes in psibase need no update
 to this file. Compare the previously reviewed pin with the new one.
 
-    git -C psibase diff 6ee5b23105 HEAD -- packages/user/Home packages/user/CommonApi
+    git -C psibase diff da4c197db4 HEAD -- packages/user/Home packages/user/CommonApi
 
 Apply relevant fixes under `home/`, retain the network-specific behavior,
 and record the new reviewed commit here. After review, refresh the tree

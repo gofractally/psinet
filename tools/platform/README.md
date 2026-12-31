@@ -1,48 +1,40 @@
-# Build a Psibase guest platform
+# Build the network's platform
 
-A platform contains one version of the Rust guest libraries used by an app's Wasm and a manifest pinning their build. The SDK supplies the compiler. Psinet selects its platform with `platform.lock`. A release of an app may also select this platform independently.
+A platform is every library of Psibase that an app links, built from one Psibase commit: `psibase`, `psibase_service`, the name, code and checker-list crates, the macro crate and its module, `psio` and its two macro modules, and the client plugin library. The SDK supplies the compiler, the standard library and the outside crates, and holds no library of Psibase. Psinet names its platform in `platform.lock`; an app is built against the platform its network names.
 
-## Reproduce one release
-
-From this directory, use a complete local PsiSDK installation with its Cargo and Units inputs, a local Git repository containing the selected Psibase commit, and Node.js. The original verification used Node 25.9. Git reads immutable objects from the repository. It ignores working-tree changes. The commands run offline. Set `KIT` and `PSIBASE` to absolute paths.
+## Build it
 
 ```sh
-node build.mjs "$KIT" "$PSIBASE" baseline ./original
-node build.mjs "$KIT" "$PSIBASE" psinet ./network
-node build.mjs "$KIT" "$PSIBASE" claims ./current
-node --stack-size=12288 check-claims.mjs "$KIT" "$PSIBASE" ./current
+sh tools/fetch.sh
+sh tools/build.sh page-sources
+node --stack-size=12288 tools/platform/build.mjs "$KIT" psibase "$PIN" "out/src/$PIN/external/psio" out/fetched/crates ./new
 ```
 
-The output directory must be new. It contains `platform.lock` and one directory named by a Files CID. Only the three files inside that folder enter its CID. These are `abi.json` and the two Rust archives named in the manifest. Keep that folder in the platform cache and put the lock alongside the app's `app.toml`. Both hosts read the same lock. The IDE and command-line kit verify the folder digest, the compiler ABI and the two payload hashes.
+`$KIT` is an installed PsiSDK, the folder that holds `ide/`. `$PIN` is the Psibase commit of `psibase.lock`. The output folder must be new. It gets `platform.lock` and one folder named by the platform's handle, which holds the libraries and `abi.json`, the record that lists them. Add `--expect platform.lock` to fail unless the platform made is the one Psinet names; `tools/playground.py` does this before it installs a platform it built.
 
-Append `--check` to validate source selection, transformations and compiler inputs without writing the package. Append `--pack DIR` to assemble and verify existing archives after validating those inputs. This faster operation requires the exact pair of prebuilt files in DIR. Full reproduction compiles both archives and checks both hashes. The script stages files in a temporary directory under the output parent. No checkout or SDK file is changed.
+The builder reads sources from git objects, never from a working tree, and the commit names the psio commit itself (`cmake/PsibaseDependencies.cmake`). It runs the SDK's compiler in the SDK's own sandbox, takes nothing from the network and runs no program of the machine but `git`.
 
-## Which version to choose
+## What decides the bytes
 
-- `baseline` uses Psibase `becb3265e6d1c9854b3ae8d80a005c6088356b3d`. A claim stores the verifier identifier in eight bytes.
-- `psinet` uses Psibase `7c5cb13a14bc1841c935dbe57b0d503233a7c828`. A claim carries the full 32-byte hash of the verifying code. The previous checker-list dependency reads 16-byte records. This revision expects 40 bytes. `tools/checker-reader.inc` includes the new pin's dependency-free checker reader unchanged in a private module of the guest. It changes the references inside `checkers.rs` to use that module. The profile fixes the hashes of all three source files after that step. A separate crate importing the old standalone reader directly would still receive the old API.
-- `claims` selects Psibase `7bcb9f233ad3e6ac648e6627c89936587731245c` from Psinet `92cf632`. This revision adds the shared `SignFor`, `to_sign` and `signed_transaction` helpers and retains the full verifier hash. It removes the Invite module upstream. Its profile records the new producer driver and keeps the checker reader from the same revision as the guest.
+- The SDK: its compiler and its outside libraries. Their digests are the `abi` of `platform.lock`.
+- [`recipe.json`](recipe.json): which crates are compiled, in which order, with which settings.
+- The folders of Psibase and psio the recipe reads. `abi.json` names each by its git id, not by the commit: a later commit that leaves those folders as they are gives the same platform, with the same handle.
+- The eighteen outside crates the macro modules are made of. The SDK holds no copy of them as libraries, so they are compiled here from the archives `psinet.lock` names, and each archive must also be the one the commit's `rust/Cargo.lock` names.
+- [`plugin-host.patch`](plugin-host.patch), below.
 
-The original producer and the 0.3 kit are both pinned for `claims`. Their 291 non-guest input records differ only in the client runtime, which is outside the guest library's 185-library dependency graph. The recipe checks this before it accepts the second inventory. Reproduction keeps the original producer metadata and requires byte-identical libraries and CID. The two earlier profiles require their original compiler inputs.
+Two builds from the same inputs give the same handle.
 
-For `claims` the offline test compiles `tools/check-claims.rs` with the verified libraries and runs the Wasm against Psibase’s own `signed-transaction.json` and `checkers.json`. It checks packed transactions, IDs, signed hashes, rejection of an inconsistent block index, proof envelopes and checker records. It uses Git objects at the pinned commit. A host call fails this test.
+## Where it differs from the commit
 
-The recipes exclude NFT, Invite and Tokens operations supplied separately. Each uses the same target, compiler, sysroot and external dependencies. The ABI digest describes these link inputs. Each chain separately defines its wire format. Validate the project's code, installed plugins and test fixtures against its selected chain before changing the lock.
+Every library is compiled from the commit's files as they are, with two exceptions the recipe states.
 
-## Audit a recipe
+- **The client plugin library** has four host calls added by `plugin-host.patch`: `http_credential`, `git_public_key`, `git_sign_commit` and `git_sign_tag`. The apps `ai`, `git` and `github` call them, and Psibase does not have them. The patch goes when Psibase has the calls or those apps stop using them.
+- **syn 1.0.109**, an outside crate, leaves out its macro support where the target is WebAssembly with WASI, and the SDK's compiler runs macro modules as exactly that. One piece of text is replaced, in the eight places the recipe counts.
 
-`toolchain.json` records the compiler and dependency digests, build options and original producer's Cargo driver digest. This last value preserves the identity of the recorded release even when the reproducing editor has changed. Reproduction checks the resulting library bytes. `tools/guest-externs.json` supplies the dependency edges used to compare the actual closure to the kit's ABI. The SDK's original guest preparation script is in `tools/prepare-guest.mjs`. The optional reader insertion occurs in a temporary copy only.
+## Change the recipe
 
-Each file in `profiles/` names a Git revision, the reviewed source projection and its output digests and CID. Keep existing profiles immutable. For a new compatible release, add a new profile with independently reviewed source hashes and verified output hashes. Review every affected chain ABI separately. New required compiler inputs need a new ABI. Source and compiler metadata are evidence for reproducibility. An independently trusted lock determines which bytes to accept.
+A crate of Psibase that an app must link is one more line under `libraries` in `recipe.json`: its folder, its settings, and what it links. A dependency is a crate built earlier in the recipe (`crate`, or `crate@version` where two versions are built), or the SDK's one library of that crate, or, where the SDK holds a crate in two versions, the one named by its file (`crate=file`). A line marked `inside` is compiled into a macro module and is not a file of the platform.
 
-## Check the demo
+An app links the platform's library as it was built, so an optional part of a library (a Cargo feature) is in the platform or it is in no app: the app's own `Cargo.toml` cannot switch it on. The recipe therefore builds `psio` with the parts Psibase's own library asks for (`chrono`, `async-graphql`) and with `pjson`, which the Exchange, Relay and Tokens app sources use. An app that needs a further part needs it added to the line of that library, which changes the handle.
 
-Build the sibling `probe-app` workspace with a copy of the desired `platform.lock` and a corresponding SDK lock. Its worker and service use the same source. The normal project tests check both payloads against known PSSZ layouts. To also assert the exact selected layout, pass the release directory or the path to `site/claim.wasm`.
-
-```sh
-node check-claim.mjs baseline ./first-release
-node check-claim.mjs psinet ./second-release
-node check-claim.mjs claims ./third-release
-```
-
-The worker must return 19 bytes for `baseline` and 43 for either full-hash profile. This test calls the real compiled code with two input values and refuses any host call.
+After any change, build twice into two new folders and compare the two `platform.lock` files, then put the new one at the root of Psinet.

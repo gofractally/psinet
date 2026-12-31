@@ -13,7 +13,7 @@
 #
 # MAKE boots the same verified psinet ProdDefault as tools/boot.sh,
 # has the chain sign its state, stops the node, and cuts the image with
-# the pin's own program, psinode-rs-create-snapshot, which reads the stopped
+# the pin's own program, psinoder-create-snapshot, which reads the stopped
 # node's database and takes the newest state the producer signed. It prints
 # the chain id, the image's block, the file's length and sha256, and the
 # code each account runs. Then it removes the chain, as `boot.sh stop` does.
@@ -46,7 +46,7 @@
 # state that often until it is told otherwise.
 #
 # START makes a new database from the image with the pin's own program,
-# psinode-rs-load-snapshot, gives it the image's key in the same way, and
+# psinoder-load-snapshot, gives it the image's key in the same way, and
 # starts the cache's node on it: a test node, on the host and the port of
 # tools/boot.sh and in the same folder (out/chain/psinet-first), so there is
 # still one chain at a time, and `boot.sh stop` removes it. It prints the
@@ -245,7 +245,7 @@ cache=$top/out/cache/$pin
 manifest=$cache/MANIFEST
 [ -f "$manifest" ] || refuse "there is no cache of the pin ($pin). First: sh tools/build.sh"
 ! grep -q '^EDITED ' "$manifest" || refuse "$manifest is of an edited tree, not of the pin"
-node=$cache/rust/rust-node-target/release/psinode-rs
+node=$cache/rust/rust-node-target/release/psinoder
 cutter=$node-create-snapshot
 loader=$node-load-snapshot
 tool=$cache/rust/release/psibase

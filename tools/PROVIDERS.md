@@ -29,19 +29,18 @@ Run `python3 -I tools/bundle-size.py old-release new-release` for two releases o
 ## Platform selection
 
 `psibase.lock` selects the node, base packages and native build. The root
-`platform.lock` independently selects the guest libraries linked by Cargo and
-units projects. It identifies a Files directory and compiler ABI. Neither an
-ABI match nor successful linking establishes chain protocol compatibility.
-The selected guest can target an earlier protocol than the node. Verify
-schema projections and the relevant live calls before deploying.
+`platform.lock` names the libraries of Psibase that Cargo and units projects
+link: a Files directory and a compiler ABI. The directory holds every such
+library, built from the pinned commit; the SDK holds none of its own.
 
 Playground runs the [offline builder](platform/README.md) on a cache miss
-when no explicit source is supplied. Exactly one recipe must select the locked
-Files CID and name the checkout’s Psibase commit. A different platform requires
-an explicit source or a new recipe.
+when no explicit source is supplied, from the pin of `psibase.lock`, and
+installs what it built only if it is the platform `platform.lock` names. After
+a change of the pin or of the recipe, build the platform and put its
+`platform.lock` at the root.
 
 To supply a prebuilt platform, obtain the verified release folder. Put the directory named by the handle under a local folder, for
-example `/path/to/platforms/<CID>/`. Keep `abi.json` and its two library files
+example `/path/to/platforms/<CID>/`. Keep `abi.json` and the library files it lists
 together. No Git submodule contains those binaries. Use
 `--platform-source /path/to/platforms` on the first Playground build or set
 `PSINET_PLATFORM_SOURCE` when invoking `tools/accounts.sh` directly. Psidk
@@ -71,8 +70,8 @@ Initialize the app, Psibase and the library provider submodules first. The provi
 repositories must contain the commits named in the app's dependency lock.
 
 The command reads committed sources, verifies the library CIDs with an empty
-cache, and checks the selected service declarations against the platform profile.
-That keeps the native checker and lets the pinned library provide the Tokens
+cache, and removes from two service files what the platform leaves out by Psibase's
+own switch. That keeps the native checker and lets the pinned library provide the Tokens
 actions exactly once. All preparation happens outside the checkouts. Run
 `cargo build --workspace --locked` and `cargo test --workspace --locked` in
 the printed directory. Add `--offline` when Cargo's own crates are cached.
