@@ -76,8 +76,8 @@ host = "any"
 [[file]]
 name = "psitestw-63bfd99c43.wasm"
 url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.9/psitestw-63bfd99c43.wasm"
-sha256 = "497390880c94df8353d6777249da55b876541c55c2951f4f9798217ba1d0bff0"
-bytes = 5557572
+sha256 = "e3b16ed414814a39258b2471cee603161d9531cdff169b44a556723f6c2b7622"
+bytes = 5547824
 host = "any"
 
 # The outside crates Psibase's macro modules are made of, as the pin's
