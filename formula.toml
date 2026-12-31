@@ -178,8 +178,8 @@ lists = "yes"
 [[account]]
 account = "chat"
 source = "apps/chat"
-packageVersion = "0.1.7"
-pin = "682499cde0a5900ca23fa3f567769bb42226f006"
+packageVersion = "0.1.8"
+pin = "d87fc75f20f96744a063e371f54582f044affb8a"
 new = "accounts"
 lists = "yes"
 
