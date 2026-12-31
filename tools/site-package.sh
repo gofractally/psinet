@@ -207,6 +207,20 @@ aside=$top/out/pages.before/$pin
 mkdir -p "$aside" "$top/out/packages.before" || refuse "could not make $aside"
 [ ! -e "$tree/$place" ] || mv "$tree/$place" "$aside/$account.$stamp" ||
     refuse "could not move what stands at $tree/$place aside"
+# Supervisor builds with its own request types in the page tree's common
+# library. The pin's library is put back when that page is built or its
+# build is refused, before any other application builds in this tree.
+common_aside=
+common_back() {
+    [ -n "$common_aside" ] || return 0
+    [ ! -d "$tree/$protocol" ] || mv "$tree/$protocol" "$aside/typed.$stamp" || return 1
+    mv "$common_aside" "$tree/$protocol" || return 1
+    common_aside=
+}
+refuse_page() {
+    common_back || echo "site-package: the pin's common library is still at $common_aside" >&2
+    refuse "$@"
+}
 if [ -n "$as_the_pin" ]; then
     cp -R "$src/$place" "$tree/$place" || refuse "could not put the pin's $place in the page tree"
 elif [ "$source" = supervisor ]; then
@@ -220,14 +234,10 @@ elif [ "$source" = supervisor ]; then
     protocol=packages/user/CommonApi/common/packages/common-lib/src
     diff -rq "$src/$protocol" "$tree/$protocol" >/dev/null || refuse "unexpected shared protocol in page tree"
     mv "$tree/$protocol" "$aside/common.$stamp" || refuse "could not stage shared protocol"
-    restore_common() {
-        [ ! -d "$tree/$protocol" ] || mv "$tree/$protocol" "$aside/typed.$stamp"
-        mv "$aside/common.$stamp" "$tree/$protocol"
-    }
-    trap restore_common EXIT
-    cp -R "$src/$protocol" "$tree/$protocol" || refuse "could not stage shared types"
+    common_aside=$aside/common.$stamp
+    cp -R "$src/$protocol" "$tree/$protocol" || refuse_page "could not stage shared types"
     git -C "$top" apply --no-index --whitespace=error --directory="out/pages/$pin" \
-        "$source/host.patch" || refuse "the typed host does not apply after the site watcher"
+        "$source/host.patch" || refuse_page "the typed host does not apply after the site watcher"
 else
     mkdir -p "$tree/$place" &&
         git -C "$top" archive "HEAD:$source" | tar -x -C "$tree/$place" ||
@@ -241,10 +251,11 @@ say "$account: building the page ($what) in the place of $place/ui of the page t
 # outside Tailwind's scan, as the platform build does.
 if [ "$account" = supervisor ]; then
     (cd "$tree/$place/ui" && YARN_ENABLE_NETWORK=0 YARN_ENABLE_TELEMETRY=0 $run yarn queries &&
-        mv .tmp "$aside/queries.$stamp") || refuse "could not prepare Supervisor queries"
+        mv .tmp "$aside/queries.$stamp") || refuse_page "could not prepare Supervisor queries"
 fi
 (cd "$tree/$place/ui" && export YARN_ENABLE_NETWORK=0 YARN_ENABLE_TELEMETRY=0 && $run yarn build) ||
-    refuse "the page was not built. What the build said is above"
+    refuse_page "the page was not built. What the build said is above"
+common_back || refuse "could not put the pin's common library back in the page tree (it is at $common_aside)"
 dist=$tree/$place/ui/dist
 [ -f "$dist/index.html" ] && [ -f "$dist/_immutable.txt" ] ||
     refuse "the page's build ended well and $dist holds no index.html, or no _immutable.txt"
