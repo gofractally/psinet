@@ -235,8 +235,8 @@ lists = "yes"
 [[account]]
 account = "pside"
 source = "apps/pside"
-pin = "f4b36a39bbad571a41988624913347cdc4e35835"
-packageVersion = "0.1.12"
+pin = "9bf4029de980c3fb708c986817336492da7ba5d0"
+packageVersion = "0.1.13"
 new = "accounts"
 lists = "yes"
 
