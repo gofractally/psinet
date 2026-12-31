@@ -16,7 +16,7 @@
 #   unpack  (an archive that is unpacked) the folder under out/ it is
 #           unpacked into, which holds nothing else
 
-# PsiSDK 0.4.0-local.7. LOCAL, NOT PUBLISHED: no release has this name, so the
+# PsiSDK 0.4.0-local.8. LOCAL, NOT PUBLISHED: no release has this name, so the
 # addresses below answer nothing yet. The program was built on one machine
 # from the SDK's working branch and the four packs were cut there; they are
 # put in out/fetched/ by hand, and tools/fetch.sh checks each against the
@@ -27,41 +27,41 @@
 # that supplies them, and tools/platform builds it from the pin.
 
 [[file]]
-name = "psidk-0.4.0-local.7-macos-arm64.tar.gz"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.7/psidk-macos-arm64.tar.gz"
-sha256 = "1cc5e231592f336bb19bfff49822fce58c53c47ec2e953bb049c9cdbafc7ca0e"
-bytes = 26499670
+name = "psidk-0.4.0-local.8-macos-arm64.tar.gz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.8/psidk-macos-arm64.tar.gz"
+sha256 = "57dd4c98f88435dfde895ce2712de8a3d6f886fe1430bc9b295da1b29be27cc5"
+bytes = 26500007
 host = "macos-arm64"
-unpack = "sdk/psidk-0.4.0-local.7-macos-arm64"
+unpack = "sdk/psidk-0.4.0-local.8-macos-arm64"
 
 # No program of this SDK is made for Linux yet. Until an entry for a machine
 # kind is here, tools/accounts.sh and tools/playground.py refuse that machine
 # by name.
 
 [[file]]
-name = "psisdk-packs-0.4.0-local.7/psisdk-common.tar.xz"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.7/psisdk-common.tar.xz"
-sha256 = "77d45b6786ff6e6eabc6243d9b409ca1eca66d18e5d07c3c33e1eb79754d18eb"
-bytes = 9661264
+name = "psisdk-packs-0.4.0-local.8/psisdk-common.tar.xz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.8/psisdk-common.tar.xz"
+sha256 = "4c66d1ce85389a760bf7c8299c0e502652988f73d61886b2c51283141e61069e"
+bytes = 9661640
 host = "any"
 
 [[file]]
-name = "psisdk-packs-0.4.0-local.7/psisdk-rust.tar.xz"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.7/psisdk-rust.tar.xz"
+name = "psisdk-packs-0.4.0-local.8/psisdk-rust.tar.xz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.8/psisdk-rust.tar.xz"
 sha256 = "31a07aaf4725fb40d3f848618df26a66b29536dbfdd8a6e7a794e33a7ff34aa4"
 bytes = 95358816
 host = "any"
 
 [[file]]
-name = "psisdk-packs-0.4.0-local.7/psidk-units.tar.xz"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.7/psidk-units.tar.xz"
+name = "psisdk-packs-0.4.0-local.8/psidk-units.tar.xz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.8/psidk-units.tar.xz"
 sha256 = "bf707cbfc245f4abb0ae8e5e74378030e5805e037c501a1e8d34b64779b6b01e"
 bytes = 24537940
 host = "any"
 
 [[file]]
-name = "psisdk-packs-0.4.0-local.7/psisdk-cpp.tar.xz"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.7/psisdk-cpp.tar.xz"
+name = "psisdk-packs-0.4.0-local.8/psisdk-cpp.tar.xz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.8/psisdk-cpp.tar.xz"
 sha256 = "7cdd19033573004859cd33ef0610a2a75bc7d032b46cb3d523b001a47851272f"
 bytes = 46874212
 host = "any"
@@ -75,7 +75,7 @@ host = "any"
 
 [[file]]
 name = "psitestw-63bfd99c43.wasm"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.7/psitestw-63bfd99c43.wasm"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.8/psitestw-63bfd99c43.wasm"
 sha256 = "497390880c94df8353d6777249da55b876541c55c2951f4f9798217ba1d0bff0"
 bytes = 5557572
 host = "any"
