@@ -26,13 +26,13 @@ class PlatformSelection(unittest.TestCase):
         self.select(self.first)
         self.platform(self.first)
         # The installed SDK, as far as the selector reads it: its program's
-        # place and the lock of each profile that links a platform.
+        # place and the lock of each profile.
         self.kit = self.top/"kit"
         self.sdk = {}
-        for profile, place in (("cargo", "ide/sdk/cargo.lock"),
+        for profile, place in (("cargo", "ide/sdk/cargo.lock"), ("web", "ide/sdk/web.lock"),
                                ("units", "profiles/"+"c"*64+"/ide/units/network/sdk/units.lock")):
             lock = self.kit/place
-            lock.parent.mkdir(parents=True)
+            lock.parent.mkdir(parents=True, exist_ok=True)
             lock.write_text(json.dumps(dict(format=2, profile="pside-"+profile, sdk=profile[0]*64)))
             self.sdk["pside-"+profile] = lock.read_bytes()
         self.project("", "units")
@@ -78,12 +78,13 @@ class PlatformSelection(unittest.TestCase):
         self.assertFalse((nested/"platform.lock").exists())
         self.assertFalse(list(self.out.rglob("*.rlib")))
         self.check()
-        # Each project that links a platform is given the installed SDK's
-        # lock of its profile. A project of another profile keeps its own.
+        # Each project is given the installed SDK's lock of its profile,
+        # whether or not it links a platform.
         self.assertEqual((self.out/"pside.lock").read_bytes(), self.sdk["pside-units"])
         self.assertEqual((self.out/"ui/examples/tickets/pside.lock").read_bytes(), self.sdk["pside-cargo"])
-        self.assertEqual(json.loads((self.out/"ui/templates/help/pside.lock").read_text()), dict(profile="pside-web"))
+        self.assertEqual((self.out/"ui/templates/help/pside.lock").read_bytes(), self.sdk["pside-web"])
         self.assertEqual(json.loads((self.src/"pside.lock").read_text()), dict(profile="pside-units"))
+        self.assertEqual(json.loads((self.src/"ui/templates/help/pside.lock").read_text()), dict(profile="pside-web"))
         (self.out/"pside.lock").write_text(json.dumps(dict(profile="pside-units")))
         with self.assertRaisesRegex(ValueError, "Stale SDK lock"):
             self.check()
@@ -239,6 +240,17 @@ class PlatformSelection(unittest.TestCase):
         shutil.rmtree(self.cache)
         self.resolve()
         self.assertFalse((self.out/"platform.lock").exists())
+        self.assertEqual((self.out/"pside.lock").read_bytes(), self.sdk["pside-web"])
+        self.check()
+        (self.out/"pside.lock").write_text(json.dumps(dict(profile="pside-web")))
+        with self.assertRaisesRegex(ValueError, "Stale SDK lock"):
+            self.check()
+
+    def test_a_profile_the_sdk_does_not_have_is_refused(self):
+        self.project("", "other")
+        with self.assertRaisesRegex(ValueError, "The installed SDK has no profile pside-other"):
+            self.resolve()
+        self.assertFalse(self.out.exists())
 
 
 if __name__ == "__main__":
