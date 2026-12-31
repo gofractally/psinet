@@ -91,6 +91,7 @@ class HostTest(unittest.TestCase):
             self.assertEqual(module["SDK_NAME"], "psidk-"+version)
             (top/"psibase.lock").write_text('[pin]\ncommit = "' + 'a'*40 + '"\n')
             (top/"platform.lock").write_text('{}')
+            (top/"tester.lock").write_text('{}')
             app = top/"apps/example"
             app.mkdir(parents=True)
             (app/"app.toml").write_text('account = "example"\n')

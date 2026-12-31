@@ -1,8 +1,8 @@
 diff --git a/rust/psibase_broker/src/broker.rs b/rust/psibase_broker/src/broker.rs
-index 2a09881ac722f9c97b9778d3c3286c784cd3d671..c7c77ca3709d042a9b8e6ebc417cdab7d0bf007e 100644
+index a87f3067771d2f5ac35760ddc7c96525b51b47f3..a249a52179e6e962e0061fec76b008ff9a23331e 100644
 --- a/rust/psibase_broker/src/broker.rs
 +++ b/rust/psibase_broker/src/broker.rs
-@@ -1201,10 +1201,10 @@ impl Broker {
+@@ -1402,10 +1402,10 @@ impl Broker {
              from: HOST.to_string(),
              to: address.clone(),
              method: LOGIN.to_string(),
@@ -13,20 +13,20 @@ index 2a09881ac722f9c97b9778d3c3286c784cd3d671..c7c77ca3709d042a9b8e6ebc417cdab7
 -        self.hand(&address, login);
 +        self.hand(&address, &login);
      }
-
+ 
      /// What ends with an instance: the requests it made are forgotten (their
-@@ -1260,7 +1260,7 @@ impl Broker {
+@@ -1461,7 +1461,7 @@ impl Broker {
              body: psio::to_pssz(&id),
              ..Envelope::default()
          };
 -        self.hand(callee, envelope);
 +        self.hand(callee, &envelope);
      }
-
+ 
      /// Why the item the callee of the open request `id` sent (`len` bytes)
-@@ -1338,14 +1338,14 @@ impl Broker {
+@@ -1539,14 +1539,14 @@ impl Broker {
      }
-
+ 
      /// Delivers to a member and queues what it sends in turn.
 -    fn hand(&mut self, address: &str, envelope: Envelope) {
 +    fn hand(&mut self, address: &str, envelope: &Envelope) {
@@ -41,34 +41,34 @@ index 2a09881ac722f9c97b9778d3c3286c784cd3d671..c7c77ca3709d042a9b8e6ebc417cdab7
              Ok(sent) => {
                  for out in sent {
                      self.queue.push_back((address.to_string(), out));
-@@ -1376,7 +1376,7 @@ impl Broker {
+@@ -1577,7 +1577,7 @@ impl Broker {
              body,
              ..Envelope::default()
          };
 -        self.hand(address, envelope);
 +        self.hand(address, &envelope);
      }
-
+ 
      /// A request made from outside any module, as `from` (`psicl call` asks
-@@ -1408,7 +1408,7 @@ impl Broker {
+@@ -1619,7 +1619,7 @@ impl Broker {
      }
-
+ 
      pub fn host_fail(&mut self, id: u64, why: &str) {
 -        self.reply(HOST, id, ERROR, psio::to_pssz(&why.to_string()));
 +        self.reply(HOST, id, ERROR, psio::to_pssz(&why));
      }
-
-     /// Whether a host call is still wanted (its asker has not ended).
-@@ -1420,7 +1420,7 @@ impl Broker {
+ 
+     /// The host call `id` is open and was handed out as a transaction.
+@@ -1677,7 +1677,7 @@ impl Broker {
          let Some(callee) = self.pending.get(&id).map(|p| p.callee.clone()) else {
              return;
          };
 -        self.reply(&callee, id, ERROR, psio::to_pssz(&why.to_string()));
 +        self.reply(&callee, id, ERROR, psio::to_pssz(&why));
      }
-
+ 
      /// A reply from `from` to the open request `id`.
-@@ -1514,7 +1514,7 @@ impl Broker {
+@@ -1772,7 +1772,7 @@ impl Broker {
                      body,
                      ..Envelope::default()
                  };
@@ -77,7 +77,7 @@ index 2a09881ac722f9c97b9778d3c3286c784cd3d671..c7c77ca3709d042a9b8e6ebc417cdab7
              }
              None => self.outside.push(Outside {
                  to: pending.requester,
-@@ -1561,7 +1561,7 @@ impl Broker {
+@@ -1819,7 +1819,7 @@ impl Broker {
                  ..Envelope::default()
              };
              // (An outside requester has no clock of the broker's kind.)
@@ -85,8 +85,8 @@ index 2a09881ac722f9c97b9778d3c3286c784cd3d671..c7c77ca3709d042a9b8e6ebc417cdab7
 +            self.hand(&requester, &envelope);
          }
      }
-
-@@ -1579,7 +1579,7 @@ impl Broker {
+ 
+@@ -1837,7 +1837,7 @@ impl Broker {
              from: HOST.to_string(),
              in_reply_to: Some(envelope.request),
              method: ERROR.to_string(),
@@ -95,7 +95,7 @@ index 2a09881ac722f9c97b9778d3c3286c784cd3d671..c7c77ca3709d042a9b8e6ebc417cdab7
          };
          if self.members.contains_key(sender) {
              let envelope = Envelope {
-@@ -1591,7 +1591,7 @@ impl Broker {
+@@ -1849,7 +1849,7 @@ impl Broker {
                  body: reply.body,
                  ..Envelope::default()
              };
@@ -104,7 +104,7 @@ index 2a09881ac722f9c97b9778d3c3286c784cd3d671..c7c77ca3709d042a9b8e6ebc417cdab7
          } else {
              self.outside.push(reply);
          }
-@@ -1801,10 +1801,10 @@ impl Broker {
+@@ -2060,10 +2060,10 @@ impl Broker {
                              from: call.from.clone(),
                              to: landing.to_string(),
                              method: psibase_client_plugin::card::CHANGED.to_string(),
@@ -117,7 +117,7 @@ index 2a09881ac722f9c97b9778d3c3286c784cd3d671..c7c77ca3709d042a9b8e6ebc417cdab7
                      }
                  }
                  return;
-@@ -1864,7 +1864,7 @@ impl Broker {
+@@ -2145,7 +2145,7 @@ impl Broker {
                      body: envelope.body,
                      ..Envelope::default()
                  };
@@ -126,7 +126,7 @@ index 2a09881ac722f9c97b9778d3c3286c784cd3d671..c7c77ca3709d042a9b8e6ebc417cdab7
              }
              return;
          }
-@@ -1953,7 +1953,7 @@ impl Broker {
+@@ -2243,7 +2243,7 @@ impl Broker {
                      origin: origin.clone(),
                      deadline: self.now + REQUEST_TIMEOUT_MS,
                      parent: serving,
@@ -135,7 +135,7 @@ index 2a09881ac722f9c97b9778d3c3286c784cd3d671..c7c77ca3709d042a9b8e6ebc417cdab7
                      parked: None,
                      refusal: None,
                      held: false,
-@@ -1972,7 +1972,14 @@ impl Broker {
+@@ -2262,7 +2262,14 @@ impl Broker {
              on_behalf_of: None,
              origin: Some(origin),
          };
@@ -149,9 +149,9 @@ index 2a09881ac722f9c97b9778d3c3286c784cd3d671..c7c77ca3709d042a9b8e6ebc417cdab7
 +            }
 +        }
      }
-
+ 
      /// `present` and `dismiss`: a plugin has its own app's view brought to
-@@ -2084,7 +2091,7 @@ impl Broker {
+@@ -2374,7 +2381,7 @@ impl Broker {
                  pending.parked = None;
                  pending.redelivered = true;
                  pending.deadline = now + REQUEST_TIMEOUT_MS;
@@ -160,7 +160,7 @@ index 2a09881ac722f9c97b9778d3c3286c784cd3d671..c7c77ca3709d042a9b8e6ebc417cdab7
                      again.push(Envelope {
                          instance,
                          request: *id,
-@@ -2102,7 +2109,7 @@ impl Broker {
+@@ -2392,7 +2399,7 @@ impl Broker {
          again.sort_by_key(|e| e.request);
          self.unhold();
          for envelope in again {
@@ -168,8 +168,8 @@ index 2a09881ac722f9c97b9778d3c3286c784cd3d671..c7c77ca3709d042a9b8e6ebc417cdab7
 +            self.hand(app, &envelope);
          }
      }
-
-@@ -2517,13 +2524,12 @@ impl Broker {
+ 
+@@ -2863,13 +2870,12 @@ impl Broker {
                      }
                  }
                  // The bounds, over what is attached already and this.
@@ -187,7 +187,7 @@ index 2a09881ac722f9c97b9778d3c3286c784cd3d671..c7c77ca3709d042a9b8e6ebc417cdab7
                      self.counters.refused += 1;
                      return Err(why);
                  }
-@@ -2920,7 +2926,7 @@ impl Broker {
+@@ -3326,7 +3332,7 @@ impl Broker {
              on_behalf_of: None,
              origin: Some(fuel.clone()),
          };
@@ -195,8 +195,8 @@ index 2a09881ac722f9c97b9778d3c3286c784cd3d671..c7c77ca3709d042a9b8e6ebc417cdab7
 +        self.hand(&fuel, &envelope);
          None
      }
-
-@@ -3415,7 +3421,7 @@ impl Broker {
+ 
+@@ -3891,7 +3897,7 @@ impl Broker {
                  continue;
              }
              match envelope.in_reply_to {
@@ -205,10 +205,10 @@ index 2a09881ac722f9c97b9778d3c3286c784cd3d671..c7c77ca3709d042a9b8e6ebc417cdab7
                  None => self.route_request(&sender, app, kind, instance, envelope),
              }
          }
-@@ -3934,6 +3940,18 @@ mod tests {
+@@ -4564,6 +4570,18 @@ mod tests {
          assert_eq!(plugin.seen().len(), 1);
      }
-
+ 
 +    #[test]
 +    fn a_request_reuses_its_original_body_for_a_possible_retry() {
 +        let mut broker = Broker::new("alice", "c");
@@ -224,10 +224,10 @@ index 2a09881ac722f9c97b9778d3c3286c784cd3d671..c7c77ca3709d042a9b8e6ebc417cdab7
      #[test]
      fn a_request_is_stamped_with_its_sender_and_its_reply_finds_the_way_back() {
          let mut broker = Broker::new("alice", "c");
-@@ -4382,6 +4400,49 @@ mod tests {
+@@ -5014,6 +5032,49 @@ mod tests {
          broker.pump()
      }
-
+ 
 +    #[test]
 +    fn a_packed_table_scan_uses_the_calling_app_and_only_the_hosts_first_answer() {
 +        use psibase_client_plugin::page::{ScanConnection, ScanPage};
@@ -274,7 +274,7 @@ index 2a09881ac722f9c97b9778d3c3286c784cd3d671..c7c77ca3709d042a9b8e6ebc417cdab7
      #[test]
      fn a_users_own_view_on_its_own_service_is_not_asked_and_the_service_is_the_brokers() {
          let mut broker = Broker::new("alice", "c");
-@@ -9592,6 +9653,7 @@ mod tests {
+@@ -11995,6 +12056,7 @@ mod tests {
          });
          poke(&mut broker, "profiles");
          // Delivered once more, the plugin says needs-user again: not a loop.
@@ -283,26 +283,26 @@ index 2a09881ac722f9c97b9778d3c3286c784cd3d671..c7c77ca3709d042a9b8e6ebc417cdab7
              in_reply_to: Some(at_profiles),
              method: "error".into(),
 diff --git a/rust/psibase_broker/src/lib.rs b/rust/psibase_broker/src/lib.rs
-index 8cf34c29018c29c07b0d485ddc5c2179fd80da6a..7d59de90de9493298dd1810feb0c672a4c4ed21f 100644
+index 6fb7ecfc6f4ed18254e63a53322a66c686c15427..a19a7213b11a1336122e61d80a7c7504753b71ca 100644
 --- a/rust/psibase_broker/src/lib.rs
 +++ b/rust/psibase_broker/src/lib.rs
-@@ -18,6 +18,10 @@
- pub mod broker;
- pub mod live;
- pub mod reflect;
+@@ -48,6 +48,10 @@ macro_rules! page_types {
+         }
+     };
+ }
 +#[cfg(any(target_arch = "wasm32", test))]
 +mod service_wire;
 +#[cfg(any(target_arch = "wasm32", test))]
 +mod table_wire;
  #[cfg(target_arch = "wasm32")]
  pub mod wasm;
-
+ 
 diff --git a/rust/psibase_broker/src/live.rs b/rust/psibase_broker/src/live.rs
 index 47299655ec96c7c259a5f697b2c587b227a6a2c5..0b3a0ed36e6946fe3cad07e0b023a648134f447d 100644
 --- a/rust/psibase_broker/src/live.rs
 +++ b/rust/psibase_broker/src/live.rs
 @@ -13,8 +13,9 @@
-
+ 
  use crate::broker::{valid_app, Broker, Outside};
  use psibase_client_plugin::envelope::{view_address, ERROR, NEXT};
 -use psibase_client_plugin::live::{Live, METHOD};
@@ -310,12 +310,12 @@ index 47299655ec96c7c259a5f697b2c587b227a6a2c5..0b3a0ed36e6946fe3cad07e0b023a648
  use psibase_client_plugin::CONTRACT_STREAMS;
 +use psio::PsszView;
  use std::collections::HashMap;
-
+ 
  /// The most a live query's prepared bytes may be, from a page.
 @@ -29,6 +30,12 @@ pub enum LiveOut {
      End(Option<String>),
  }
-
+ 
 +/// The browser can retain the packed message until it hands the answer to its page.
 +pub(crate) enum LiveViewOut<'a> {
 +    Item(PsszView<'a, Live>),
@@ -420,11 +420,11 @@ index 47299655ec96c7c259a5f697b2c587b227a6a2c5..0b3a0ed36e6946fe3cad07e0b023a648
 +    }
 +}
 diff --git a/rust/psibase_broker/src/reflect.rs b/rust/psibase_broker/src/reflect.rs
-index 96ac75fd8cd24d01342b10420e38d9491510dbcf..05c02bfbeca5274bb3202c094bb83d0b7ca81787 100644
+index 6dbb3cb9705fc47e3f02dfb1a6c145eaa730b036..fcdd97cef1a00539500cc9b6be6791debb3a3bc6 100644
 --- a/rust/psibase_broker/src/reflect.rs
 +++ b/rust/psibase_broker/src/reflect.rs
-@@ -57,6 +57,27 @@ use psio::IJson as Json;
-
+@@ -58,6 +58,27 @@ use psio::IJson as Json;
+ 
  /// The most the byte values of one call, or of one result, may be together.
  pub const MAX_BESIDE_BYTES: usize = 8 * 1024 * 1024;
 +
@@ -451,10 +451,10 @@ index 96ac75fd8cd24d01342b10420e38d9491510dbcf..05c02bfbeca5274bb3202c094bb83d0b
  /// The most byte values one call, or one result, may hold.
  pub const MAX_BESIDE_VALUES: usize = 64;
  /// The digits of what the sender chose, in a marker.
-@@ -663,6 +684,65 @@ impl Reflect {
+@@ -664,6 +685,65 @@ impl Reflect {
          })
      }
-
+ 
 +    /// A page can call only its own published methods. Host notifications
 +    /// use dedicated authenticated dispatch paths even if also in the schema.
 +    pub fn check_page_request(&self, method: &str, body: &[u8]) -> Result<()> {
@@ -519,22 +519,22 @@ index 96ac75fd8cd24d01342b10420e38d9491510dbcf..05c02bfbeca5274bb3202c094bb83d0b
          let (interface, _) = self.method(method)?;
 diff --git a/rust/psibase_broker/src/service_wire.rs b/rust/psibase_broker/src/service_wire.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..23be8640850ecb5b44e40503e173668d48c5df1c
+index 0000000000000000000000000000000000000000..3f00a9faa17da7f2b499e8d4c11a8784e6a08834
 --- /dev/null
 +++ b/rust/psibase_broker/src/service_wire.rs
-@@ -0,0 +1,114 @@
-+//! Browser service boundary. Only the broker can create Submit, including
-+//! the attribution used by the host's approval and answer filtering rules.
+@@ -0,0 +1,93 @@
++//! Browser service boundary: a plugin's calls to its own service. A
++//! transaction is not here: the broker hands one out as its own packed
++//! record (`SubmitCall`), and its result comes back by `host_applied`.
 +//! Keep the layouts in sync with Supervisor's service-wire.ts.
-+use crate::broker::{Submit, SUBMIT};
 +use psibase_client_plugin::{
-+    host::{api::args, Applied, Update},
++    host::{api::args, Update},
 +    stamp::Stamped,
 +};
 +use psio::validate_pssz;
 +
 +pub fn is_service(method: &str) -> bool {
-+    matches!(method, "query" | "read" | "read_at" | "subscribe" | SUBMIT)
++    matches!(method, "query" | "read" | "read_at" | "subscribe")
 +}
 +
 +/// Borrow the frame for validation. The original allocation then moves to
@@ -545,7 +545,6 @@ index 0000000000000000000000000000000000000000..23be8640850ecb5b44e40503e173668d
 +        "subscribe" => validate_pssz::<args::subscribe>(&body).ok()?,
 +        "read" => validate_pssz::<args::read>(&body).ok()?,
 +        "read_at" => validate_pssz::<args::read_at>(&body).ok()?,
-+        SUBMIT => validate_pssz::<Submit>(&body).ok()?,
 +        _ => return None,
 +    }
 +    Some(body)
@@ -555,7 +554,6 @@ index 0000000000000000000000000000000000000000..23be8640850ecb5b44e40503e173668d
 +        "query" => validate_pssz::<Vec<u8>>(&body).ok()?,
 +        "subscribe" => validate_pssz::<Update>(&body).ok()?,
 +        "read" | "read_at" => validate_pssz::<Stamped>(&body).ok()?,
-+        SUBMIT => validate_pssz::<Applied>(&body).ok()?,
 +        _ => return None,
 +    }
 +    Some(body)
@@ -564,9 +562,9 @@ index 0000000000000000000000000000000000000000..23be8640850ecb5b44e40503e173668d
 +#[cfg(test)]
 +mod tests {
 +    use super::*;
-+    use crate::broker::TxAction;
++    use crate::broker::SUBMIT;
 +    use psibase_client_plugin::{
-+        host::{Evidence, Query, PQL},
++        host::{Query, PQL},
 +        stamp::Stamp,
 +    };
 +    use psio::to_pssz;
@@ -585,25 +583,6 @@ index 0000000000000000000000000000000000000000..23be8640850ecb5b44e40503e173668d
 +            body: bytes.clone(),
 +            block: block.clone(),
 +        };
-+        let tx = Submit {
-+            actions: vec![TxAction {
-+                service: "chat".into(),
-+                method: "say".into(),
-+                data: bytes.clone(),
-+            }],
-+            evidence: Some(vec![Evidence {
-+                verify_service: "proof".into(),
-+                claim: vec![0; 32],
-+                proof: vec![1, 0, 255],
-+            }]),
-+            evidence_by: Some(vec!["chat".into()]),
-+            own: Some(vec![0]),
-+        };
-+        let applied = Applied {
-+            id: "123".into(),
-+            block,
-+            answers: Some(vec![bytes.clone()]),
-+        };
 +        for (method, args, answer) in [
 +            ("query", to_pssz(&(q.clone(),)), to_pssz(&bytes)),
 +            (
@@ -618,7 +597,6 @@ index 0000000000000000000000000000000000000000..23be8640850ecb5b44e40503e173668d
 +            ),
 +            ("read", to_pssz(&(q.clone(),)), to_pssz(&stamped)),
 +            ("read_at", to_pssz(&(q, 34u32)), to_pssz(&stamped)),
-+            (SUBMIT, to_pssz(&tx), to_pssz(&applied)),
 +        ] {
 +            assert!(is_service(method));
 +            let (a, b) = (args.as_ptr(), answer.as_ptr());
@@ -630,10 +608,11 @@ index 0000000000000000000000000000000000000000..23be8640850ecb5b44e40503e173668d
 +            // A query result is an unframed byte sequence. Every byte is valid.
 +            assert_eq!(reply(method, vec![255]).is_some(), method == "query");
 +        }
-+        for method in ["other", "table_get", "login", "tx_submit", "present"] {
++        // (A transaction is none of these: it is handed out as its own record.)
++        for method in ["other", "table_get", "login", "tx_submit", "present", SUBMIT] {
 +            assert!(!is_service(method));
-+            assert!(request(method, to_pssz(&tx)).is_none());
-+            assert!(reply(method, to_pssz(&applied)).is_none());
++            assert!(request(method, to_pssz(&stamped)).is_none());
++            assert!(reply(method, to_pssz(&stamped)).is_none());
 +        }
 +    }
 +}
@@ -875,7 +854,7 @@ index 0000000000000000000000000000000000000000..4ac37253415331af6087ca6a9ab38c41
 +    }
 +}
 diff --git a/rust/psibase_broker/src/wasm.rs b/rust/psibase_broker/src/wasm.rs
-index 96329a6174b4c121f7375686c624883b7e821c54..a220daecdc7b632d4ddc920148e727ea5067a39c 100644
+index bbd515e9327cc1847faf8f986c717784c199e6d2..422ea453df651dbe8dcd6a51fcb02849d6e082fe 100644
 --- a/rust/psibase_broker/src/wasm.rs
 +++ b/rust/psibase_broker/src/wasm.rs
 @@ -15,7 +15,7 @@
@@ -887,9 +866,9 @@ index 96329a6174b4c121f7375686c624883b7e821c54..a220daecdc7b632d4ddc920148e727ea
  //!   start(user, chain)                 (each a ptr, len of text) once, first
  //!   add_plugin(app, member, schema, now) -> out     the app's client plugin was instantiated as
  //!                                      `member`; `schema` is what its `schema` export gave.
-@@ -94,10 +94,12 @@
- //!                                      "error" (json: a string) or "next"; json is the
- //!                                      result by the host interface's schema
+@@ -110,10 +110,12 @@
+ //!                                      call but no `submit`, fail that call's module in words,
+ //!                                      and the outcome's `error` says why
  //!   tick(now, paused_ms) -> out        time passed: requests whose time is up fail
 -//! out: a u64, (ptr << 32) | len, of JSON text valid until the next call:
 +//!   table_reply(id, failed, ptr, len, now) -> out   PSSZ result or PSSZ error string, consumes alloc
@@ -899,53 +878,74 @@ index 96329a6174b4c121f7375686c624883b7e821c54..a220daecdc7b632d4ddc920148e727ea
  //!     "request": number,
 -//!     "hostCalls": [{ "id", "from", "app", "origin", "root", "own", "method", "json", "notification",
 +//!     "hostCalls": [{ "id", "from", "app", "origin", "root", "own", "method", "json", "table", "notification",
- //!                     "confirm", "under": string|null, "fuel": number }],
+ //!                     "packed": { "ptr", "len" }|null }],
  //!     "outside":   [{ "to", "from", "inReplyTo": number|null, "method", "json", "live": {..}|null,
  //!                     "beside": {..}|null }],
-@@ -130,21 +132,27 @@
+@@ -127,8 +129,9 @@
+ //! is a view, or the app's plugin serving a request its own view sent it.
+ //!
+ //! `hostCalls` is what the host must do (query, subscribe, submit, ask,
+-//! sleep, the table calls). For every call but `submit`, `json` is the
+-//! arguments by name and `packed` is null.
++//! sleep, the table calls). For every call but `submit`, the table calls
++//! and a plugin's calls to its own service (`query`, `subscribe`, `read`,
++//! `read_at`), `json` is the arguments by name and `packed` is null.
+ //!
+ //! A TRANSACTION IS HANDED OUT PACKED, AND AS NOTHING ELSE. For the host
+ //! call `submit`, `json` is the empty text and `packed` says where ONE
+@@ -150,23 +153,30 @@
  //! `outside` is what goes to a page: a reply
  //! (`method` "ok" with the result as JSON, or "error" with the text) or an
  //! event (`inReplyTo` null; `method` its name; `json` its arguments).
+-//! Envelopes between modules are packed (pssz) and pass through untouched.
+-//! What the host itself reads or writes is JSON, with three exceptions that
+-//! are packed records, each with vectors every host is held to
+-//! (`tests/data/packed-submits.json` here, and the plugin library's
+-//! `tests/data/packed-actions.json`): a transaction handed out, a
+-//! transaction's result, and the list of an app's verify services.
 +//! `page_call(app,method,body,shown,now)` and `listen_packed(app)` keep
 +//! typed page replies, errors and events at `packed`, with `json` empty.
 +//! `event_json(app,method,body)` explicitly projects one legacy event.
- //! Envelopes between modules are packed (pssz) and pass through untouched;
--//! everything the host itself reads or writes is JSON, so it needs no
--//! packing code of its own.
++//! Envelopes between modules are packed (pssz) and pass through untouched;
 +//! table calls carry PSSZ arguments at `table` (ptr, len) with empty `json`.
-+//! query/read/read_at/subscribe/submit use `packed`, with typed `service_reply` only.
++//! query/read/read_at/subscribe use `packed`, with typed `service_reply` only.
 +//! The host copies the arguments before the next call into this module.
++//! A transaction handed out, a transaction's result and the list of an
++//! app's verify services are packed records too, each with vectors every
++//! host is held to (`tests/data/packed-submits.json` here, and the plugin
++//! library's `tests/data/packed-actions.json`).
  //!
  //! A plugin another plugin addresses must have been added before: loading
  //! is the host's and is not synchronous in a browser. One that was not is
  //! answered "no client plugin"; the host may add it and the caller retry.
-
--use crate::broker::{Broker, HostCall, ModuleIo, Outside, Submit, SUBMIT};
+ 
+ use crate::broker::{Broker, HostCall, ModuleIo, Outside, SUBMIT, SUBMIT_BY_APPLIED};
 -use crate::live::{LiveCalls, LiveOut};
 -use crate::reflect::{quoted, Reflect};
-+use crate::broker::{Broker, HostCall, ModuleIo, Outside, SUBMIT};
 +use crate::live::{LiveCalls, LiveViewOut};
 +use crate::reflect::{peer_callback, quoted, Reflect, MAX_PAGE_BYTES};
 +use crate::{service_wire, table_wire};
  use psibase_client_plugin::envelope::{view_address, Envelope, ERROR, NEXT};
  use psibase_client_plugin::host;
-+use psibase_client_plugin::live::LivePsszAccessors;
- use psibase_client_plugin::names::AccountNumber;
 -use psio::JsonText;
++use psibase_client_plugin::live::LivePsszAccessors;
 +use psio::PsszPack;
  use std::cell::RefCell;
  use std::collections::{HashMap, HashSet};
-
-@@ -163,7 +171,7 @@ thread_local! {
+ 
+@@ -185,8 +195,9 @@ thread_local! {
      static STATE: RefCell<Option<State>> = RefCell::new(None);
      static OUT: RefCell<Vec<u8>> = RefCell::new(Vec::new());
      /// The bytes of the live answers of the outcome given last (`LiveItemOut`),
--    /// and of the byte values of its replies (`BesideOut`).
-+    /// the byte values of its replies (`BesideOut`), and pending table arguments.
+-    /// of the byte values of its replies (`BesideOut`), and of the records
+-    /// of its transactions (`HostCallOut::packed`).
++    /// of the byte values of its replies (`BesideOut`), of the records of
++    /// its transactions (`HostCallOut::packed`), and the pending table and
++    /// service arguments.
      static ANSWERS: RefCell<Vec<Vec<u8>>> = RefCell::new(Vec::new());
      /// The byte values given for the call made next (`beside`).
      static BESIDE: RefCell<Vec<Vec<u8>>> = RefCell::new(Vec::new());
-@@ -179,8 +187,8 @@ impl ModuleIo for Member {
+@@ -202,8 +213,8 @@ impl ModuleIo for Member {
              anyhow::bail!("the module trapped");
          }
          Ok(sent
@@ -956,7 +956,7 @@ index 96329a6174b4c121f7375686c624883b7e821c54..a220daecdc7b632d4ddc920148e727ea
              .collect())
      }
      fn contract(&self) -> u32 {
-@@ -195,8 +203,8 @@ struct State {
+@@ -218,8 +229,8 @@ struct State {
      plugins: HashMap<String, Reflect>,
      /// The host's own interface, for its calls' arguments and results.
      host: Reflect,
@@ -967,7 +967,7 @@ index 96329a6174b4c121f7375686c624883b7e821c54..a220daecdc7b632d4ddc920148e727ea
      /// Host calls that are open: the method by id (for the reply's type).
      host_calls: HashMap<u64, String>,
      /// The open `present` host calls: whose view, and for which request,
-@@ -208,9 +216,13 @@ struct State {
+@@ -231,9 +242,13 @@ struct State {
      /// The open calls whose reply carries its byte values beside its JSON
      /// (`call_beside`).
      beside: HashSet<u64>,
@@ -976,47 +976,41 @@ index 96329a6174b4c121f7375686c624883b7e821c54..a220daecdc7b632d4ddc920148e727ea
 +    page_calls: HashSet<u64>,
 +    packed_events: HashSet<String>,
  }
-
+ 
 -#[derive(Default, JsonText)]
 +#[derive(Default, PsszPack)]
  #[psio(rename_all = "camelCase")]
  struct HostCallOut {
      id: u64,
-@@ -224,6 +236,7 @@ struct HostCallOut {
-     own: bool,
-     method: String,
+@@ -249,14 +264,17 @@ struct HostCallOut {
+     /// The call's arguments by name; the empty text for `submit`, which is
+     /// handed out packed and as nothing else.
      json: String,
 +    table: Option<BytesAt>,
      notification: bool,
-     confirm: bool,
-     under: Option<String>,
-@@ -232,16 +245,17 @@ struct HostCallOut {
-     fuel: u32,
-     /// `submit` only: the words a `submit_under` was sent under (`Broker::permission_of`); none for any other.
-     permission: Option<String>,
-+    packed: Option<BytesAt>,
+-    /// `submit` only: where its one packed record is (`SubmitCall` in
+-    /// broker.rs), in this module's memory until the next call. Null for
+-    /// every other call. All a host decides a transaction by is in it.
++    /// `submit`: where its one packed record is (`SubmitCall` in
++    /// broker.rs), in this module's memory until the next call. All a host
++    /// decides a transaction by is in it. `query`, `subscribe`, `read` and
++    /// `read_at`: where the call's own arguments are, held to their form
++    /// (`service_wire`). None for every other call.
+     packed: Option<BytesAt>,
  }
-
--#[derive(Default, JsonText)]
-+#[derive(Default, PsszPack)]
- #[psio(rename_all = "camelCase")]
- struct JoinedOut {
-     service: String,
-     how: String,
- }
-
+ 
 -#[derive(Default, JsonText)]
 +#[derive(Default, PsszPack)]
  #[psio(rename_all = "camelCase")]
  struct OutsideOut {
      to: String,
-@@ -253,18 +267,19 @@ struct OutsideOut {
+@@ -268,18 +286,19 @@ struct OutsideOut {
      live: Option<LiveItemOut>,
      /// The byte values of a reply to `call_beside`.
      beside: Option<BesideOut>,
 +    packed: Option<BytesAt>,
  }
-
+ 
  /// A reply's byte values: what their markers in its JSON begin with, and
  /// where each one's bytes are in this module's memory, until the next call.
 -#[derive(Default, JsonText)]
@@ -1026,14 +1020,14 @@ index 96329a6174b4c121f7375686c624883b7e821c54..a220daecdc7b632d4ddc920148e727ea
      marker: String,
      bytes: Vec<BytesAt>,
  }
-
+ 
 -#[derive(Default, JsonText)]
 +#[derive(Default, PsszPack)]
  #[psio(rename_all = "camelCase")]
  struct BytesAt {
      ptr: u32,
-@@ -273,7 +288,7 @@ struct BytesAt {
-
+@@ -288,7 +307,7 @@ struct BytesAt {
+ 
  /// One answer of a live query: `ptr`, `len` are its bytes in this module's
  /// memory, until the next call.
 -#[derive(Default, JsonText)]
@@ -1041,18 +1035,18 @@ index 96329a6174b4c121f7375686c624883b7e821c54..a220daecdc7b632d4ddc920148e727ea
  #[psio(rename_all = "camelCase")]
  struct LiveItemOut {
      block: u32,
-@@ -283,7 +298,7 @@ struct LiveItemOut {
+@@ -298,7 +317,7 @@ struct LiveItemOut {
      len: u32,
  }
-
+ 
 -#[derive(Default, JsonText)]
 +#[derive(Default, PsszPack)]
  #[psio(rename_all = "camelCase")]
  struct Outcome {
      error: Option<String>,
-@@ -310,9 +325,9 @@ unsafe fn text(ptr: *const u8, len: usize) -> String {
+@@ -325,9 +344,9 @@ unsafe fn text(ptr: *const u8, len: usize) -> String {
  }
-
+ 
  fn give(outcome: &Outcome) -> u64 {
 -    let json = psio::to_json(outcome).into_bytes();
 +    let packed = psio::to_pssz(outcome);
@@ -1062,14 +1056,44 @@ index 96329a6174b4c121f7375686c624883b7e821c54..a220daecdc7b632d4ddc920148e727ea
          let out = out.borrow();
          ((out.as_ptr() as u64) << 32) | out.len() as u64
      })
-@@ -320,10 +335,14 @@ fn give(outcome: &Outcome) -> u64 {
-
+@@ -335,7 +354,9 @@ fn give(outcome: &Outcome) -> u64 {
+ 
  impl State {
      fn host_call(&mut self, call: HostCall) -> HostCallOut {
--        let json = if call.method == SUBMIT {
--            psio::from_pssz::<Submit>(&call.body)
--                .map(|s| psio::to_json(&s))
--                .map_err(|e| e.to_string())
+-        if !call.notification {
++        if call.method == crate::broker::CANCELLED {
++            self.host_calls.remove(&call.id);
++        } else if !call.notification {
+             self.host_calls.insert(call.id, call.method.clone());
+         }
+         if call.method == SUBMIT {
+@@ -343,15 +364,6 @@ impl State {
+             // (`SubmitCall`), byte for byte, kept where the host reads it
+             // until the next call. It is not read here, and nothing of it
+             // is written as JSON.
+-            let packed = ANSWERS.with(|kept| {
+-                let mut kept = kept.borrow_mut();
+-                kept.push(call.body);
+-                let record = kept.last().unwrap();
+-                BytesAt {
+-                    ptr: record.as_ptr() as u32,
+-                    len: record.len() as u32,
+-                }
+-            });
+             return HostCallOut {
+                 id: call.id,
+                 from: call.from,
+@@ -361,11 +373,20 @@ impl State {
+                 own: call.asker == crate::broker::Asker::OwnView,
+                 method: call.method,
+                 json: String::new(),
++                table: None,
+                 notification: call.notification,
+-                packed: Some(packed),
++                packed: Some(keep_body(call.body)),
+             };
+         }
+-        let json = if call.method == crate::broker::LOAD_FUEL
 +        let mut table = None;
 +        let mut packed = None;
 +        let json = if table_wire::is_table(&call.method) {
@@ -1078,36 +1102,21 @@ index 96329a6174b4c121f7375686c624883b7e821c54..a220daecdc7b632d4ddc920148e727ea
 +        } else if service_wire::is_service(&call.method) {
 +            packed = service_wire::request(&call.method, call.body).map(keep_body);
 +            Ok(String::new())
-         } else if call.method == crate::broker::LOAD_FUEL
++        } else if call.method == crate::broker::LOAD_FUEL
              || call.method == crate::broker::VERIFIERS
              || (call.method == crate::broker::LOAD_PLUGIN
-@@ -352,7 +371,9 @@ impl State {
-                 .request_json(&call.method, &call.body)
-                 .map_err(|e| format!("{e:#}"))
-         };
--        if !call.notification {
-+        if call.method == crate::broker::CANCELLED {
-+            self.host_calls.remove(&call.id);
-+        } else if !call.notification {
-             self.host_calls.insert(call.id, call.method.clone());
-         }
-         let permission = (call.method == SUBMIT)
-@@ -368,6 +389,7 @@ impl State {
+                 && call.from == psibase_client_plugin::envelope::HOST)
+@@ -403,32 +424,30 @@ impl State {
              method: call.method,
              // What cannot be read is the host's to refuse.
              json: json.unwrap_or_else(|e| format!("{{\"unreadable\":{}}}", quoted(&e))),
 +            table,
              notification: call.notification,
-             confirm: call.confirm,
-             under: call.under,
-@@ -381,30 +403,28 @@ impl State {
-                 .collect(),
-             fuel: call.fuel,
-             permission,
+-            packed: None,
 +            packed,
          }
      }
-
+ 
      fn outside(&mut self, message: Outside) -> OutsideOut {
 -        if let Some(out) = self.live.out(&mut self.broker, &message) {
 +        if let Some(out) = self.live.out_view(&mut self.broker, &message) {
@@ -1144,7 +1153,7 @@ index 96329a6174b4c121f7375686c624883b7e821c54..a220daecdc7b632d4ddc920148e727ea
              };
              return OutsideOut {
                  to: message.to,
-@@ -414,6 +434,7 @@ impl State {
+@@ -438,6 +457,7 @@ impl State {
                  json,
                  live,
                  beside: None,
@@ -1152,7 +1161,7 @@ index 96329a6174b4c121f7375686c624883b7e821c54..a220daecdc7b632d4ddc920148e727ea
              };
          }
          let app = psibase_client_plugin::envelope::app_of(&message.to).to_string();
-@@ -432,6 +453,79 @@ impl State {
+@@ -456,6 +476,79 @@ impl State {
                  } else {
                      self.beside.remove(&id)
                  };
@@ -1232,15 +1241,15 @@ index 96329a6174b4c121f7375686c624883b7e821c54..a220daecdc7b632d4ddc920148e727ea
                  if message.method == ERROR {
                      let why = psio::from_pssz::<String>(&message.body)
                          .unwrap_or_else(|_| "failed".to_string());
-@@ -499,6 +593,7 @@ impl State {
+@@ -523,6 +616,7 @@ impl State {
              json,
              live: None,
              beside,
 +            packed: None,
          }
      }
-
-@@ -513,6 +608,27 @@ impl State {
+ 
+@@ -537,6 +631,27 @@ impl State {
                  break;
              }
              for message in said {
@@ -1268,8 +1277,8 @@ index 96329a6174b4c121f7375686c624883b7e821c54..a220daecdc7b632d4ddc920148e727ea
                  let out = self.outside(message);
                  outcome.outside.push(out);
              }
-@@ -546,8 +662,9 @@ pub extern "C" fn alloc(len: usize) -> *mut u8 {
-
+@@ -570,8 +685,9 @@ pub extern "C" fn alloc(len: usize) -> *mut u8 {
+ 
  /// During the import `deliver`: one envelope the module sent.
  #[no_mangle]
 -pub unsafe extern "C" fn sent(ptr: *const u8, len: usize) {
@@ -1279,8 +1288,8 @@ index 96329a6174b4c121f7375686c624883b7e821c54..a220daecdc7b632d4ddc920148e727ea
 +    let bytes = Vec::from_raw_parts(ptr, len, len.max(1));
      SENT.with(|s| s.borrow_mut().push(bytes));
  }
-
-@@ -579,6 +696,9 @@ pub unsafe extern "C" fn start(
+ 
+@@ -603,6 +719,9 @@ pub unsafe extern "C" fn start(
              presenting: HashMap::new(),
              live: LiveCalls::default(),
              beside: HashSet::new(),
@@ -1290,7 +1299,7 @@ index 96329a6174b4c121f7375686c624883b7e821c54..a220daecdc7b632d4ddc920148e727ea
          })
      });
  }
-@@ -818,6 +938,7 @@ pub unsafe extern "C" fn cancel(app: *const u8, app_len: usize, request: u64, no
+@@ -837,6 +956,7 @@ pub unsafe extern "C" fn cancel(app: *const u8, app_len: usize, request: u64, no
              state.broker.cancel_as(&view_address(&app), request);
              state.calls.remove(&request);
              state.beside.remove(&request);
@@ -1298,7 +1307,7 @@ index 96329a6174b4c121f7375686c624883b7e821c54..a220daecdc7b632d4ddc920148e727ea
              state.broker.forget_shown(request);
          }
          state.settle(now, Outcome::default())
-@@ -921,6 +1042,12 @@ fn request(
+@@ -940,6 +1060,12 @@ fn request(
          });
      }
      with(|state| {
@@ -1311,7 +1320,7 @@ index 96329a6174b4c121f7375686c624883b7e821c54..a220daecdc7b632d4ddc920148e727ea
          let with_bytes = beside.is_some();
          let body = match state.plugins.get(&app) {
              None => Err(format!("{app} has no client plugin here")),
-@@ -944,7 +1071,7 @@ fn request(
+@@ -963,7 +1089,7 @@ fn request(
                  if shown {
                      state.broker.show_others_for(request);
                  }
@@ -1320,10 +1329,10 @@ index 96329a6174b4c121f7375686c624883b7e821c54..a220daecdc7b632d4ddc920148e727ea
                  if with_bytes {
                      state.beside.insert(request);
                  }
-@@ -960,6 +1087,284 @@ fn request(
+@@ -979,6 +1105,284 @@ fn request(
      })
  }
-
+ 
 +/// A packed request is still a call by the app's own view. The page cannot
 +/// set an origin, a target address, an authority, or a host envelope.
 +#[no_mangle]
@@ -1605,29 +1614,16 @@ index 96329a6174b4c121f7375686c624883b7e821c54..a220daecdc7b632d4ddc920148e727ea
  #[no_mangle]
  pub unsafe extern "C" fn host_reply(
      id: u64,
-@@ -974,6 +1379,9 @@ pub unsafe extern "C" fn host_reply(
+@@ -993,6 +1397,9 @@ pub unsafe extern "C" fn host_reply(
          let Some(asked) = state.host_calls.get(&id).cloned() else {
              return state.settle(now, Outcome::default());
          };
 +        if table_wire::is_table(&asked) || service_wire::is_service(&asked) {
 +            return state.settle(now, Outcome::default());
 +        }
-         if method != psibase_client_plugin::envelope::NEXT {
+         if method != psibase_client_plugin::envelope::NEXT || asked == SUBMIT {
              state.host_calls.remove(&id);
          }
-@@ -999,12 +1407,6 @@ pub unsafe extern "C" fn host_reply(
-             state.broker.host_fail(id, &why);
-             return state.settle(now, Outcome::default());
-         }
--        // `submit` is the broker's word for the plugin's `submit` or `tx_submit`: both give `Applied`.
--        let asked = if asked == SUBMIT {
--            "tx_submit".to_string()
--        } else {
--            asked
--        };
-         match state.host.result_body(&asked, &json) {
-             Ok(body) => {
-                 state.broker.host_reply(id, &method, body);
 diff --git a/rust/psibase_client_plugin/src/call.rs b/rust/psibase_client_plugin/src/call.rs
 index 30423a53e3b978f0681501dd9c313ef1c29bc638..2b07e02059df94f809d7cf8e318c39ebb041a6a2 100644
 --- a/rust/psibase_client_plugin/src/call.rs
@@ -1635,7 +1631,7 @@ index 30423a53e3b978f0681501dd9c313ef1c29bc638..2b07e02059df94f809d7cf8e318c39eb
 @@ -6,10 +6,12 @@
  //! unpacked result), [`Streaming`] (a request answered more than once) and
  //! [`Notify`] (an event; nothing comes back).
-
+ 
 +use crate::envelope::Payload;
  use crate::rt::{self, Taken};
  use crate::{Error, Result};
@@ -1649,7 +1645,7 @@ index 30423a53e3b978f0681501dd9c313ef1c29bc638..2b07e02059df94f809d7cf8e318c39eb
 @@ -17,6 +19,44 @@ use std::pin::Pin;
  use std::rc::Rc;
  use std::task::{Context, Poll, Waker};
-
+ 
 +/// An immutable checked reply. Its views borrow the incoming allocation
 +/// and stay valid until the buffer is dropped, including across awaits.
 +#[derive(Debug)]
@@ -1721,7 +1717,7 @@ index 30423a53e3b978f0681501dd9c313ef1c29bc638..2b07e02059df94f809d7cf8e318c39eb
 @@ -65,17 +113,13 @@ impl Remote {
      }
  }
-
+ 
 -fn raw(bytes: &[u8]) -> PsszResult<Vec<u8>> {
 -    Ok(bytes.to_vec())
 -}
@@ -1745,7 +1741,7 @@ index 30423a53e3b978f0681501dd9c313ef1c29bc638..2b07e02059df94f809d7cf8e318c39eb
 +    decode: fn(Payload) -> PsszResult<R>,
      done: bool,
  }
-
+ 
 @@ -113,7 +157,7 @@ impl<R> Future for Call<R> {
                  self.done = true;
                  rt::forget(self.request);
@@ -1769,7 +1765,7 @@ index 30423a53e3b978f0681501dd9c313ef1c29bc638..2b07e02059df94f809d7cf8e318c39eb
 +        Stream::of(request, ReadBuffer::checked)
 +    }
  }
-
+ 
  impl Caller for Streaming {
      type Output<R> = Stream<R>;
      fn call<M: Method>(&self, args: M) -> Stream<M::Result> {
@@ -1782,7 +1778,7 @@ index 30423a53e3b978f0681501dd9c313ef1c29bc638..2b07e02059df94f809d7cf8e318c39eb
 +        Stream::of(request, |body| M::result_from_pssz(&body))
      }
  }
-
+ 
 @@ -160,14 +209,14 @@ impl Caller for Streaming {
  /// The time limit is on the first item only.
  pub struct Stream<R> {
@@ -1791,7 +1787,7 @@ index 30423a53e3b978f0681501dd9c313ef1c29bc638..2b07e02059df94f809d7cf8e318c39eb
 +    decode: fn(Payload) -> PsszResult<R>,
      ended: bool,
  }
-
+ 
  impl<R> Stream<R> {
      /// The items of the request `request`, already sent.
      #[inline]
@@ -1815,11 +1811,11 @@ index 367b576c2557e8100fcf1c345b03d480ed0c9af2..21fb414b2fbf1aa16b617f7a30c205e5
 +++ b/rust/psibase_client_plugin/src/envelope.rs
 @@ -1,6 +1,7 @@
  //! The one message that crosses a module's boundary, in either direction.
-
+ 
 -use psio::{PsszPack, PsszUnpack};
 +use psio::pssz::PsszResult;
 +use psio::{PsszPack, PsszUnpack, PsszView};
-
+ 
  /// Every message between a client plugin, a view and the broker.
  ///
 @@ -16,7 +17,7 @@ use psio::{PsszPack, PsszUnpack};
@@ -1834,7 +1830,7 @@ index 367b576c2557e8100fcf1c345b03d480ed0c9af2..21fb414b2fbf1aa16b617f7a30c205e5
 @@ -34,6 +35,81 @@ pub struct Envelope {
      pub origin: Option<String>,
  }
-
+ 
 +/// A received allocation with a payload inside the validated frame.
 +#[derive(Debug)]
 +pub(crate) struct Payload {
@@ -1914,26 +1910,26 @@ index 367b576c2557e8100fcf1c345b03d480ed0c9af2..21fb414b2fbf1aa16b617f7a30c205e5
  pub const HOST: &str = "host";
  /// The vault: where the user's keys are. Named here so that it can be
 diff --git a/rust/psibase_client_plugin/src/host.rs b/rust/psibase_client_plugin/src/host.rs
-index 17453138f5c368d779e9f1ae247abf49ff19804b..08bcff54716545fd427a4dd5f4e21a77f4676b91 100644
+index cf7e71ba8d6cec78e2e2c14702e3ffce24df67de..86b3ade7137a07a554aea8f1404af1ce73c8ab47 100644
 --- a/rust/psibase_client_plugin/src/host.rs
 +++ b/rust/psibase_client_plugin/src/host.rs
 @@ -2,10 +2,10 @@
  //! the device, as typed async calls. This is the whole of a client plugin's
  //! reach outside its own memory.
-
+ 
 -use crate::call::{Call, Remote, Stream, Streaming};
 +use crate::call::{Call, ReadBuffer, Remote, Stream, Streaming};
  use crate::envelope::HOST;
- use crate::names::AccountNumber;
+ use crate::names::{AccountNumber, MethodNumber};
 -use crate::page::{Connection, Page};
 +use crate::page::{Connection, Page, ScanConnection, ScanPage};
  use crate::store::Write;
  use crate::Result;
  use psio::{JsonText, PsszPack, PsszUnpack, ToPsszSchema};
-@@ -133,7 +133,18 @@ pub struct Update {
- /// [`Transaction::add_for`] ([`fronted_method`]); the broker stamps it
- /// with that service only if this plugin's app is its front, and refuses
- /// it otherwise.
+@@ -143,7 +143,18 @@ pub struct Update {
+ ///
+ /// Packed, `service` is the trailing optional: an action of the plugin's
+ /// own service is the method's 8 bytes and the arguments, nothing more.
 -#[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
 +#[derive(
 +    Debug,
@@ -1948,9 +1944,9 @@ index 17453138f5c368d779e9f1ae247abf49ff19804b..08bcff54716545fd427a4dd5f4e21a77
 +    JsonText,
 +)]
  pub struct Action {
-     pub method: String,
+     pub method: MethodNumber,
      pub data: Vec<u8>,
-@@ -203,7 +214,18 @@ impl Applied {
+@@ -217,7 +228,18 @@ impl Applied {
  /// The verify service is constrained by the host, not by the plugin: an
  /// app's plugin may name only its own account or an account installed by
  /// the same package as the app, and never one of the chain's key verifiers.
@@ -1968,9 +1964,9 @@ index 17453138f5c368d779e9f1ae247abf49ff19804b..08bcff54716545fd427a4dd5f4e21a77
 +    JsonText,
 +)]
  pub struct Evidence {
-     /// The account of a verify service.
-     pub verify_service: String,
-@@ -240,11 +262,19 @@ pub const KEY_VERIFIERS: &[&str] = &["verify-k1", "verify-r1", "verify-br1", "ve
+     /// The account of a verify service: its number (a numbered account of
+     /// a service, `name+255`, is a number like any other).
+@@ -263,11 +285,19 @@ pub const KEY_VERIFIERS: &[AccountNumber] = &[
  /// Why evidence is out of bounds, in words; `None`: within them. The
  /// broker checks this, and the host once more before it signs.
  pub fn evidence_out_of_bounds(evidence: &[Evidence]) -> Option<String> {
@@ -1991,7 +1987,7 @@ index 17453138f5c368d779e9f1ae247abf49ff19804b..08bcff54716545fd427a4dd5f4e21a77
      for piece in evidence {
          if piece.claim.is_empty() || piece.claim.len() > MAX_CLAIM {
              return Some(format!("a claim is 1 to {MAX_CLAIM} bytes"));
-@@ -252,13 +282,9 @@ pub fn evidence_out_of_bounds(evidence: &[Evidence]) -> Option<String> {
+@@ -275,13 +305,9 @@ pub fn evidence_out_of_bounds(evidence: &[Evidence]) -> Option<String> {
          if piece.proof.len() > MAX_PROOF {
              return Some(format!("a proof is at most {MAX_PROOF} bytes"));
          }
@@ -2007,7 +2003,7 @@ index 17453138f5c368d779e9f1ae247abf49ff19804b..08bcff54716545fd427a4dd5f4e21a77
          return Some(format!(
              "the proofs of one transaction are at most {MAX_PROOFS_TOTAL} bytes together"
          ));
-@@ -354,6 +380,7 @@ crate::interface! {
+@@ -383,6 +409,7 @@ crate::interface! {
          fn dismiss_to(request: String, asker: String, back: String);
          fn table_get(table: String, key: Vec<u8>) -> Option<Vec<u8>>;
          fn table_range(table: String, page: Page) -> Connection<Vec<u8>>;
@@ -2015,7 +2011,7 @@ index 17453138f5c368d779e9f1ae247abf49ff19804b..08bcff54716545fd427a4dd5f4e21a77
          fn table_apply(writes: Vec<Write>) -> bool;
          // ---- the user's own files (see [`pick_files`]); a host without
          // them answers "no such method" ----
-@@ -1193,7 +1220,7 @@ pub fn account_of(spelling: &str) -> Call<Option<AccountNumber>> {
+@@ -1406,7 +1433,7 @@ pub fn account_of(spelling: &str) -> Call<Option<AccountNumber>> {
          api::args::account_of {
              spelling: spelling.to_string(),
          },
@@ -2023,9 +2019,9 @@ index 17453138f5c368d779e9f1ae247abf49ff19804b..08bcff54716545fd427a4dd5f4e21a77
 +        |body| account_of_result(&body),
      )
  }
-
-@@ -1278,9 +1305,29 @@ pub fn read_at(query: impl Into<String>, at_least: u32) -> Call<crate::stamp::St
-
+ 
+@@ -1491,9 +1518,29 @@ pub fn read_at(query: impl Into<String>, at_least: u32) -> Call<crate::stamp::St
+ 
  /// A query in another form (a compiled query, say): the answer's bytes.
  pub fn query_as(content_type: impl Into<String>, body: Vec<u8>) -> Call<Vec<u8>> {
 -    proxy().query(Query {
@@ -2054,38 +2050,38 @@ index 17453138f5c368d779e9f1ae247abf49ff19804b..08bcff54716545fd427a4dd5f4e21a77
 +        ReadBuffer::checked(bytes)
      })
  }
-
+ 
 diff --git a/rust/psibase_client_plugin/src/lib.rs b/rust/psibase_client_plugin/src/lib.rs
-index bf6f6b6b50e3f4689848924d58b0194b7bda3891..da6ef221f21ecc072e87cd1fb4132eef7c0294f5 100644
+index 63d9e80e9e5432cb3c84aea3360b24d699e3c630..f3b4959ca33a1ff7e9a3c142990e318fc94e598d 100644
 --- a/rust/psibase_client_plugin/src/lib.rs
 +++ b/rust/psibase_client_plugin/src/lib.rs
 @@ -56,7 +56,7 @@ pub mod store;
  pub mod table;
  pub mod term;
-
+ 
 -pub use call::{Call, Notify, Remote, Signal, Stream, Streaming, Watcher};
 +pub use call::{Call, Notify, ReadBuffer, Remote, Signal, Stream, Streaming, Watcher};
  pub use envelope::Envelope;
- pub use names::AccountNumber;
-
-@@ -97,9 +97,9 @@ pub const CONTRACT: u32 = 1;
+ pub use names::{AccountNumber, MethodNumber};
+ 
+@@ -95,9 +95,9 @@ pub const CONTRACT: u32 = 3;
  /// A client carries a stream only from a module of this contract and only
  /// to one; a module of [`CONTRACT`] is run as before.
- pub const CONTRACT_STREAMS: u32 = 2;
+ pub const CONTRACT_STREAMS: u32 = 4;
 -pub use page::{Connection, Edge, Page, PageInfo};
 +pub use page::{Connection, Edge, Page, PageInfo, ScanPage};
  pub use rt::{log, now_ms, spawn, Incoming, LocalFuture};
 -pub use table::{Batch, Row, Table};
 +pub use table::{Batch, PageBuffer, Row, RowBuffer, Table};
-
+ 
  #[doc(hidden)]
  pub use paste;
 diff --git a/rust/psibase_client_plugin/src/live.rs b/rust/psibase_client_plugin/src/live.rs
-index 5e8b39f586bde2026ecc3444cb1854b2d14b262b..89b929b7b1d31ebf06bf056078270bed91e45b97 100644
+index 76086487a60b88e7351365e0147742d96c6bd783..f30f15ea76185135e86cf9525846035a35e50334 100644
 --- a/rust/psibase_client_plugin/src/live.rs
 +++ b/rust/psibase_client_plugin/src/live.rs
 @@ -30,7 +30,7 @@
-
+ 
  use crate::envelope::{CANCEL, HOST};
  use crate::rt::{self, Incoming};
 -use crate::{Result, Signal, Stream};
@@ -2095,7 +2091,7 @@ index 5e8b39f586bde2026ecc3444cb1854b2d14b262b..89b929b7b1d31ebf06bf056078270bed
  use std::future::Future;
 @@ -45,7 +45,18 @@ pub const METHOD: &str = "live";
  pub const MAX_ITEM_BYTES: usize = 8 * 1024 * 1024;
-
+ 
  /// One answer of a live query.
 -#[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
 +#[derive(
@@ -2124,7 +2120,7 @@ index 5e8b39f586bde2026ecc3444cb1854b2d14b262b..89b929b7b1d31ebf06bf056078270bed
          changed.await;
      }
  }
-
+ 
 -/// Opens a live query on the plugin of `app`: its answers, as they come.
 -/// Dropped before its end, the query is withdrawn.
  #[inline]
@@ -2145,7 +2141,7 @@ index 5e8b39f586bde2026ecc3444cb1854b2d14b262b..89b929b7b1d31ebf06bf056078270bed
 +        rt::DEFAULT_TIMEOUT_MS,
      )
  }
-
+ 
 +/// Open a live query with owned items. Use [`open_view`] to borrow fields.
 +#[inline]
 +pub fn open(app: &str, query: Vec<u8>) -> Stream<Live> {
@@ -2206,7 +2202,7 @@ index 580e949c20f0b45a2be275c6c4339362c50cdb7d..fc86c025d68dec60731e03d9c8437235
 +++ b/rust/psibase_client_plugin/src/message.rs
 @@ -47,7 +47,18 @@ pub const MAX_NAME: usize = 32;
  pub const MAX_TYPES: usize = 256;
-
+ 
  /// What every carrier carries.
 -#[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
 +#[derive(
@@ -2227,7 +2223,7 @@ index 580e949c20f0b45a2be275c6c4339362c50cdb7d..fc86c025d68dec60731e03d9c8437235
 @@ -209,17 +220,52 @@ pub fn entry(name: &str) -> String {
      format!("message.{name}")
  }
-
+ 
 -/// The header of an envelope: everything but what the body says. The
 -/// envelope is refused whole when it is not one.
 -pub fn open_envelope(bytes: &[u8]) -> Result<MessageEnvelope, MessageError> {
@@ -2265,7 +2261,7 @@ index 580e949c20f0b45a2be275c6c4339362c50cdb7d..fc86c025d68dec60731e03d9c8437235
      }
      Ok(envelope)
  }
-
+ 
 +/// Materialize a checked envelope. Use [`view_envelope`] for routing.
 +pub fn open_envelope(bytes: &[u8]) -> Result<MessageEnvelope, MessageError> {
 +    let envelope = view_envelope(bytes)?;
@@ -2283,7 +2279,7 @@ index 580e949c20f0b45a2be275c6c4339362c50cdb7d..fc86c025d68dec60731e03d9c8437235
  pub fn overhead(app: &str, name: &str) -> usize {
      psio::to_pssz(&MessageEnvelope {
 @@ -339,12 +385,24 @@ pub trait Messages: Sized {
-
+ 
      /// Checks an envelope's header against the declarations: this app's, a
      /// type of the schema, sealed exactly where declared, within its
 -    /// maximum. THE ONE PLACE the clear/sealed rule is decided here.
@@ -2347,7 +2343,7 @@ index 580e949c20f0b45a2be275c6c4339362c50cdb7d..fc86c025d68dec60731e03d9c8437235
 @@ -558,6 +616,12 @@ macro_rules! messages {
                  }
              }
-
+ 
 +            fn open_with_id(bytes: &[u8]) -> ::core::result::Result<(Self, ::core::option::Option<u64>), $crate::message::MessageError> {
 +                let envelope = $crate::message::view_envelope(bytes)?;
 +                let declared = Self::check_view(envelope)?;
@@ -2362,7 +2358,7 @@ index 8f16dbd0df5e0bbe8c9f32cdcf68a5291f07713c..e15213b80f29e3eee503cf395713258a
 --- a/rust/psibase_client_plugin/src/message_calls.rs
 +++ b/rust/psibase_client_plugin/src/message_calls.rs
 @@ -111,10 +111,10 @@ pub fn reply_of<M: Messages>(request: &str) -> Option<&'static str> {
-
+ 
  /// Whether an envelope may go to a mailbox: a call's half may not.
  pub fn mailable(bytes: &[u8]) -> Result<(), MessageError> {
 -    let envelope = crate::message::open_envelope(bytes)?;
@@ -2373,7 +2369,7 @@ index 8f16dbd0df5e0bbe8c9f32cdcf68a5291f07713c..e15213b80f29e3eee503cf395713258a
 +        Some(_) => Err(MessageError::NotACall(envelope.r#type.to_owned())),
      }
  }
-
+ 
 diff --git a/rust/psibase_client_plugin/src/page.rs b/rust/psibase_client_plugin/src/page.rs
 index 946cf6db641ecb2ecb1db7fc80fdf6b53b8e3f4d..f472baa1af3f9c49483509549ba77f26a58633da 100644
 --- a/rust/psibase_client_plugin/src/page.rs
@@ -2542,7 +2538,7 @@ index 946cf6db641ecb2ecb1db7fc80fdf6b53b8e3f4d..f472baa1af3f9c49483509549ba77f26
 +    pub page_info: ScanPageInfo,
 +    pub block: u32,
  }
-
+ 
  /// Where a page stands in its list: whether there are rows after it and
  /// before it, and the cursors of its first and last rows.
 -#[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
@@ -2563,7 +2559,7 @@ index 946cf6db641ecb2ecb1db7fc80fdf6b53b8e3f4d..f472baa1af3f9c49483509549ba77f26
      /// Whether the list has rows after the last row of this page.
 @@ -87,7 +232,18 @@ pub struct PageInfo {
  }
-
+ 
  /// One row of a page, with the cursor that names its place in the list.
 -#[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
 +#[derive(
@@ -2582,7 +2578,7 @@ index 946cf6db641ecb2ecb1db7fc80fdf6b53b8e3f4d..f472baa1af3f9c49483509549ba77f26
      /// The row itself.
      pub node: T,
 @@ -98,7 +254,9 @@ pub struct Edge<T> {
-
+ 
  /// A page of a list. `block` is the block it was read at where it comes
  /// from the chain, and 0 where it does not.
 -#[derive(Debug, Clone, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
@@ -2701,22 +2697,22 @@ index 946cf6db641ecb2ecb1db7fc80fdf6b53b8e3f4d..f472baa1af3f9c49483509549ba77f26
 -        block: 0,
      })
  }
-
+ 
 diff --git a/rust/psibase_client_plugin/src/rt.rs b/rust/psibase_client_plugin/src/rt.rs
-index e6a44b36cb05cdc5b202eade9134ab949e5074d6..ebed0f54c2cd6489290efd312b921b2834e03808 100644
+index c8eebe86e6c87fbefb52a9639a2c57f06fd5f45b..0e7901928792c250d32463435a0bfb681c46726d 100644
 --- a/rust/psibase_client_plugin/src/rt.rs
 +++ b/rust/psibase_client_plugin/src/rt.rs
 @@ -7,7 +7,7 @@
  //! thread-local outbox and clock ([`testing`]), so a plugin's logic is tested
  //! without a host.
-
+ 
 -use crate::envelope::{Envelope, ERROR, LOGIN, NEXT, OK};
 +use crate::envelope::{span_of, Envelope, EnvelopePsszAccessors, Payload, ERROR, LOGIN, NEXT, OK};
  use crate::{Error, Result};
  use std::cell::RefCell;
  use std::collections::{HashMap, VecDeque};
 @@ -51,8 +51,8 @@ struct Task {
-
+ 
  /// A reply as it waits to be taken by the task that asked.
  pub(crate) struct Reply {
 -    pub method: String,
@@ -2724,12 +2720,12 @@ index e6a44b36cb05cdc5b202eade9134ab949e5074d6..ebed0f54c2cd6489290efd312b921b28
 +    last: bool,
 +    result: Result<Payload>,
  }
-
+ 
  struct Wait {
 @@ -467,37 +467,46 @@ fn expire() {
  /// for the next change of the contract, as [`crate::NO_TERMINAL`] says.
  pub const LOGIN_IS_THE_HOSTS: &str = "not-the-caller: login is for the host alone";
-
+ 
 +fn deliver_reply(request: u64, method: &str, body: Payload) {
 +    let waker = RT.with(|rt| {
 +        let mut rt = rt.borrow_mut();
@@ -2802,7 +2798,7 @@ index e6a44b36cb05cdc5b202eade9134ab949e5074d6..ebed0f54c2cd6489290efd312b921b28
          if envelope.from != crate::envelope::HOST {
 @@ -575,17 +584,8 @@ pub fn deliver(envelope: Envelope, dispatcher: Dispatcher) {
  }
-
+ 
  /// A reply's meaning.
 -pub(crate) fn outcome(reply: Reply) -> (bool, Result<Vec<u8>>) {
 -    match reply.method.as_str() {
@@ -2818,7 +2814,7 @@ index e6a44b36cb05cdc5b202eade9134ab949e5074d6..ebed0f54c2cd6489290efd312b921b28
 +pub(crate) fn outcome(reply: Reply) -> (bool, Result<Payload>) {
 +    (reply.last, reply.result)
  }
-
+ 
  // ---------------------------------------------------------------------
 @@ -602,12 +602,27 @@ pub fn alloc(len: usize) -> *mut u8 {
  /// `ptr` came from [`alloc`] with at least `len`, and `len` bytes were written.
@@ -2831,7 +2827,7 @@ index e6a44b36cb05cdc5b202eade9134ab949e5074d6..ebed0f54c2cd6489290efd312b921b28
 +        log(&format!("not an envelope: {error}"));
      }
  }
-
+ 
 +fn deliver_packed(bytes: Vec<u8>, dispatcher: Dispatcher) -> psio::pssz::PsszResult<()> {
 +    let view = psio::PsszView::<Envelope>::new(&bytes)?;
 +    if let Some(request) = view.in_reply_to().get() {
@@ -2880,7 +2876,7 @@ index e6a44b36cb05cdc5b202eade9134ab949e5074d6..ebed0f54c2cd6489290efd312b921b28
 +    send(&frame);
 +    Ok(frame.body)
  }
-
+ 
  /// The request `request`, which this module was serving, is withdrawn: the
 diff --git a/rust/psibase_client_plugin/src/store.rs b/rust/psibase_client_plugin/src/store.rs
 index a19e4dcce5f54cb4894c5450b9bfd37a09072a45..b52de2866395d125085e6800f855e93419bf9028 100644
@@ -2889,7 +2885,7 @@ index a19e4dcce5f54cb4894c5450b9bfd37a09072a45..b52de2866395d125085e6800f855e934
 @@ -5,7 +5,9 @@
  //! transient tables in one of these in linear memory, and a host keeps the
  //! persistent ones in one of these that it loads from and saves to a file.
-
+ 
 -use crate::page::{page_of, Connection, Page};
 +use crate::page::{
 +    page_of, window, Connection, Page, ScanConnection, ScanEdge, ScanPage, ScanPageInfo,
@@ -2898,7 +2894,7 @@ index a19e4dcce5f54cb4894c5450b9bfd37a09072a45..b52de2866395d125085e6800f855e934
  use psio::{JsonText, PsszPack, PsszUnpack, ToPsszSchema};
  use std::collections::BTreeMap;
 @@ -28,7 +30,12 @@ pub struct Store {
-
+ 
  impl Store {
      pub fn get(&self, table: &str, key: &[u8]) -> Option<Vec<u8>> {
 -        self.tables.get(table)?.get(key).cloned()
@@ -2909,12 +2905,12 @@ index a19e4dcce5f54cb4894c5450b9bfd37a09072a45..b52de2866395d125085e6800f855e934
 +    pub fn get_ref(&self, table: &str, key: &[u8]) -> Option<&[u8]> {
 +        self.tables.get(table)?.get(key).map(Vec::as_slice)
      }
-
+ 
      /// A page of a table in key order; a row's cursor is the hex of its key.
 @@ -39,11 +46,54 @@ impl Store {
          })
      }
-
+ 
 +    /// Reads the selected rows with binary cursors.
 +    pub fn scan(&self, table: &str, page: &ScanPage) -> Result<ScanConnection> {
 +        static EMPTY: BTreeMap<Vec<u8>, Vec<u8>> = BTreeMap::new();
@@ -2974,7 +2970,7 @@ index e25726826cc320b1925953755dca05f8d5b85532..752eade0f6276207792ca935ef7739ae
 @@ -11,16 +11,71 @@
  //! write conditional on what was read) or a [`Batch`] (writes applied
  //! together, or not at all).
-
+ 
 +use crate::call::{ReadBuffer, Remote};
 +use crate::envelope::{span_of, Payload, HOST};
  use crate::host;
@@ -2993,7 +2989,7 @@ index e25726826cc320b1925953755dca05f8d5b85532..752eade0f6276207792ca935ef7739ae
 +use psio::{Pssz, PsszView};
  use std::cell::RefCell;
  use std::marker::PhantomData;
-
+ 
 +/// A checked table row. Read its fields through [`RowBuffer::view`].
 +pub type RowBuffer<R> = ReadBuffer<R>;
 +
@@ -3049,7 +3045,7 @@ index e25726826cc320b1925953755dca05f8d5b85532..752eade0f6276207792ca935ef7739ae
 @@ -78,14 +133,46 @@ impl<R: Row> Table<R> {
          Table(PhantomData)
      }
-
+ 
 -    pub async fn get(&self, key: &R::Key) -> Result<Option<R>> {
 +    async fn read_payload(&self, key: &R::Key) -> Result<Option<Payload>> {
          let key = psio::to_key(key);
@@ -3098,12 +3094,12 @@ index e25726826cc320b1925953755dca05f8d5b85532..752eade0f6276207792ca935ef7739ae
 +            .map(|row| unpack::<R>(&row))
 +            .transpose()
      }
-
+ 
      /// Writes the row under its key, replacing what was there.
 @@ -119,14 +206,86 @@ impl<R: Row> Table<R> {
          apply(R::PERSISTENT, vec![write], true).await
      }
-
+ 
 -    /// A page of the table in the order of its primary key.
 -    pub async fn range(&self, page: Page) -> Result<Connection<R>> {
 -        let rows = if R::PERSISTENT {
@@ -3191,5 +3187,5 @@ index e25726826cc320b1925953755dca05f8d5b85532..752eade0f6276207792ca935ef7739ae
 +            block: page.block().get(),
 +        })
      }
-
+ 
      /// How many rows a transient table holds. (A persistent table is not

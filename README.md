@@ -181,7 +181,7 @@ sh tools/build.sh --packages-from <folder>
 <folder>/BUILT-FROM                 one line: the commit the set was built from
 ```
 
-The set is refused when `BUILT-FROM` is not the pin: nothing of two commits is ever mixed. Every
+The set is refused when `BUILT-FROM` is neither the pin nor a commit `psibase/` has with the pin's tree (a merge that changed no file): nothing of two trees is ever mixed. Every
 file that is taken must have the sha256 that `SHA256SUMS` gives, and each package the one that
 `index.json` gives. Only `index.json`, the packages it names and `config.in` are copied. The
 manifest then says that the part was taken, not built here.

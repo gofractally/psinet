@@ -466,8 +466,7 @@ impl ApiHandler for Plugin {
         let tx = host::open_transaction().await?;
         // The deposit's place exists before anything is paid into it.
         let open = Service::pack().openDeposits();
-        tx.add(open.method.to_string(), open.rawData.to_vec())
-            .await?;
+        tx.add(open.method, open.rawData.to_vec()).await?;
         if takes > deposit {
             // THE PAYMENT IS THE WALLET'S: asked for, never built here. From the
             // account's own balance into its deposit with this service.
@@ -508,8 +507,7 @@ impl ApiHandler for Plugin {
         });
         let action =
             Service::pack().giftInvite(id, payload, Quantity::new(fuel), Quantity::new(gift));
-        tx.add(action.method.to_string(), action.rawData.to_vec())
-            .await?;
+        tx.add(action.method, action.rawData.to_vec()).await?;
         let applied = tx.submit().await.map_err(plain)?;
         Table::<Link>::new().put(&Link { id, secret }).await?;
         // WHO IT IS FOR stays here: it was in nothing that was sent.
@@ -522,7 +520,7 @@ impl ApiHandler for Plugin {
         signed_in()?;
         let action = Service::pack().delInvite(id);
         let mut tx = host::transaction();
-        tx.add(action.method.to_string(), action.rawData.to_vec());
+        tx.add(action.method, action.rawData.to_vec());
         let applied = tx.submit().await.map_err(plain)?;
         Table::<Link>::new().erase(&id).await?;
         // (Removing an invite removes its label.)
@@ -601,7 +599,7 @@ impl ApiHandler for Plugin {
         signed_in()?;
         let action = Service::pack().reclaim(id);
         let mut tx = host::transaction();
-        tx.add(action.method.to_string(), action.rawData.to_vec());
+        tx.add(action.method, action.rawData.to_vec());
         let applied = tx.submit().await.map_err(plain)?;
         Table::<Link>::new().erase(&id).await?;
         Ok(done(words::RECLAIMED, applied))

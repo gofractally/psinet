@@ -34,7 +34,25 @@ is and what bringing it across takes.
   copy told below is the source of that pin as much as of the commit its
   own section names. Run again at that pin: the three lock checks, the
   plugin's 46 tests and the view's 19.
-- **The pin now:** `da4c197db42a27cc68e88536cc6e766a7aad9a1f` (30 Dec
+- **The pin now:** `63bfd99c43c6d39d95de3b43d87fa74569378be5` (31 Dec
+  2026), psibase's head. Between `da4c197db4` and it
+  `packages/system/VirtualServer` differs in five files (`git -C psibase
+  diff --stat da4c197db4 63bfd99c43 -- packages/system/VirtualServer`).
+  Three are copied and were brought across: the client plugin's
+  `src/lib.rs`, now on the plugin library's numbered interface (a
+  transaction's method is a number, `method!("buy_disk")`; a
+  transaction's id comes as 32 bytes and the plugin gives it to its view
+  as hex, `id_text`; the export's contract is 4), and the locks of the
+  plugin and of the terminal view (one package more in each,
+  `psibase_names`). Two are not copied: the plugin's `README.md` and one
+  of the service's tests. The service's own source does not differ.
+  The service's lock (`Cargo.lock`) was made again from the pin's: one
+  entry differs, what `psibase_names` depends on.
+  psinet's own two acts (`src/setup.rs`, "psinet's own three calls"
+  below) were written to the same interface: `method!("init_billing")`,
+  `method!("enable_billing")`, and the id through the source's
+  `id_text`.
+- **The pin of 30 Dec:** `da4c197db42a27cc68e88536cc6e766a7aad9a1f` (30 Dec
   2026). Between `6ee5b23105` and it `packages/system/VirtualServer`
   differs in two files (`git -C psibase diff --stat 6ee5b23105 da4c197db4
   -- packages/system/VirtualServer`): one that is copied,
@@ -201,18 +219,18 @@ copied, and `Only in` the copy for `src/setup.rs` and `tests/top_up.rs`.
 
 ### Every change in the copied files
 
-Line numbers are the source's (psibase's file).
+Line numbers are the source's (psibase's file) at the pin now, `63bfd99c43`.
 
 | file | lines | change | why |
 |---|---|---|---|
 | `src/lib.rs` | 57 | `SERVICE`: `"vserver"` is `"fuel"` | the account's name |
 | `src/lib.rs` | 390 | the interface: `Api = "vserver"` is `Api = "fuel"` | the name the module publishes its calls under |
-| `src/lib.rs` | 506 | the events: `"vserver.events"` is `"fuel.events"` | the same, for its events |
+| `src/lib.rs` | 507 | the events: `"vserver.events"` is `"fuel.events"` | the same, for its events |
 | `src/lib.rs` | 1, 5 | comments: `vserver` is `fuel` | the account's name |
-| `src/lib.rs` | 943 | the wallet's schema file, which the query of the fuel escrow is prepared against when the crate is built: `../../../user/Tokens/client-plugin/api/schema.bin` is `../../psibase/packages/user/Tokens/client-plugin/api/schema.bin` | where that file is from this folder |
+| `src/lib.rs` | 951 | the wallet's schema file, which the query of the fuel escrow is prepared against when the crate is built: `../../../user/Tokens/client-plugin/api/schema.bin` is `../../psibase/packages/user/Tokens/client-plugin/api/schema.bin` | where that file is from this folder |
 | `src/lib.rs` | after 55 | NEW, 2 lines: `pub mod setup;` and its comment | psinet's own calls |
-| `src/lib.rs` | after 499 | NEW, 14 lines: `init_billing`, `enable_billing`, `billing` in the interface | psinet's own calls |
-| `src/lib.rs` | after 1572 (a diff says 1571: the lines end as the call before them does) | NEW, 13 lines: the three, each handed to `src/setup.rs` | psinet's own calls |
+| `src/lib.rs` | after 500 | NEW, 14 lines: `init_billing`, `enable_billing`, `billing` in the interface | psinet's own calls |
+| `src/lib.rs` | after 1580 (a diff may say 1579: the lines end as the call before them does) | NEW, 13 lines: the three, each handed to `src/setup.rs` | psinet's own calls |
 | `tests/live.rs` | 404, 405 | the callers `"vserver"` and `"vserver/view"` are `"fuel"` and `"fuel/view"` | the account's name |
 | `tests/live.rs` | 460, 491, 502 | `vserver_client_plugin` is `fuel_client_plugin` | the crate's name |
 | `tests/live_host/mod.rs` | 16, 17 | `VIEW` and `APP`: `"vserver/view"`, `"vserver"` are `"fuel/view"`, `"fuel"` | the account's name |
@@ -223,13 +241,13 @@ The public call names are unchanged. Psinet displays Fuel in the card title and 
 
 **Left as the source has it, though it names the source:**
 
-- `Vserver`, the type the calls are answered by (`src/lib.rs` 1100, 1102,
-  1580; `src/live.rs` 51, 248): a type's name inside the crate, not the
+- `Vserver`, the type the calls are answered by (`src/lib.rs` 1108, 1110,
+  1588; `src/live.rs` 51, 248): a type's name inside the crate, not the
   account's.
 - Comments that speak of the source's own surroundings, true of psibase's
-  file and not of this one: `src/lib.rs` 59-63 and 1685-1687 say that a
+  file and not of this one: `src/lib.rs` 59-63 and 1693-1695 say that a
   test of psibase's browser host reads those lines (it reads psibase's);
-  1726-1728 name the test of psibase's library the event's bytes are from.
+  1734-1736 name the test of psibase's library the event's bytes are from.
 
 ### What the copy brings
 
@@ -272,20 +290,22 @@ three are not a copy of those.
 The refill is the wallet's transfer, and the wallet's plugin answers
 `refuel` and `first_fuel` to one app only: the service the chain names
 as billing. It names no account itself: it asks the chain at each call
-(`packages/user/Tokens/client-plugin/src/plugin.rs` of the pin, 853-881
-`billing_app_only`; `refuel` 5748-5758, `first_fuel` 5802-5810: "fuel is
-refilled by the service that bills on this network only"). At the pins
+(`packages/user/Tokens/client-plugin/src/plugin.rs` of the pin, 852-881
+`billing_app_only`; `refuel` 5748-5752, `first_fuel` 5796-5804; the
+words, 838-850: "fuel is refilled by the service that bills on this
+network only"). At the pins
 before, that plugin named `vserver` and refused `fuel`; at this pin, on
 a chain Transact says `fuel` bills, `fuel` is the app it answers. READ,
 not run: no chain was run with this plugin's refill, and no browser
 opened it.
 
-The terminal client is as it was (`rust/psicl` does not differ between
-the two pins): it asks `top_up` of the app `PSICL_FUEL_APP` names, which
-is `vserver` where the variable is not set and nobody where it is empty
-(`rust/psicl/src/driver.rs` of the pin, 2422-2428); it does not ask the
-chain. The browser's side does: there the broker asks its host who bills
-(`rust/psibase_broker/src/broker.rs` of the pin, 193-202, `who_bills`).
+The terminal client does as it did (`rust/psicl` differs between the two
+pins, and not in this): it asks `top_up` of the app `PSICL_FUEL_APP`
+names, which is `vserver` where the variable is not set and nobody where
+it is empty (`rust/psicl/src/driver.rs` of the pin, 2515-2522); it does
+not ask the chain. The browser's side does: there the broker asks its
+host who bills (`rust/psibase_broker/src/broker.rs` of the pin, 302-311,
+`who_bills`).
 Neither is psinet's to change.
 
 ### Its lock
@@ -296,8 +316,8 @@ pin), put beside this crate, with cargo off the network (`cargo --offline
 metadata`). It is that lock with one entry changed: the crate's own, which
 is `fuel-client-plugin` 0.1.0 where the source's is `vserver-client-plugin`
 0.29.0, with the same dependencies. 15 crates from the registry, each with
-the name, version and checksum the source's lock gives it, and 7 by path
-(this crate and six of psibase's). To check, from the top of psinet:
+the name, version and checksum the source's lock gives it, and 8 by path
+(this crate and seven of psibase's). To check, from the top of psinet:
 
     sh tools/check-lock.sh fuel/client-plugin/Cargo.lock \
         psibase/packages/system/VirtualServer/client-plugin/Cargo.lock
@@ -351,7 +371,7 @@ Brought across from `packages/system/VirtualServer` of psibase at commit
 |---|---|
 | `cli-view/src/lib.rs` | the source's, with one line changed (below) |
 | `cli-view/Cargo.toml` | psinet's own text; the dependencies are the source's four, with the paths as they are from this folder. The crate is `fuel-cli-view` (the source's: `vserver-cli-view`) |
-| `cli-view/Cargo.lock` | made from the source view's own lock (`cargo --offline metadata`): that lock with one entry changed, the crate's own (`fuel-cli-view` 0.1.0 where the source's is `vserver-cli-view` 0.29.0). 44 crates from the registry, 4 by path. `sh tools/check-lock.sh fuel/cli-view/Cargo.lock psibase/packages/system/VirtualServer/cli-view/Cargo.lock` |
+| `cli-view/Cargo.lock` | made from the source view's own lock (`cargo --offline metadata`): that lock with one entry changed, the crate's own (`fuel-cli-view` 0.1.0 where the source's is `vserver-cli-view` 0.29.0). 44 crates from the registry, 5 by path. `sh tools/check-lock.sh fuel/cli-view/Cargo.lock psibase/packages/system/VirtualServer/cli-view/Cargo.lock` |
 | `listing/profile.json`, `listing/appstore/listing.md`, `listing/appstore/img/icon.svg` | the source's, byte for byte: they name no account |
 | `site-settings/_csp` | the source's, byte for byte: it names no account |
 

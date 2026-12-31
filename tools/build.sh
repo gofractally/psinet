@@ -100,13 +100,16 @@
 #
 # A machine without those tools TAKES the packages of the pin instead:
 # --packages-from <folder>, a package set built elsewhere FROM THE SAME
-# COMMIT. The folder holds
+# FILES. The folder holds
 #   share/psibase/packages/     index.json and the packages
 #   share/psibase/config.in
 #   SHA256SUMS                  made where the set was built (sha256sum)
 #   BUILT-FROM                  one line: the commit the set was built from
-# The set is refused unless BUILT-FROM is the pin (nothing of two commits is
-# ever mixed) and every file that is taken has the sha256 the list gives.
+# The set is refused unless BUILT-FROM is the pin, or a commit psibase/ has
+# whose TREE is the pin's (git's id of every file: a merge that changed
+# nothing, as when a tested line is joined with the branch), and every file
+# that is taken has the sha256 the list gives. Nothing of two trees is ever
+# mixed.
 # What is taken: index.json, the packages it names, config.in. The manifest
 # records that the part was taken, not built here.
 #
@@ -891,8 +894,18 @@ packages_from() { # <folder>: a set built elsewhere from the same commit
             "(one line: the commit it was built from)"
     done
     from=$(head -n 1 "$set_dir/BUILT-FROM" | tr -d ' \t\r')
-    [ "$from" = "$pin" ] || refuse "the set of $set_dir says it was built from '$from';" \
-        "the pin is $pin. Nothing of two commits is mixed: nothing was taken"
+    built_at="this commit"
+    if [ "$from" != "$pin" ]; then
+        case $from in ""|*[!0-9a-f]*) from_tree= ;;
+            *) from_tree=$(git -C "$tree" rev-parse -q --verify "$from^{tree}" 2> /dev/null) ;;
+        esac
+        [ ${#from} = 40 ] && [ -n "$from_tree" ] &&
+            [ "$from_tree" = "$(git -C "$tree" rev-parse "$pin^{tree}")" ] ||
+            refuse "the set of $set_dir says it was built from '$from';" \
+                "the pin is $pin, and psibase/ does not have that commit with the pin's" \
+                "tree. Nothing of two trees is mixed: nothing was taken"
+        built_at="$from, whose tree is this commit's ($from_tree)"
+    fi
     check_index "$set_dir"
     sums=$set_dir/SHA256SUMS
     bad=$(set_files "$set_dir" | while read -r path indexed; do
@@ -923,7 +936,7 @@ packages_from() { # <folder>: a set built elsewhere from the same commit
     mv "$cache/share.part" "$cache/share" || refuse "could not make $cache/share"
     n=$(($(set_files "$set_dir" | wc -l) - 2))
     record packages "TAKEN, not built here: $n packages of a set built elsewhere from" \
-        "this commit, each file held to the set's own SHA256SUMS (sha256 $(sum "$sums"));" \
+        "$built_at, each file held to the set's own SHA256SUMS (sha256 $(sum "$sums"));" \
         "from $set_dir"
     say "packages: taken from $set_dir and put in the cache"
 }

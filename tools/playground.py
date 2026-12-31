@@ -82,7 +82,8 @@ def recipe():
     # Validation, documentation and host configuration changes do not
     # invalidate the app compiler cache. Tests and provider checks run again.
     return {f: digest((ROOT/f).read_bytes()) for f in (
-        "psinet.lock", "platform.lock", "tools/accounts.sh", "tools/sdk-release.py", "tools/app-deps.py", "tools/check-rust-services.py", "tools/app_package.py")}
+        "psinet.lock", "platform.lock", "tester.lock", "tools/accounts.sh", "tools/sdk-release.py", "tools/app-deps.py",
+        "tools/tester.py", "tools/check-rust-services.py", "tools/app_package.py")}
 
 
 def build_toolchain():
@@ -136,6 +137,12 @@ def prepare_platform(platform, pin, cache, source):
         else:
             run(SDK, "platform", "install", ROOT, "--source", source)
     run(SDK, "platform", "check", ROOT)
+
+
+def prepare_tester():
+    # The tester of the pin with the pin's packages, for the apps' Rust tests
+    # of a chain. What is made is installed only if tester.lock names it.
+    runpy.run_path(str(ROOT/"tools/tester.py"))["install"](SDK)
 
 
 def check_platform_sources(platform, pin, cache):
@@ -316,6 +323,7 @@ def resolved_source(app):
     source = OUT/"accounts"/app["account"]/"source"
     original = ROOT/app["source"]
     deps["check_platform_output"](original, source, ROOT/"platform.lock", deps["sdk_locks"](SDK))
+    deps["check_tester_output"](original, source, ROOT/"tester.lock")
     for file in [original/"app.toml", original/"tests/suite.json", *deps["locks"](original)]:
         copy = source/file.relative_to(original)
         require(copy.is_file() and copy.read_bytes() == file.read_bytes(), f"stale source for {file}")
@@ -937,6 +945,7 @@ def main():
         prepare_platform(platform, pin, cache, source)
         run("sh", "tools/build.sh")
         check_platform_sources(platform, pin, cache)
+        prepare_tester()
     run("sh", "tools/check-outputs.sh")
     packages = network_packages(pin, build)
     # Use the app clients with the base's system services and current interfaces.

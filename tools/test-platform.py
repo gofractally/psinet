@@ -93,7 +93,8 @@ class PlatformSelection(unittest.TestCase):
             self.check()
 
     def test_switch_invalidates_receipt_and_preserves_app(self):
-        for name in ("psinet.lock","tools/accounts.sh","tools/sdk-release.py","tools/app-deps.py","tools/check-rust-services.py","tools/app_package.py"):
+        for name in ("psinet.lock","tester.lock","tools/accounts.sh","tools/sdk-release.py","tools/app-deps.py","tools/tester.py",
+                     "tools/check-rust-services.py","tools/app_package.py"):
             path = self.top/name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(name)
@@ -136,6 +137,8 @@ class PlatformSelection(unittest.TestCase):
         # A workspace's bookkeeping crate is no library of Psibase.
         self.assertFalse(deps["platform_library"]("libpsibase_rust_workspace_hack-0123456789abcdef.rlib"))
         self.assertFalse(deps["platform_library"]("libserde-0123456789abcdef.rlib"))
+        self.assertTrue(deps["platform_library"]("libevent_wire-0123456789abcdef.rlib"))
+        self.assertFalse(deps["platform_library"]("libevent_wire_more-0123456789abcdef.rlib"))
 
     def test_absent_cache_or_wrong_contents(self):
         self.select(self.next)

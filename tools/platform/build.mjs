@@ -185,15 +185,24 @@ const source = {
   psio: { repository: psioRepository, trees: {} },
 };
 // The commit's own lock says which outside crates its macro modules are
-// made of, and the bytes of each.
-const locked = new Map();
-for (const entry of text(blob(psibaseGit, commit, "rust/Cargo.lock")).split("\n[[package]]\n").slice(1)) {
-  const value = key => new RegExp("^" + key + ' = "([^"]*)"$', "m").exec(entry)?.[1];
-  locked.set(value("name") + "@" + value("version"), value("checksum"));
+// made of, and the bytes of each. A library of another workspace of the
+// commit names that workspace's lock in its recipe row (`lock`).
+const locks = new Map();
+function lockOf(path) {
+  if (!locks.has(path)) {
+    const entries = new Map();
+    for (const entry of text(blob(psibaseGit, commit, path)).split("\n[[package]]\n").slice(1)) {
+      const value = key => new RegExp("^" + key + ' = "([^"]*)"$', "m").exec(entry)?.[1];
+      entries.set(value("name") + "@" + value("version"), value("checksum"));
+    }
+    locks.set(path, entries);
+  }
+  return locks.get(path);
 }
-function versionOf(name) {
-  const found = [...locked.keys()].filter(key => key.startsWith(name + "@"));
-  assert.equal(found.length, 1, "the commit's lock has " + found.length + " versions of " + name);
+const locked = lockOf("rust/Cargo.lock");
+function versionOf(name, lock = "rust/Cargo.lock") {
+  const found = [...lockOf(lock).keys()].filter(key => key.startsWith(name + "@"));
+  assert.equal(found.length, 1, lock + " of the commit has " + found.length + " versions of " + name);
   return found[0].slice(name.length + 1);
 }
 
@@ -297,7 +306,7 @@ for (const crate of recipe.libraries) {
     patch(files, text(bytes), crate.patch);
     patches.push(digest("tools/platform/" + crate.patch, bytes));
   }
-  const { file, bytes } = compile(crate, versionOf(crate.package), files, crate.root);
+  const { file, bytes } = compile(crate, versionOf(crate.package, crate.lock), files, crate.root);
   if (!crate.inside) platform.set(file, bytes);
 }
 

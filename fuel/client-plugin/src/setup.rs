@@ -21,7 +21,7 @@
 //! The guard is the crate's one (`own_view`, psibase's).
 
 use crate::own_view;
-use psibase_client_plugin::{host, AccountNumber, Error, Result};
+use psibase_client_plugin::{host, method, AccountNumber, Error, Result};
 use psio::{JsonText, PsszPack, PsszUnpack, ToPsszSchema};
 
 /// Where billing stands.
@@ -81,15 +81,15 @@ pub async fn init_billing(fee_receiver: String, token: u32) -> Result<String> {
     own_view()?;
     let data = init_billing_data(&fee_receiver, token)?;
     let mut transaction = host::transaction();
-    transaction.add("init_billing", data);
-    Ok(transaction.submit().await?.id)
+    transaction.add(method!("init_billing"), data);
+    Ok(crate::id_text(transaction.submit().await?.id))
 }
 
 pub async fn enable_billing() -> Result<String> {
     own_view()?;
     let mut transaction = host::transaction();
-    transaction.add("enable_billing", psio::to_pssz(&()));
-    Ok(transaction.submit().await?.id)
+    transaction.add(method!("enable_billing"), psio::to_pssz(&()));
+    Ok(crate::id_text(transaction.submit().await?.id))
 }
 
 pub async fn billing() -> Result<Billing> {

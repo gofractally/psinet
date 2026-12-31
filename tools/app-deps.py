@@ -39,10 +39,11 @@ def plain_tree(root):
 
 # A platform holds every library of Psibase an app links, and abi.json, which
 # lists them: the library or the macro module of a crate named psibase,
-# psibase_*, psio or psio_*. The SDK holds the same rule (ide/platform.mjs)
-# and is the one that checks the bytes.
-PLATFORM_LIBRARY = re.compile(r"lib((?:psibase|psio)(?:_[a-z0-9]+)*)(?:-[0-9a-f]{16})?\.rlib"
-                              r"|((?:psibase|psio)(?:_[a-z0-9]+)*)-[0-9a-f]{16}\.wasm")
+# psibase_*, psio or psio_*, or event_wire. The SDK holds the same rule
+# (ide/platform.mjs) and is the one that checks the bytes.
+PLATFORM_CRATE = r"(?:(?:psibase|psio)(?:_[a-z0-9]+)*|event_wire)"
+PLATFORM_LIBRARY = re.compile(r"lib(" + PLATFORM_CRATE + r")(?:-[0-9a-f]{16})?\.rlib"
+                              r"|(" + PLATFORM_CRATE + r")-[0-9a-f]{16}\.wasm")
 PLATFORM_LIMIT = 24
 
 
@@ -218,6 +219,43 @@ def check_platform_output(src, output, selection, sdk):
         require(json.loads(built.read_bytes()) == body, f"Stale hosted catalog: {built}")
 
 
+def read_tester(lock):
+    require(lock.is_file() and not lock.is_symlink(), f"Missing tester lock: {lock}")
+    require(lock.stat().st_size <= 4096, f"Oversized tester lock: {lock}")
+    raw = lock.read_bytes()
+    require(b"\\" not in raw and raw.count(b":") == 2, f"Invalid tester lock: {lock}")
+    pin = json.loads(raw)
+    require(isinstance(pin, dict) and set(pin) == {"format", "handle"}
+            and type(pin["format"]) is int and pin["format"] == 1
+            and isinstance(pin["handle"], str) and CID.fullmatch(pin["handle"]),
+            f"Invalid tester lock: {lock}")
+    return pin
+
+
+def tester_locks(src):
+    """Where a tester.lock belongs: beside a project whose suite has Rust
+    tests of a chain. The project itself, never one nested in it."""
+    suite = src / "tests/suite.json"
+    if suite.is_file() and not suite.is_symlink() and "rustTests" in json.loads(suite.read_bytes()):
+        yield src / "tester.lock"
+
+
+def stage_tester(src, output, selection):
+    """Select Psinet's tester in the private copy: the tester and the packages
+    of the pin, whatever tester an app names for a build of its own."""
+    raw = selection.read_bytes()
+    for lock in tester_locks(src):
+        read_tester(selection)
+        (output / lock.relative_to(src)).write_bytes(raw)
+
+
+def check_tester_output(src, output, selection):
+    for lock in tester_locks(src):
+        built = output / lock.relative_to(src)
+        require(built.is_file() and not built.is_symlink() and built.read_bytes() == selection.read_bytes(),
+                f"Stale tester: {built}")
+
+
 def locations(mount, pin):
     for location in pin.get("locations", []):
         hint = LOCATION.fullmatch(location)
@@ -367,7 +405,7 @@ def audit_services(src, pool, targets, temp):
     check([graph])
 
 
-def resolve(top, src, cache, dest, psidk, selection=None, platform_source=None):
+def resolve(top, src, cache, dest, psidk, selection=None, platform_source=None, tester=None):
     plain_tree(src)
     require(not dest.exists() and not dest.is_symlink(), "Output already exists")
     for path in (dest, cache):
@@ -407,6 +445,8 @@ def resolve(top, src, cache, dest, psidk, selection=None, platform_source=None):
         shutil.copytree(src, output)
         if selection is not None:
             check_platform_output(src, output, selection, sdk)
+        if tester is not None:
+            stage_tester(src, output, tester)
         output.rename(dest)
     return len(fresh)
 
@@ -420,9 +460,10 @@ def main():
     parser.add_argument("--psidk", required=True, type=Path)
     parser.add_argument("--platform-lock", type=Path, help="Psinet platform for staged Cargo and units projects")
     parser.add_argument("--platform-source", type=Path, help="offline directory of platform folders keyed by CID")
+    parser.add_argument("--tester-lock", type=Path, help="Psinet tester for a staged project with Rust tests of a chain")
     args = parser.parse_args()
     count = resolve(args.top, args.project, args.cache, args.out, args.psidk,
-                    args.platform_lock, args.platform_source)
+                    args.platform_lock, args.platform_source, args.tester_lock)
     print(f"Resolved {args.project.name}, {count} packages from local commits")
 
 

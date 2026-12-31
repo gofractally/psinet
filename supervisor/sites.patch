@@ -44,10 +44,10 @@ index 24159f0..37763ee 100644
          start() {
              if (!started) {
 diff --git a/packages/user/Supervisor/ui/src/host/frame.ts b/packages/user/Supervisor/ui/src/host/frame.ts
-index f7fec88..57a11c1 100644
+index bc1b7c6..44b6d59 100644
 --- a/packages/user/Supervisor/ui/src/host/frame.ts
 +++ b/packages/user/Supervisor/ui/src/host/frame.ts
-@@ -650,9 +650,18 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
+@@ -662,9 +662,18 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
              // page of the app that the dock carries. Not the dock's own channels to apps' plugins (`dock/<app>`: the
              // names the dock gives its own and no page's, outside-dock.ts `showsApp`).
              const isPage = viewed.shell === undefined || (viewed.shell === DOCK_APP && request.channel !== "dock" && !request.channel.startsWith("dock/"));
@@ -62,16 +62,16 @@ index f7fec88..57a11c1 100644
 +                : {};
              const page: Page = {
                  key,
--                channel: { app: viewed.app, ...(viewed.shell ? { shell: viewed.shell } : {}), ...(isPage ? { page: true } : {}), send: post },
-+                channel: { app: viewed.app, ...(viewed.shell ? { shell: viewed.shell } : {}), ...(isPage ? { page: true } : {}), ...watches, send: post },
+-                channel: { app: viewed.app.name, number: viewed.app.number, ...(viewed.shell ? { shell: viewed.shell } : {}), ...(isPage ? { page: true } : {}), send: post },
++                channel: { app: viewed.app.name, number: viewed.app.number, ...(viewed.shell ? { shell: viewed.shell } : {}), ...(isPage ? { page: true } : {}), ...watches, send: post },
                  sessionApp: app,
                  origin: event.origin,
                  window: from,
 diff --git a/packages/user/Supervisor/ui/src/host/host-plugin-updated.test.ts b/packages/user/Supervisor/ui/src/host/host-plugin-updated.test.ts
-index 6554443..c47d315 100644
+index 29e7c73..08448ca 100644
 --- a/packages/user/Supervisor/ui/src/host/host-plugin-updated.test.ts
 +++ b/packages/user/Supervisor/ui/src/host/host-plugin-updated.test.ts
-@@ -182,6 +182,7 @@ const made = (user = "alice") => {
+@@ -183,6 +183,7 @@ const made = (user = "alice") => {
          token: () => (user ? "the-token" : undefined),
          subscribed: memorySubscribed([]),
          loadPlugin,
@@ -79,7 +79,7 @@ index 6554443..c47d315 100644
          pluginAgain,
          socket: {
              // (What is sent is kept as it was asked, and packed as ever.)
-@@ -1146,3 +1147,94 @@ describe("a plugin that runs with no page of its own (another app's plugin addre
+@@ -1147,3 +1148,94 @@ describe("a plugin that runs with no page of its own (another app's plugin addre
          expect([...h.node.asked].sort()).toEqual(['exchange if not "file-1" at 0', 'tokens if not "file-1" at 0']);
      });
  });
@@ -175,19 +175,19 @@ index 6554443..c47d315 100644
 +    });
 +});
 diff --git a/packages/user/Supervisor/ui/src/host/host.ts b/packages/user/Supervisor/ui/src/host/host.ts
-index 1533f13..75de07e 100644
+index 093e2d8..8cbd9c2 100644
 --- a/packages/user/Supervisor/ui/src/host/host.ts
 +++ b/packages/user/Supervisor/ui/src/host/host.ts
-@@ -59,7 +59,7 @@ import { AskBounds, KEY_DIRECTORY, KEY_HELD, firstContactOf, keyAskAnswer, keyAs
+@@ -61,7 +61,7 @@ import { AskBounds, KEY_DIRECTORY, KEY_HELD, firstContactOf, keyAskAnswer, keyAs
  import { type PublishKind, Publications } from "./publications";
  import type { SubscribedStore } from "./subscribed";
  import { startWithRoom } from "./room";
 -import { SITE_FILTERS, pluginMayHaveChanged } from "./site-changed";
 +import { SITE_FILTERS, PLUGIN_PATH, changedSite } from "./site-changed";
+ import { type SubmitCall, accountNumber, callOf, packApplied, packVerifiers, transactionIdOf } from "./transaction";
  import { compilePlugin, startPlugin } from "./wasm-module";
-
- // What a page is told. (The same shapes as common-lib's client-plugin.ts.)
-@@ -91,6 +91,8 @@ export const keyNeededWords = (account: string) => `Not sent. Use your passkey f
+ 
+@@ -94,6 +94,8 @@ export const keyNeededWords = (account: string) => `Not sent. Use your passkey f
   */
  export const notEnteredWords = (said: { app: string; account: string }) => `Not sent. ${said.app} is not signed in as ${said.account} in this browser.`;
  export type Payload =
@@ -196,16 +196,16 @@ index 1533f13..75de07e 100644
      | { kind: "state"; state: HostState }
      /** `beside`: the result's byte values, as BYTES, for a call that was made with its own beside it. */
      | { kind: "reply"; id: number; ok: true; json: string; beside?: Beside }
-@@ -251,7 +253,7 @@ export type RequestWaiting = {
-  * plugin (`dock/<app>`: no page of the app is behind it). Absent: not known to be one.
-  * Only a background transaction and a wake ask it (`appPage`).
+@@ -258,7 +260,7 @@ export type RequestWaiting = {
+  * dock's word for a view) was read (./origin.ts `appOf`). The name is what the app's stores are asked by and what a
+  * sentence says; whether a transaction's record is of this page's app is a compare with the number.
   */
--export type Channel = { app: string; shell?: string; page?: boolean; send(payload: Payload): void };
-+export type Channel = { app: string; shell?: string; page?: boolean; watchSites?: readonly string[]; allowGuestSites?: boolean; send(payload: Payload): void };
+-export type Channel = { app: string; number: bigint; shell?: string; page?: boolean; send(payload: Payload): void };
++export type Channel = { app: string; number: bigint; shell?: string; page?: boolean; watchSites?: readonly string[]; allowGuestSites?: boolean; send(payload: Payload): void };
  /** Whether `channel` is an APP'S PAGE in the dock: another app's view is shown for its requests. */
  const isDocked = (channel: { shell?: string }) => channel.shell === DOCK_APP;
-
-@@ -858,6 +860,11 @@ export class ClientHost {
+ 
+@@ -881,6 +883,11 @@ export class ClientHost {
      /** A page of `channel.app` is there: its plugin is started if it is not, and its file asked for again first if it may be another by now (`fresh`). */
      attach(channel: Channel) {
          this.channels.add(channel);
@@ -217,15 +217,15 @@ index 1533f13..75de07e 100644
          this.moment(channel.app, true);
          // A new page view has no floor: it takes the node's head from its first answer (floor.ts).
          if (!this.floors.has(channel)) this.floors.set(channel, 0);
-@@ -913,6 +920,7 @@ export class ClientHost {
-
+@@ -936,6 +943,7 @@ export class ClientHost {
+ 
      detach(channel: Channel) {
          this.channels.delete(channel);
 +        this.watches.delete(channel);
          this.served.delete(channel);
          this.unstarted.delete(channel);
          this.floors.delete(channel);
-@@ -1167,6 +1175,7 @@ export class ClientHost {
+@@ -1190,6 +1198,7 @@ export class ClientHost {
          this.asks.clear();
          this.lives.clear();
          this.channels.clear();
@@ -233,10 +233,10 @@ index 1533f13..75de07e 100644
          this.served.clear();
          this.floors.clear();
          this.apart.clear();
-@@ -1498,19 +1507,30 @@ export class ClientHost {
+@@ -1521,19 +1530,30 @@ export class ClientHost {
          this.failedReads.delete(app);
      }
-
+ 
 -    /**
 -     * THE NODE TOLD OF A CHANGED SITE (site-changed.ts). FOR AN APP THIS HOST HAS NOT ASKED FOR, NOTHING: the event
 -     * is read and one name is looked up (every host that listens is told of every such change on the network, and
@@ -251,12 +251,11 @@ index 1533f13..75de07e 100644
      private siteChanged(block: number, body: Uint8Array) {
 -        const app = pluginMayHaveChanged(body);
 -        if (app === undefined || !this.plugins.has(app)) return;
--        this.sealedModules?.forget(app);
--        if (block > (this.changed.get(app) ?? 0)) this.changed.set(app, block);
 +        const site = changedSite(body);
 +        if (!site) return;
 +        const { app, path } = site;
-+        this.sealedModules?.forget(app);
+         this.sealedModules?.forget(app);
+-        if (block > (this.changed.get(app) ?? 0)) this.changed.set(app, block);
 +        if (this.deps.user && (!path || path === PLUGIN_PATH) && this.plugins.has(app) && block > (this.changed.get(app) ?? 0))
 +            this.changed.set(app, block);
 +        for (const [channel, pending] of this.watches) {
@@ -274,12 +273,12 @@ index 1533f13..75de07e 100644
 +                channel.send({ kind: "site-changed", app, ...hint });
 +            }
      }
-
+ 
      // ------------------------------------------------- what comes out
-@@ -2982,16 +3002,22 @@ export class ClientHost {
+@@ -3083,16 +3103,22 @@ export class ClientHost {
          sub.pending = pending;
      }
-
+ 
 +    private sitesRegistered = false;
 +    private sitesFrom: number | undefined;
      private events(): EventSocket {
@@ -307,8 +306,8 @@ index 1533f13..75de07e 100644
 +        }
          return socket;
      }
-
-@@ -3005,7 +3031,15 @@ export class ClientHost {
+ 
+@@ -3106,7 +3132,15 @@ export class ClientHost {
      private heard(service: string, block: number | undefined) {
          if (block === undefined) this.heardOf.delete(service);
          else this.heardOf.add(service);
@@ -323,9 +322,9 @@ index 1533f13..75de07e 100644
 +        if (from !== undefined)
 +            for (const channel of this.watches.keys()) channel.send({ kind: "sites-ready", block: from });
      }
-
+ 
      private eventSocket(): EventSocket {
-@@ -3047,6 +3081,7 @@ export class ClientHost {
+@@ -3148,6 +3182,7 @@ export class ClientHost {
                      this.head = block;
                      this.headTime = time;
                      this.saw(block);
@@ -333,7 +332,7 @@ index 1533f13..75de07e 100644
                      // The block moved on for everybody, also for those it held nothing for.
                      for (const [number, sub] of [...this.subs]) {
                          if (keptLong(sub, this.deps.now())) this.failedSubs.delete(sub.app);
-@@ -3113,6 +3148,8 @@ export class ClientHost {
+@@ -3214,6 +3249,8 @@ export class ClientHost {
                      this.dropFloors("the chain switched forks", false);
                      for (const file of this.files.values()) file.asOf = 0;
                      this.changed.clear();
@@ -343,10 +342,10 @@ index 1533f13..75de07e 100644
                  },
                  ended: (number, reason) => {
 diff --git a/packages/user/Supervisor/ui/src/host/remote.ts b/packages/user/Supervisor/ui/src/host/remote.ts
-index 6ef17a5..cea2454 100644
+index 167369c..aee306f 100644
 --- a/packages/user/Supervisor/ui/src/host/remote.ts
 +++ b/packages/user/Supervisor/ui/src/host/remote.ts
-@@ -62,7 +62,7 @@ export type ToHost =
+@@ -63,7 +63,7 @@ export type ToHost =
        }
      /** `shell`: the frame made this channel as the dock's (./shell.ts), the view of `app`. Said by a frame, which read the page's origin. Any other mark, or a member `terminal` (no frame of this tree says one): no channel is made. */
      /** `page`: the channel is a page of `app` that the person has open (host.ts `Channel.page`), by the frame's word. */
@@ -355,15 +354,15 @@ index 6ef17a5..cea2454 100644
      | { t: "detach"; ch: string }
      /**
       * `beside`: the call's byte values, as the page gave them (bytes; host.ts `call`).
-@@ -678,6 +678,7 @@ export const serveHost = (
-                     app: message.app,
+@@ -685,6 +685,7 @@ export const serveHost = (
+                     number: app.number,
                      ...(message.shell !== undefined ? { shell: message.shell } : {}),
                      ...(message.page === true ? { page: true } : {}),
 +                    ...(message.watchSites ? { watchSites: message.watchSites, allowGuestSites: message.allowGuestSites === true } : {}),
                      send: (payload) => port.post({ t: "payload", ch, payload }),
                  };
                  frame.channels.set(ch, channel);
-@@ -869,7 +870,7 @@ export const remoteHost = (
+@@ -876,7 +877,7 @@ export const remoteHost = (
              const ch = `${++last}`;
              channels.set(ch, channel);
              names.set(channel, ch);

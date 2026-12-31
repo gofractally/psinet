@@ -362,6 +362,8 @@ install_sdk() {
         refuse "$1: the SDK is not fetched. First: sh tools/fetch.sh"
     [ -f "$top/platform.lock" ] || refuse "$1: missing Psinet platform.lock"
     platform_id=$(sum "$top/platform.lock")
+    [ -f "$top/tester.lock" ] || refuse "$1: missing Psinet tester.lock"
+    tester_id=$(sum "$top/tester.lock")
     export PSIDK_DEPENDENCY_CACHE="${PSIDK_DEPENDENCY_CACHE:-$top/out/sdk-work/dependency-cache}"
     export TMPDIR="$sdk_work/tmp" WASM_TOOLKIT_CACHE_DIR="$sdk_work/cache/$platform_id"
     mkdir -p "$TMPDIR" "$WASM_TOOLKIT_CACHE_DIR" || refuse "could not make $sdk_work"
@@ -415,14 +417,15 @@ from_sdk() { # <account> <submodule> <its pin> <the folder to make>
     mkdir -p "$sdk_work/resolved" || refuse "could not create the staging area"
     closed "$sdk_work" python3 -I "$here/app-deps.py" "$copy" \
         --cache "$sdk_work/providers" --psidk "$sdk_work/sdk/psidk" --out "$resolved" \
-        --platform-lock "$top/platform.lock" --platform-source "${PSINET_PLATFORM_SOURCE:-$sdk_work/providers}" ||
+        --platform-lock "$top/platform.lock" --platform-source "${PSINET_PLATFORM_SOURCE:-$sdk_work/providers}" \
+        --tester-lock "$top/tester.lock" ||
         refuse "$1: could not resolve pinned platform and app dependencies"
     copy=$resolved
     say "$1: psidk build of $2 at $3 (network closed; --sandbox -j 3)"
     closed "$4" "$sdk_work/sdk/psidk" build "$copy" --out "$4" --sandbox -j 3 ||
         refuse "$1: psidk did not build $2 at $3. What it said is above;" \
             "nothing else is tried"
-    made="the SDK tool $sdk_name (psinet.lock), platform.lock sha256 $platform_id, network closed, --sandbox -j 3"
+    made="the SDK tool $sdk_name (psinet.lock), platform.lock sha256 $platform_id, tester.lock sha256 $tester_id, network closed, --sandbox -j 3"
 }
 
 # ---- the accounts, in the order of the formula ------------------------------

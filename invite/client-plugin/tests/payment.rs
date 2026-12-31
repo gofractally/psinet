@@ -60,7 +60,7 @@ fn wallet_receives_the_shortfall_and_declining_drops_the_open_transaction() {
                     let add: args::tx_add = psio::from_pssz(&msg.body).unwrap();
                     assert_eq!(add.handle, 77);
                     assert_eq!(add.actions.len(), 1);
-                    assert_eq!(add.actions[0].method, psibase::MethodNumber::from("openDeposits").to_string());
+                    assert_eq!(add.actions[0].method, psibase::MethodNumber::from("openDeposits"));
                     Vec::new()
                 }
                 ("tokens", "request_payment") => {

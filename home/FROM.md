@@ -26,7 +26,7 @@ network wants its dock to show of its own apps is the network's to hold.
   recipe and exports. The Psinet dock uses none of those exports. The
   Supervisor patch now uses the adjacent fingerprint and standing exports
   as context.
-- **The pin now:** `da4c197db42a27cc68e88536cc6e766a7aad9a1f` (30 Dec
+- **The pin of 30 Dec:** `da4c197db42a27cc68e88536cc6e766a7aad9a1f` (30 Dec
   2026). Home and CommonApi are unchanged from `6ee5b23105` (`git -C
   psibase diff --stat 6ee5b23105 da4c197db4 -- packages/user/Home
   packages/user/CommonApi` prints nothing). Supervisor changed: the host
@@ -36,6 +36,24 @@ network wants its dock to show of its own apps is the network's to hold.
   Supervisor patches touch changed under `packages/user/Supervisor`; in
   `rust/psibase_client_plugin` one did, `src/host.rs`, in comments only.
   All three patches apply to this pin.
+- **The pin now:** `63bfd99c43c6d39d95de3b43d87fa74569378be5` (31 Dec
+  2026), psibase's head. Between `da4c197db4` and it CommonApi is
+  unchanged and `packages/user/Home` differs in twelve files (`git -C
+  psibase diff --stat da4c197db4 63bfd99c43 -- packages/user/Home
+  packages/user/CommonApi`). All twelve were brought across. Nine are the
+  pin's own bytes here, as they were the earlier pin's: `README.md`; two
+  browser walks, `ui/e2e/address-reload.mjs` and
+  `ui/e2e/visitor-asks-faults.mjs`; the walks' background app (its
+  plugin's `src/lib.rs`, on the plugin library's numbered methods, and
+  the locks of its plugin and service) and the lock of the role-keys
+  plugin; `ui/src/roles-core.test.ts`; and a new test,
+  `ui/src/roles-read-moves.test.ts`. Three carry psinet's changes, and
+  the pin's change was joined to each: `ui/package.json`,
+  `ui/src/main.ts` and `ui/src/roles-core.ts`. Supervisor changed in 119
+  files and `rust/psibase_client_plugin` in 14, among them files the
+  three Supervisor patches touch: the three were made again on this
+  pin, and `supervisor/upstream.trees` and `supervisor/broker.trees` name
+  the trees they now apply to.
 - **Not copied:** nothing of that folder.
 - **psinet's own file here:** this one.
 - **Why here:** psibase gives the base's dock, and a network may put its
@@ -249,7 +267,7 @@ before assembling the single psinet set.
 to either stops packaging. Unrelated changes in psibase need no update
 to this file. Compare the previously reviewed pin with the new one.
 
-    git -C psibase diff da4c197db4 HEAD -- packages/user/Home packages/user/CommonApi
+    git -C psibase diff 63bfd99c43 HEAD -- packages/user/Home packages/user/CommonApi
 
 Apply relevant fixes under `home/`, retain the network-specific behavior,
 and record the new reviewed commit here. After review, refresh the tree
