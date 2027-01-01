@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "service": "transact",
+  "charFields": [
+    "Claim.rawData"
+  ],
+  "charResults": [
+    "runAs"
+  ]
+}

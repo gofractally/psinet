@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "service": "auth-sig",
+  "custom": {
+    "SubjectPublicKeyInfo": {
+      "cpp": "SystemService::AuthSig::SubjectPublicKeyInfo",
+      "rust": "psibase::services::auth_sig::SubjectPublicKeyInfo",
+      "wire": "bytes",
+      "header": "services/system/Spki.hpp"
+    }
+  }
+}
