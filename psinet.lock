@@ -74,10 +74,10 @@ host = "any"
 # name carries the pin: a pin that moves without its tester is refused.
 
 [[file]]
-name = "psitestw-2e8418d0f8.wasm"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.11/psitestw-2e8418d0f8.wasm"
-sha256 = "b4ccfd036970d2cf3453a45f5100aeaede1729f38d413b52baec50a265009342"
-bytes = 5517582
+name = "psitestw-3f0691345a.wasm"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.11/psitestw-3f0691345a.wasm"
+sha256 = "aeac108d345af0de27975f931864e6830d14d88139c23d0fc8158a448463cda1"
+bytes = 5522473
 host = "any"
 
 # The outside crates Psibase's macro modules are made of, as the pin's

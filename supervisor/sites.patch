@@ -44,7 +44,7 @@ index af27743..715c2c1 100644
          start() {
              if (!started) {
 diff --git a/packages/user/Supervisor/ui/src/host/frame.ts b/packages/user/Supervisor/ui/src/host/frame.ts
-index afd4ca8..f62d958 100644
+index 578fe17..81275a6 100644
 --- a/packages/user/Supervisor/ui/src/host/frame.ts
 +++ b/packages/user/Supervisor/ui/src/host/frame.ts
 @@ -662,9 +662,18 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
@@ -175,7 +175,7 @@ index db00822..7235f84 100644
 +    });
 +});
 diff --git a/packages/user/Supervisor/ui/src/host/host.ts b/packages/user/Supervisor/ui/src/host/host.ts
-index 41bcb97..495370c 100644
+index c564c1b..1f6197c 100644
 --- a/packages/user/Supervisor/ui/src/host/host.ts
 +++ b/packages/user/Supervisor/ui/src/host/host.ts
 @@ -63,7 +63,7 @@ import { AskBounds, KEY_DIRECTORY, KEY_HELD, firstContactOf, keyAskAnswer, keyAs

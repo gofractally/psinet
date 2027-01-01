@@ -34,7 +34,15 @@ is and what bringing it across takes.
   copy told below is the source of that pin as much as of the commit its
   own section names. Run again at that pin: the three lock checks, the
   plugin's 46 tests and the view's 19.
-- **The pin now:** `2e8418d0f8bdb51256d812856be14fe6941314d1` (31 Dec
+- **The pin now:** `3f0691345a70c0dfea9d2e252b7057494af45a6a` (31 Dec
+  2026, night): psibase's sixteenth set, the one by which an account's
+  owner can be changed. Between `2e8418d0f8` and it
+  `packages/system/VirtualServer` does not differ in any file, and the
+  library's billing records (`rust/psibase/src/services/virtual_server.rs`)
+  do not differ either. So nothing was brought across for this move, and
+  every copy told below is the source of this pin as much as of the
+  commit its own section names.
+- **The pin of 31 Dec, evening:** `2e8418d0f8bdb51256d812856be14fe6941314d1` (31 Dec
   2026, evening), the commit psibase's head takes next.
   (It is `098b91cb3b`, the set as it was tested, joined with the head of
   that hour: the join adds four lines to one list psibase's own checks
@@ -241,7 +249,7 @@ copied, and `Only in` the copy for `src/setup.rs` and `tests/top_up.rs`.
 
 ### Every change in the copied files
 
-Line numbers are the source's (psibase's file) at the pin now, `2e8418d0f8` (the same numbers as at `63bfd99c43`: the one line that differs was changed in place).
+Line numbers are the source's (psibase's file) at the pin now, `3f0691345a` (the same numbers as at `2e8418d0f8` and at `63bfd99c43`: the folder does not differ from the one, and from the other in one line that was changed in place).
 
 | file | lines | change | why |
 |---|---|---|---|
