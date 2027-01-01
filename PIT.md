@@ -1,6 +1,6 @@
 # Pit on Psinet
 
-This review starts at `claude/sdk-platform` commit `f9d01576`. The formula lists two independent apps. Exchange keeps `@ex` 0.1.8 and its original commit `3cb230e3`. Pit uses `@pit` 0.1.0, a separate account, service, client plugin, UI and Store listing. No migration of Exchange balances or orders is involved.
+This review starts at `claude/sdk-platform` commit `f9d01576`. The formula lists two independent apps. Exchange keeps `@ex` 0.1.8 and its original commit `3cb230e3`. Pit uses `@pit` 0.1.1, a separate account, service, client plugin, UI and Store listing. No migration of Exchange balances or orders is involved.
 
 ## Which network carries what?
 

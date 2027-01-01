@@ -206,8 +206,9 @@ lists = "yes"
 account = "pit"
 source = "apps/pit"
 pin = "6ff947dd1b7256347d5e0febfae90d07f6753454"
-packageVersion = "0.1.0"
+packageVersion = "0.1.1"
 new = "accounts"
+http = "self"
 lists = "yes"
 
 [[account]]
