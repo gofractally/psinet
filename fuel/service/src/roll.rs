@@ -164,7 +164,7 @@
 
 use crate::adjuster::Adjuster;
 use crate::math_utils::{ratio_to_ppm, PPM};
-use psibase::services::virtual_server::SURGE_FLOOR;
+use fuel_interface::SURGE_FLOOR;
 use psibase::TimePointSec;
 
 /// A point of the index's running sum is kept every sixteenth of the

@@ -1,0 +1,18 @@
+# What the account `fuel` writes for others to read (src/lib.rs says what).
+# The service crate (../service) is built on it. A crate by path in fuel's
+# workspace: it has no package, no account and no code of its own on a
+# chain.
+[package]
+name = "fuel-interface"
+description = "The records, constants and escrow kinds of psinet's billing service, the account fuel"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.64"
+publish = false
+
+# The lines of ../service/Cargo.toml for the same crates, so that the two
+# are built with one psibase and one psio.
+[dependencies]
+psio = { path = "../../psibase/external/psio/rust/psio" }
+psibase = { path = "../../psibase/rust/psibase", version = "0.29.0" }
+async-graphql = "=7.0.17"

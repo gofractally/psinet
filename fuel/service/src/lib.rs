@@ -73,7 +73,7 @@ mod tx_cache;
 /// transaction that the credit and the escrow together cannot pay for is refused.
 ///
 /// What a transaction cost is told to its payer by a UI event
-/// (`psibase::services::virtual_server::Billed`), which is not stored; an account may have a
+/// (`fuel_interface::Billed`), which is not stored; an account may have a
 /// history event kept as well, or no event at all (`set_billing_events`).
 ///
 /// As physical resources (CPU, disk space, network bandwidth, etc.) are consumed, the
@@ -289,19 +289,17 @@ mod service {
     use crate::tx_cache;
     use crate::tx_cache::accrual;
     use crate::tx_cache::balance_cache;
+    use fuel_interface::{
+        Candle, DiskAccount, DiskIndex, DiskParams, DiskRecord, Fuel, StorageCost, BILLING_HISTORY,
+        BILLING_QUIET,
+    };
     use psibase::services::billing::{
         BillingInit, QueueQuestion, TransactionLimits, TransactionStart, TransactionUsage,
     };
     use psibase::services::events;
     use psibase::services::{
-        accounts::Wrapper as Accounts,
-        token_types::Quantity,
-        tokens::Wrapper as Tokens,
+        accounts::Wrapper as Accounts, token_types::Quantity, tokens::Wrapper as Tokens,
         transact::Wrapper as Transact,
-        virtual_server::{
-            Candle, DiskAccount, DiskIndex, DiskParams, DiskRecord, Fuel, StorageCost,
-            BILLING_HISTORY, BILLING_QUIET,
-        },
     };
     use psibase::{abort_message, *};
     use std::cmp::min;

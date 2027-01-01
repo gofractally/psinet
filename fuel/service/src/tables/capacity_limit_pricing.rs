@@ -35,8 +35,8 @@
 use crate::math_utils::PPM;
 use crate::resource_type::ResourceType;
 use crate::tables::tables::*;
+use fuel_interface::DISK_PRICE_BYTES;
 use psibase::services::token_types::{Decimal, Precision, Quantity};
-use psibase::services::virtual_server::DISK_PRICE_BYTES;
 use psibase::*;
 
 /// `a * b / d`, rounded down; where the product does not fit 128 bits it

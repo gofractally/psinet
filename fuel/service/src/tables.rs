@@ -422,7 +422,7 @@ pub mod tables {
     /// of its own beside the account's fuel, which is in the account's
     /// row (`DiskAccountRow::fuel`). One row for each reserve in use,
     /// keyed by the reserve's tag
-    /// (`psibase::services::virtual_server::res_sub_tag`); it goes when
+    /// (`fuel_interface::res_sub_tag`); it goes when
     /// the figure reaches zero.
     #[table(name = "CreditTable", index = 10)]
     #[derive(
@@ -669,7 +669,7 @@ pub mod tables {
     }
 
     /// THE BARS THAT ARE OPEN, one for each resolution
-    /// (`psibase::services::virtual_server::CANDLE_INTERVALS`), in one
+    /// (`fuel_interface::CANDLE_INTERVALS`), in one
     /// row: prices at each bucket's open, high, low and close and the
     /// allocation of disk now. Brought up to date in one write, by the
     /// first call `transact` makes of this service in a block
@@ -691,7 +691,7 @@ pub mod tables {
         psio::Serde,
     )]
     pub struct CurrentCandles {
-        pub candles: Vec<psibase::services::virtual_server::Candle>,
+        pub candles: Vec<fuel_interface::Candle>,
     }
     impl CurrentCandles {
         #[primary_key]

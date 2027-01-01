@@ -900,12 +900,22 @@ name = "fuel"
 version = "0.1.0"
 dependencies = [
  "async-graphql",
+ "fuel-interface",
  "psibase",
  "psibase_macros",
  "psibase_service",
  "psio",
  "serde",
  "url",
+]
+
+[[package]]
+name = "fuel-interface"
+version = "0.1.0"
+dependencies = [
+ "async-graphql",
+ "psibase",
+ "psio",
 ]
 
 [[package]]

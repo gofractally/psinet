@@ -14,11 +14,9 @@
 //! * Fees not yet paid into that escrow (`pay_fees`) rest in this service's
 //!   own balance too, counted per receiver.
 
+use fuel_interface::{res_sub_tag, KIND_COMMISSION, KIND_FEES, KIND_FUEL, KIND_RESERVE};
 use psibase::services::token_types::Quantity;
 use psibase::services::tokens::{self, Address, Kind, Terms, TransferFlags, Wrapper as Tokens};
-use psibase::services::virtual_server::{
-    res_sub_tag, KIND_COMMISSION, KIND_FEES, KIND_FUEL, KIND_RESERVE,
-};
 use psibase::{AccountNumber, ServiceWrapper};
 
 // THE THREE ADDRESSES BELOW ARE THIS SERVICE'S OWN. The library has them

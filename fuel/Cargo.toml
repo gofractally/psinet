@@ -1,4 +1,6 @@
-# The workspace of the `fuel` app's service: one crate (service/).
+# The workspace of the `fuel` app's service: the service's crate (service/)
+# and the crate of what it writes for others to read (interface/), which
+# the service is built on.
 #
 # NOT MEMBERS: client-plugin/ and cli-view/, the app's client plugin and
 # its terminal view. Each is a workspace of its own with a lock of its own,
@@ -18,7 +20,7 @@
 # pin that tools/build.sh makes (FROM.md says how).
 [workspace]
 resolver = "2"
-members = ["service"]
+members = ["service", "interface"]
 
 # As psibase/packages/system/Cargo.toml at the pin: a service's bytes
 # follow from these.

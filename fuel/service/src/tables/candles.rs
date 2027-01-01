@@ -20,7 +20,7 @@
 //! it the bar that is open at the read's block (`figures::bars_now`).
 
 use crate::tables::tables::CurrentCandleTable;
-use psibase::services::virtual_server::{Candle, CANDLE_INTERVALS, CANDLE_MOST};
+use fuel_interface::{Candle, CANDLE_INTERVALS, CANDLE_MOST};
 use psibase::Table;
 
 /// The figures of one block's start: the block the figures were brought

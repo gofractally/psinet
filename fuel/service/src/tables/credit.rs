@@ -3,10 +3,10 @@
 //! either is in `tx_cache::balance_cache`.
 
 use crate::tables::tables::{Credit, CreditTable};
-use psibase::services::virtual_server::res_sub_tag;
+use fuel_interface::res_sub_tag;
 use psibase::{AccountNumber, Table};
 
-pub use psibase::services::virtual_server::{BILLING_HISTORY, BILLING_QUIET};
+pub use fuel_interface::{BILLING_HISTORY, BILLING_QUIET};
 
 impl Credit {
     pub fn get(account: AccountNumber, sub: &str) -> Option<Credit> {

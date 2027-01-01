@@ -154,9 +154,20 @@ Line numbers are the source's (psibase's file at the pin).
 | `lib.rs` | 1647-1648 | `#[cfg(test)] mod tests;` is gone: the tests were not copied |
 | `lib.rs` | 66, 510, 692 | comments: the escrow `vserver.<account>.fuel` is `fuel.<account>.fuel` |
 | `lib.rs` | 517, 693 | comments: the library's `fees_address` and `fuel_address` are named as this crate's own (`crate::fuel::...`) |
-| `fuel.rs` | 20-21 | the import from `psibase::services::virtual_server` no longer takes `commission_address`, `fees_address`, `fuel_address`; it takes `res_sub_tag` and the four kinds |
+| `fuel.rs` | 19-22, after 16 | the import from `psibase::services::virtual_server` is gone: `res_sub_tag` and the four kinds are taken from this folder's own crate (`fuel_interface`; "The records: a crate of this folder's own", below), in a line above psibase's. `commission_address`, `fees_address` and `fuel_address` are taken from nowhere: the next row |
 | `fuel.rs` | after 24 | NEW, 34 lines: this crate's own `fuel_address`, `fees_address`, `commission_address`. The library's bodies, with `crate::Wrapper::SERVICE` (the account `fuel`) as the trustee where the library has its own `SERVICE` (`vserver`). Same kinds, same tag |
 | `fuel.rs` | 4, 5, 13 | comments: `vserver.<...>` is `fuel.<...>` |
+| `events.rs` | 16, 96, 131, 134 | a record, a constant or `res_sub_tag` is named from this folder's own crate: `psibase::services::virtual_server` is `fuel_interface` (in a comment too). Where the name stood inside a block of psibase's services, or under another line of psibase's, it is a line of its own above them ("after") |
+| `figures.rs` | 100 | the same |
+| `lib.rs` | 74, 299-302, after 289 | the same |
+| `roll.rs` | 167 | the same |
+| `rpc.rs` | 19, after 12, 628, 992, 1045 | the same |
+| `tables.rs` | 425, 672, 694 | the same |
+| `tables/candles.rs` | 23 | the same |
+| `tables/capacity_limit_pricing.rs` | 39, after 37 | the same |
+| `tables/credit.rs` | 6, 9 | the same |
+| `tables/disk.rs` | 35 | the same |
+| `tx_cache/balance_cache.rs` | 64, after 62 | the same |
 | `lib.rs`, `history.rs` | new | Indexed reads for Fuel. Page by event id, joining the emitting block start where the response needs block context. |
 | `rpc.rs` | billing and block histories | Read typed events and the nested `DiskRecord`. Both account queries check authorization before the read and reject a row for a different account. |
 | `tables/candles.rs` | closed bars | Read a typed event id and `Candle` from the selected Fuel history. |
@@ -168,31 +179,70 @@ depends directly on `serde_json` or `serde-aux`, or uses the platform
 remain in the platform's own dependency graph. The PSSZ events and tables
 and the client query fields are unchanged.
 
-## What still comes from psibase's library
+## The records: a crate of this folder's own
 
-`psibase::services::virtual_server` (rust/psibase/src/services/virtual_server.rs)
-names the account `vserver`. This crate takes from it only what does not:
+`interface/` (the crate `fuel-interface`) holds what the account `fuel`
+writes for others to read: the records `Billed`, `Summary`, `Candle`,
+`DiskAccount`, `DiskIndex`, `DiskParams`, `DiskRecord` and `StorageCost`,
+the constants `BILLING_HISTORY`, `BILLING_QUIET`, `UI_EVENT_BILLED`,
+`UI_EVENT_SUMMARY`, `CANDLE_INTERVALS`, `CANDLE_MOST`, `DISK_PRICE_BYTES`
+and `SURGE_FLOOR`, three kinds of escrow (`KIND_RESERVE`, `KIND_FEES`,
+`KIND_COMMISSION`) and `res_sub_tag`, which makes a reserve's tag from its
+name. The service is built on it (`service/Cargo.toml`) and names nothing
+of `psibase::services::virtual_server` itself. These were taken from that
+module, which is psibase's file of the account `vserver`: the file goes
+with psibase's own billing app (gofractally/psibase#3698), and what fuel
+writes is fuel's to say.
 
-- plain records and their constants: `Billed`, `Summary`, `Candle`,
-  `DiskAccount`, `DiskIndex`, `DiskParams`, `DiskRecord`, `Fuel`,
-  `StorageCost`, `BILLING_HISTORY`, `BILLING_QUIET`, `UI_EVENT_BILLED`,
-  `UI_EVENT_SUMMARY`, `CANDLE_INTERVALS`, `CANDLE_MOST`, `DISK_PRICE_BYTES`,
-  `SURGE_FLOOR`;
-- the four kinds of escrow, which are numbers: `KIND_FUEL`,
-  `KIND_RESERVE`, `KIND_FEES`, `KIND_COMMISSION`;
-- `res_sub_tag`, which makes a reserve's tag from its name and names no
-  account.
+- **Copied from:** lines 811 to 1546 of
+  `rust/psibase/src/services/virtual_server.rs` of psibase at the pin
+  `3f0691345a70c0dfea9d2e252b7057494af45a6a`. To compare, from the top of
+  psinet, with `psibase/` at that pin:
 
-It does not take that module's `SERVICE`, its `Wrapper`, or its three
-address helpers. `SERVICE` inside the service and `crate::Wrapper::SERVICE`
-are the macro's, and follow the name in `lib.rs`.
+      diff <(sed -n '811,1546p' psibase/rust/psibase/src/services/virtual_server.rs) \
+          <(sed -n '14,$p' fuel/interface/src/lib.rs)
+
+  It prints what is listed here and nothing else:
+  - `crate::` is `psibase::`: the library's own crate, named from outside
+    it. (One line that this makes longer than 100 columns, that of
+    `KIND_COMMISSION`, is broken in two);
+  - in comments, the escrows `vserver.<...>` are `fuel.<...>`, and the
+    client plugin's folder is `../client-plugin`;
+  - NOT COPIED: `net_storage_cost` and the four lines of the curve's test
+    that call it (nothing of fuel uses it); `Fuel` and `KIND_FUEL` (below);
+  - the test of a reserve's tag is without its module and without its
+    last lines, which are about the address (`fuel_address`: the
+    service's own, `service/src/fuel.rs`), and it and the curve's test
+    stand at the end;
+  - above them, the one line that takes `Fuel` and `KIND_FUEL` from the
+    library.
+- **Still the library's:** `Fuel` (what `get_resources` answers) and
+  `KIND_FUEL` (the kind an account's fuel is held under). Others than
+  fuel ask for the one and pay into the other, and they ask whichever
+  account bills: the crate's last `pub use` takes both from
+  `psibase::services::virtual_server`, and it is the only line of this
+  folder's code that names that module.
+- **Not taken, as before:** that module's `SERVICE`, its `Wrapper`, and
+  its three address helpers. `SERVICE` inside the service and
+  `crate::Wrapper::SERVICE` are the macro's, and follow the name in
+  `lib.rs`.
+- **Its tests:** four, for this machine's own target, in a copy that has
+  the copy of the pin beside it under the name `psibase` (as
+  `tools/accounts.sh` lays one out): `cargo test --locked --offline -p
+  fuel-interface --target <this machine's>`. The bytes of the billing
+  event (201) and of the per-block event (96), which the client plugin's
+  tests hold too; the three numbers of the node's curve against the
+  node's own function; a reserve's tag. NO TOOL OF PSINET RUNS THEM YET:
+  they run by hand, as the service's own tests (not copied) do not run at
+  all.
 
 ## Files that are psinet's own
 
 | file | what |
 |---|---|
 | `app.toml` | the description psibase's app build reads: the account `fuel`, one service |
-| `Cargo.toml` | the workspace: one member, and the release profile of `psibase/packages/system/Cargo.toml` |
+| `Cargo.toml` | the workspace: two members (`service`, `interface`), and the release profile of `psibase/packages/system/Cargo.toml` |
+| `interface/Cargo.toml`, `interface/src/lib.rs` | the crate `fuel-interface`: "The records: a crate of this folder's own", above |
 | `service/Cargo.toml` | the crate `fuel`. The dependencies of the source's `Cargo.toml` with what its workspace gave them written out; without `psibase-system-workspace-hack`, `serde_json`, `serde-aux` and the dev-dependencies. And what makes it a package (`[package.metadata.psibase]`): the name `Fuel`, the flag, `server`, the one postinstall entry of the source with `fuel` in it, and the source package's dependencies without `Host` (it is there for the source's `plugins` line) and with `VirtualServer` added, so that this package is installed after the source's and its postinstall is the later one; and the site, kept in Files as the source's is (`site-store`), which is one file, the client plugin (`data`) |
 | `client-plugin/Cargo.toml`, `Cargo.lock`, `src/setup.rs`, `tests/top_up.rs` | psinet's own files of the client plugin, which is otherwise a copy. See "The client plugin" |
 | `cli-view/Cargo.toml`, `Cargo.lock` | psinet's own files of the terminal view, which is otherwise a copy. See "The terminal view, the listing, the site's settings" |

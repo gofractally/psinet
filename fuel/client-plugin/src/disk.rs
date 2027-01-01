@@ -473,7 +473,7 @@ pub fn overview_of(data: &Value) -> Result<(Overview, Scale)> {
 
 /// The network's figures as the service says them once a block, to
 /// everybody (its UI event `Summary`): 96 bytes, little-endian
-/// (`psibase::services::virtual_server::Summary`). None: not that.
+/// (`fuel_interface::Summary`). None: not that.
 pub fn summary(data: &[u8]) -> Option<Figures> {
     if data.len() != 96 {
         return None;

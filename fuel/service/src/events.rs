@@ -13,7 +13,7 @@
 //! keep (gofractally/psibase#2311).
 
 use crate::tx_cache::balance_cache::Closed;
-use psibase::services::virtual_server::{Billed, BILLING_HISTORY, BILLING_QUIET, UI_EVENT_BILLED};
+use fuel_interface::{Billed, BILLING_HISTORY, BILLING_QUIET, UI_EVENT_BILLED};
 
 /// The UI kind of `emitEvent` (psibase/UiEvent.hpp: EventKind::ui).
 const KIND_UI: u32 = 0;
@@ -93,7 +93,7 @@ pub fn billed(closed: &Closed) {
             // removed as written and nothing moved; or a reserve, a
             // give-back or a redemption, which write no byte.)
             (closed.moved != Default::default() || b.disk_added != 0 || b.disk_removed != 0) as u8,
-            psibase::services::virtual_server::DiskRecord {
+            fuel_interface::DiskRecord {
                 from_reserve: b.disk_from_reserve,
                 from_market: b.disk_from_market,
                 bought: b.disk_bought,
@@ -128,11 +128,8 @@ pub const EMIT_BLOCK_SUMMARY: bool = false;
 /// THE NETWORK'S RESOURCES NOW, to everybody, once in a block a
 /// transaction is billed in (`figures::bring_up`): a UI event, stored
 /// nowhere. Nothing on chain depends on its having been emitted.
-pub fn summary(summary: &psibase::services::virtual_server::Summary) {
-    let packed = psibase::pack_history_event(
-        None,
-        psibase::services::virtual_server::UI_EVENT_SUMMARY,
-        &summary.pack(),
-    );
+pub fn summary(summary: &fuel_interface::Summary) {
+    let packed =
+        psibase::pack_history_event(None, fuel_interface::UI_EVENT_SUMMARY, &summary.pack());
     unsafe { psibase::native_raw::emitEvent(KIND_UI, packed.as_ptr(), packed.len() as u32) }
 }

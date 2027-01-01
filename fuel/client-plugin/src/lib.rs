@@ -212,7 +212,7 @@ pub fn refused(
 }
 
 /// What one transaction cost the user, as the service said it in its
-/// billing event (`psibase::services::virtual_server::Billed`), with the
+/// billing event (`fuel_interface::Billed`), with the
 /// block it was said in. Kept by the host, for this device: the statement.
 #[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
 pub struct Charge {
@@ -324,7 +324,7 @@ pub const SUMMARY: u64 = 2;
 
 /// The billing event in what a subscriber is sent, if that is what it is:
 /// 201 bytes, the fields of `Charge` from `account` to `cost_in_use` in
-/// little-endian (`psibase::services::virtual_server::Billed::pack`; the
+/// little-endian (`fuel_interface::Billed::pack`; the
 /// test below reads the bytes the service's own test writes).
 pub fn billed(body: &[u8], block: u32, n: usize) -> Option<Charge> {
     let data = event_data(body, BILLED)?;
@@ -1761,7 +1761,7 @@ mod tests {
     }
 
     // The bytes are those the service's own test packs
-    // (rust/psibase/src/services/virtual_server.rs,
+    // (../interface/src/lib.rs,
     // `a_billing_event_is_these_bytes`), in the body a subscriber is sent.
     #[test]
     fn a_billing_event_is_read_from_what_a_subscriber_is_sent() {

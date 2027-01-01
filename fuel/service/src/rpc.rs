@@ -11,13 +11,13 @@ use crate::{
     },
 };
 
+use fuel_interface::{DiskParams, StorageCost};
 use psibase::{
     is_auth,
     pql::EventConnection,
     services::{
         token_types::{Decimal, Quantity},
         transact::ServiceMethod,
-        virtual_server::{DiskParams, StorageCost},
     },
     AccountNumber, BlockTime, MethodNumber, Table, TableQuery,
 };
@@ -43,7 +43,7 @@ pub struct BilledEvent {
     /// 1: the transaction did something to the account's disk.
     disk_moved: u8,
     /// What it did, the account's disk after it, the block and its time
-    disk: psibase::services::virtual_server::DiskRecord,
+    disk: fuel_interface::DiskRecord,
     id: u64,
     emitted_block: Option<u32>,
     emitted_time: Option<BlockTime>,
@@ -586,7 +586,7 @@ pub struct CandleView {
 }
 
 impl CandleView {
-    fn of(c: &psibase::services::virtual_server::Candle, complete: bool) -> Self {
+    fn of(c: &fuel_interface::Candle, complete: bool) -> Self {
         CandleView {
             time: c.bucket,
             interval: c.interval,
@@ -943,7 +943,7 @@ impl Query {
         let avg_cost = if row.reserved == 0 {
             0
         } else {
-            (row.cost_basis as u128 * psibase::services::virtual_server::DISK_PRICE_BYTES as u128
+            (row.cost_basis as u128 * fuel_interface::DISK_PRICE_BYTES as u128
                 / row.reserved as u128)
                 .min(u64::MAX as u128) as u64
         };
@@ -996,7 +996,7 @@ impl Query {
         after: Option<String>,
     ) -> Result<Connection<CandleView>, String> {
         use crate::tables::candles;
-        use psibase::services::virtual_server::CANDLE_MOST;
+        use fuel_interface::CANDLE_MOST;
         if candles::event(interval).is_none() {
             return Err("a bar is 7200, 28800, 86400 or 345600 seconds".into());
         }

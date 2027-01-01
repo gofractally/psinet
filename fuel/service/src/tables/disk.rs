@@ -32,7 +32,7 @@ use crate::tables::rate_limit_pricing::{time_to_rate_ppm, too_long, too_slow_a_f
 use crate::tables::tables::*;
 use crate::tx_cache::account;
 use crate::tx_cache::balance_cache;
-use psibase::services::virtual_server::{DiskAccount, DiskIndex, DiskParams, SURGE_FLOOR};
+use fuel_interface::{DiskAccount, DiskIndex, DiskParams, SURGE_FLOOR};
 use psibase::{abort_message, AccountNumber, StorageUsage, Table};
 use std::cell::Cell;
 

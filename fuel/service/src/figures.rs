@@ -97,7 +97,7 @@ use crate::roll::{sum_after, Index, Rolled, Span};
 use crate::tables::candles::{self, Sample};
 use crate::tables::disk;
 use crate::tables::tables::*;
-use psibase::services::virtual_server::{Candle, Summary};
+use fuel_interface::{Candle, Summary};
 use psibase::{abort_message, Table};
 
 /// The blocks passed since the block the figures of `pricing` are of, to
