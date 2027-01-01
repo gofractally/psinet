@@ -525,6 +525,46 @@ folders empty that package is without the page and the modules:
 before it copies the package out, so the tests are best given a target
 folder of their own.
 
+### As run on 1 Jan 2027
+
+On one machine (macOS), at the pin `7a689e2a41`, with the pin's
+`cargo-psibase`, `psitestr` and packages, in a copy made new in an empty
+folder, a compiler warning refused (`CARGO_BUILD_WARNINGS=deny`), the two
+folders of the page and the modules empty. The module holds 158 tests:
+the 155 of this folder and three the service's own source had already
+(`rpc.rs`, `history_tests`), which no tool of psinet runs either.
+
+- ONE RUN OF THE WHOLE MODULE: 157 passed, 0 failed, 1 ignored (2 above).
+  Five minutes from nothing: the two packages packed in 1 min 36 s, the
+  tests built in 1 min 22 s, run in 107 s (in 69 s at an hour when the
+  machine did less, and built in under half a minute where the folder
+  was built before). The lock was left as committed.
+- ONCE MORE WITH WHAT A BUILD OF PSINET HAS, the module as built above:
+  the tester such a build makes
+  (`out/target/<pin>/rust-node/release/psitestr`, which has no packages
+  beside it) and its folder of the pin's packages
+  (`out/cache/<pin>/share/psibase`, given as `PSIBASE_DATADIR`). 157
+  passed, 0 failed, 1 ignored, in 70 s.
+- EACH TEST IN A RUN OF ITS OWN, before the mark of 2 was made: 157
+  passed and the one of 2 failed, at its file.
+- The service's own module and `Fuel.psi`, built as `tools/accounts.sh`
+  and `tools/package.sh` build them (the page and the modules left out),
+  are BYTE FOR BYTE what they were before the tests came: the same
+  `fuel.wasm`, the same ten members of the package.
+
+SEEN TO FAIL, in a copy with one line of the service changed and nothing
+else: the line of `endTransaction` that charges a transaction's bytes to
+whoever pays (`bill_rate_limited(Net, ...)`; the top of this file tells of
+it under Set 18) taken out. The first 45 tests were run, each alone. 40
+passed, and the ignored one was not run. Three failed:
+`a_named_reserve_leaves_no_row_when_it_is_used_up` ("1344 taken, a
+record 1343, a unit of CPU 1, 1 tries short"), `metering`, and
+`a_commission_accrues_only_for_a_payer_with_an_inviter`. One did not
+end, `a_refill_at_settlement_and_at_a_transactions_start_pays_the_commission`,
+and was stopped after two minutes; the test after it was going the same
+way when the run was stopped, and the other 112 were not run against
+that copy.
+
 ### What they do not show
 
 - `a_write_costs_no_call_depth` is not run (2 above).
