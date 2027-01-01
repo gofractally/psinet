@@ -1,0 +1,531 @@
+{
+  "service": "db",
+  "types": {
+    "package": {
+      "name": "",
+      "version": "",
+      "attributes": []
+    },
+    "interfaces": [],
+    "worlds": [],
+    "uses": [],
+    "types": [
+      {
+        "name": "@0",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "db",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@1"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "prefix",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@2"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "mode",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@4"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@1",
+        "type": {
+          "value": {
+            "Enum": {
+              "type": {
+                "value": {
+                  "Int": {
+                    "bits": 32,
+                    "isSigned": false
+                  }
+                }
+              },
+              "members": [
+                {
+                  "name": "service",
+                  "value": 0
+                },
+                {
+                  "name": "writeOnly",
+                  "value": 1
+                },
+                {
+                  "name": "native",
+                  "value": 2
+                },
+                {
+                  "name": "blockLog",
+                  "value": 3
+                },
+                {
+                  "name": "blockProof",
+                  "value": 4
+                },
+                {
+                  "name": "prevAuthServices",
+                  "value": 5
+                },
+                {
+                  "name": "events1",
+                  "value": 17
+                },
+                {
+                  "name": "events2",
+                  "value": 18
+                },
+                {
+                  "name": "events3",
+                  "value": 19
+                },
+                {
+                  "name": "subjective",
+                  "value": 64
+                },
+                {
+                  "name": "nativeSubjective",
+                  "value": 65
+                },
+                {
+                  "name": "session",
+                  "value": 66
+                },
+                {
+                  "name": "nativeSession",
+                  "value": 67
+                },
+                {
+                  "name": "temporary",
+                  "value": 68
+                },
+                {
+                  "name": "blockConfirm",
+                  "value": 96
+                },
+                {
+                  "name": "producerChange",
+                  "value": 97
+                },
+                {
+                  "name": "firstBlock",
+                  "value": 98
+                },
+                {
+                  "name": "deltaReveal",
+                  "value": 99
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@2",
+        "type": {
+          "value": {
+            "Custom": {
+              "type": {
+                "value": {
+                  "List": {
+                    "type": {
+                      "value": {
+                        "Type": {
+                          "type": "@3"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "id": "hex"
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@3",
+        "type": {
+          "value": {
+            "Int": {
+              "bits": 8,
+              "isSigned": false
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@4",
+        "type": {
+          "value": {
+            "Int": {
+              "bits": 8,
+              "isSigned": false
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@5",
+        "type": {
+          "value": {
+            "Int": {
+              "bits": 32,
+              "isSigned": false
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@6",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "blockNum",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@5"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@7",
+        "type": {
+          "value": {
+            "Option": {
+              "type": {
+                "value": {
+                  "Type": {
+                    "type": "BlockHeaderRead"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "BlockHeaderRead",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "id",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@9"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "header",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@2"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "size",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@5"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@9",
+        "type": {
+          "value": {
+            "Custom": {
+              "type": {
+                "value": {
+                  "Array": {
+                    "type": {
+                      "value": {
+                        "Type": {
+                          "type": "@3"
+                        }
+                      }
+                    },
+                    "len": 32
+                  }
+                }
+              },
+              "id": "hex"
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@10",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "first",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@5"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "count",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@5"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@11",
+        "type": {
+          "value": {
+            "List": {
+              "type": {
+                "value": {
+                  "Type": {
+                    "type": "BlockHeaderRead"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@12",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@13",
+        "type": {
+          "value": {
+            "Option": {
+              "type": {
+                "value": {
+                  "Type": {
+                    "type": "BlockLogRange"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "BlockLogRange",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "first",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@5"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "last",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@5"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      }
+    ],
+    "ir_version": 1
+  },
+  "actions": {
+    "blockHeader": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@6"
+          }
+        }
+      },
+      "result": {
+        "value": {
+          "Type": {
+            "type": "@7"
+          }
+        }
+      }
+    },
+    "blockHeaders": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@10"
+          }
+        }
+      },
+      "result": {
+        "value": {
+          "Type": {
+            "type": "@11"
+          }
+        }
+      }
+    },
+    "blockRange": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@12"
+          }
+        }
+      },
+      "result": {
+        "value": {
+          "Type": {
+            "type": "@13"
+          }
+        }
+      }
+    },
+    "open": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@0"
+          }
+        }
+      },
+      "result": {
+        "value": {
+          "Type": {
+            "type": "@5"
+          }
+        }
+      }
+    }
+  },
+  "history": {},
+  "merkle": {},
+  "database": null
+}

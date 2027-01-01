@@ -1,0 +1,6009 @@
+{
+  "service": "vserver",
+  "types": {
+    "package": {
+      "name": "",
+      "version": "",
+      "attributes": []
+    },
+    "interfaces": [],
+    "worlds": [],
+    "uses": [],
+    "types": [
+      {
+        "name": "@0",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@1",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "facts",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "BillingInit"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "BillingInit",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "blockNum",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "blockTime",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@4"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "maxDynamicData",
+                  "value": "253"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@3",
+        "type": {
+          "value": {
+            "Int": {
+              "bits": 32,
+              "isSigned": false
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@4",
+        "type": {
+          "value": {
+            "Custom": {
+              "type": {
+                "value": {
+                  "Int": {
+                    "bits": 32,
+                    "isSigned": false
+                  }
+                }
+              },
+              "id": "time-point-seconds"
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@5",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "fee_receiver",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "token",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "AccountNumber",
+        "type": {
+          "value": {
+            "Custom": {
+              "type": {
+                "value": {
+                  "Object": {
+                    "members": [
+                      {
+                        "name": "value",
+                        "type": {
+                          "value": {
+                            "Type": {
+                              "type": "@7"
+                            }
+                          }
+                        },
+                        "attributes": []
+                      }
+                    ],
+                    "attributes": [
+                      {
+                        "name": "definitionWillNotChange",
+                        "value": ""
+                      }
+                    ]
+                  }
+                }
+              },
+              "id": "AccountNumber"
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@7",
+        "type": {
+          "value": {
+            "Int": {
+              "bits": 64,
+              "isSigned": false
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@8",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@9",
+        "type": {
+          "value": {
+            "Option": {
+              "type": {
+                "value": {
+                  "Type": {
+                    "type": "AccountNumber"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@10",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@11",
+        "type": {
+          "value": {
+            "Option": {
+              "type": {
+                "value": {
+                  "Type": {
+                    "type": "@3"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@12",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@13",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "receiver",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "Quantity",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "value",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@15",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "specs",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "ServerSpecs"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "ServerSpecs",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "net_bps",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "storage_bytes",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@17",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "variables",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "NetworkVariables"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "NetworkVariables",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "block_replay_factor",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@19"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "per_block_sys_cpu_ns",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "obj_storage_bytes",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "subj_storage_bytes",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@19",
+        "type": {
+          "value": {
+            "Int": {
+              "bits": 8,
+              "isSigned": false
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@20",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@21",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@22",
+        "type": {
+          "value": {
+            "Custom": {
+              "type": {
+                "value": {
+                  "Int": {
+                    "bits": 1,
+                    "isSigned": false
+                  }
+                }
+              },
+              "id": "bool"
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@23",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@24",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "sub_account",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@25"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@25",
+        "type": {
+          "value": {
+            "Custom": {
+              "type": {
+                "value": {
+                  "List": {
+                    "type": {
+                      "value": {
+                        "Type": {
+                          "type": "@19"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "id": "utf8"
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@26",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "app",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "accepted",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@27"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@27",
+        "type": {
+          "value": {
+            "List": {
+              "type": {
+                "value": {
+                  "Type": {
+                    "type": "@25"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@28",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@29",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "sub_account",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@25"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@30",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "config",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@31"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@31",
+        "type": {
+          "value": {
+            "Option": {
+              "type": {
+                "value": {
+                  "Type": {
+                    "type": "BufferConfig"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "BufferConfig",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "threshold_percent",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@19"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "capacity",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@33",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@34",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "idle_ppm",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "congested_ppm",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@35",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "doubling_time_sec",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "halving_time_sec",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@36",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "num_blocks",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@19"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@37",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "bits",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@38",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "bytes",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@39",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "idle_ppm",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "congested_ppm",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@40",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "doubling_time_sec",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "halving_time_sec",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@41",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "num_blocks",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@19"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@42",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "ns",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@43",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "ps_per_unit",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@44",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "ns",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@45",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "delta_supply",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "Quantity"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@46",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "bytes",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@47",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "bytes",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@48",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "StorageCost",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "base",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "divisor",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "cap",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@50",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "bytes",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@51",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "bytes",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@52",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "user",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "DiskAccount",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "reserved",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "paid",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "accrued",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "cost_basis",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "cost_in_use",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "taken",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "last_block",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@54",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "DiskIndex",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "index",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "spot",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "cumulative",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "block",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "window_blocks",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@56",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "DiskParams",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "give_back_fee_ppm",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "surge_target_rate",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "surge_blocks_avg",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "surge_idle_ppm",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "surge_congested_ppm",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "surge_doubling_sec",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "surge_halving_sec",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "acct_window_blocks",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "acct_allowance",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "acct_factor_ppm",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "index_window_blocks",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@58",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "params",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "DiskParams"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@59",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "usage",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "TransactionUsage"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "TransactionUsage",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "cpuNs",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "systemStored",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "StorageUsage"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "storedByAction",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@62"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "calledServices",
+                  "type": {
+                    "value": {
+                      "BoundedList": {
+                        "type": {
+                          "value": {
+                            "Type": {
+                              "type": "AccountNumber"
+                            }
+                          }
+                        },
+                        "maxCount": 64
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "StorageUsage",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "objectiveAdded",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "objectiveRemoved",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "writeOnlyAdded",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "writeOnlyRemoved",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "definitionWillNotChange",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@62",
+        "type": {
+          "value": {
+            "List": {
+              "type": {
+                "value": {
+                  "Type": {
+                    "type": "StorageUsage"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@63",
+        "type": {
+          "value": {
+            "List": {
+              "type": {
+                "value": {
+                  "Type": {
+                    "type": "AccountNumber"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@64",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "user",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "Fuel",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "fuel",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "escrow",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@66",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "block",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "QueueQuestion"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "QueueQuestion",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "blockNum",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "blockTime",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@4"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "maxDynamicData",
+                  "value": "253"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@68",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "start",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "TransactionStart"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "TransactionStart",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "payer",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "actor",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "netBytes",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "claimGas",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "blockNum",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "blockTime",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@4"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "maxDynamicData",
+                  "value": "253"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "TransactionLimits",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "runNs",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@71"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "maxDynamicData",
+                  "value": "253"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@71",
+        "type": {
+          "value": {
+            "Option": {
+              "type": {
+                "value": {
+                  "Type": {
+                    "type": "@7"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@72",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "history_price",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "Quantity"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "quiet_discount_ppm",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@73",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "rate_ppm",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@74",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "account",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "inviter",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@75",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "account",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@76",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "events",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@19"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@77",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "request",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "HttpRequest"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "socket",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@83"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "user",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@9"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "HttpRequest",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "host",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@25"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "method",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@25"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "target",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@79"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "contentType",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@25"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "headers",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@80"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "body",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@82"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@79",
+        "type": {
+          "value": {
+            "Custom": {
+              "type": {
+                "value": {
+                  "List": {
+                    "type": {
+                      "value": {
+                        "Type": {
+                          "type": "@19"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "id": "string"
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@80",
+        "type": {
+          "value": {
+            "List": {
+              "type": {
+                "value": {
+                  "Type": {
+                    "type": "HttpHeader"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "HttpHeader",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "name",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@25"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "value",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@79"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "definitionWillNotChange",
+                  "value": ""
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@82",
+        "type": {
+          "value": {
+            "Custom": {
+              "type": {
+                "value": {
+                  "List": {
+                    "type": {
+                      "value": {
+                        "Type": {
+                          "type": "@19"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "id": "hex"
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@83",
+        "type": {
+          "value": {
+            "Option": {
+              "type": {
+                "value": {
+                  "Type": {
+                    "type": "@84"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@84",
+        "type": {
+          "value": {
+            "Int": {
+              "bits": 32,
+              "isSigned": true
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@85",
+        "type": {
+          "value": {
+            "Option": {
+              "type": {
+                "value": {
+                  "Type": {
+                    "type": "HttpReply"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "HttpReply",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "status",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@87"
+                      }
+                    }
+                  },
+                  "attributes": [
+                    {
+                      "name": "default",
+                      "value": "200"
+                    }
+                  ]
+                },
+                {
+                  "name": "contentType",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@25"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "body",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@82"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "headers",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@80"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@87",
+        "type": {
+          "value": {
+            "Int": {
+              "bits": 16,
+              "isSigned": false
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@88",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "account",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "reserve",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@19"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "net_bytes",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "cpu_ns",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "disk_bytes",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@89"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "net_cost",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "cpu_cost",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "disk_cost",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@89"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "cost",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@89"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "credit",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "disk_added",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "disk_removed",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "write_only_bytes",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "disk_moved",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@19"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "disk",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "DiskRecord"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@89",
+        "type": {
+          "value": {
+            "Int": {
+              "bits": 64,
+              "isSigned": true
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "DiskRecord",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "from_reserve",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "from_market",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "bought",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "sold",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "freed",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "pooled",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "redeemed",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "curve",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "surge",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "reserved",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "paid",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "cost_basis",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "cost_in_use",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "block_num",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "time_sec",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@91",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "block_num",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "time_sec",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "net_usage_ppm",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "cpu_usage_ppm",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "disk_usage_ppm",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "cpu_price",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "net_price",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "disk_used",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "disk_reserved",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "disk_pool",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "disk_unpaid",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "disk_capacity",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "spot_price",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "surge_fee",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "surge_ppm",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "disk_index",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@92",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "candle",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "Candle"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "Candle",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "interval",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "bucket",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "spot_open",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "spot_high",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "spot_low",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "spot_close",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "surge_open",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "surge_high",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "surge_low",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "surge_close",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "cpu_open",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "cpu_high",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "cpu_low",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "cpu_close",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "net_open",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "net_high",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "net_low",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "net_close",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "disk_used",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "disk_reserved",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "disk_pool",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "disk_unpaid",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "disk_capacity",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "disk_index",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@94",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "candle",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "Candle"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@95",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "candle",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "Candle"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@96",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "candle",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "Candle"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "InitRow",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "used_bytes",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "BillingConfig",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "token",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "feeReceiver",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "enabled",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@22"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "historyPrice",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "quietDiscountPpm",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "commissionPpm",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "NetworkSpecs",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "net_bps",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "cpu_ns",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "obj_storage_bytes",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "subj_storage_bytes",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "UserSettings",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "user",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "auto_fill_threshold_percent",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@19"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "buffer_capacity",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "RateLimitPricing",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "resource_id",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@19"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "num_blocks_to_average",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@19"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "avg_usage",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "current_usage",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "adjuster",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "Adjuster"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "doubling_time_sec",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "halving_time_sec",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "billable_unit",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "proof_ps_per_unit",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "Adjuster",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "window_seconds",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "activity_count",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "target_min",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "target_max",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "floor_difficulty",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "active_difficulty",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "last_update",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@103"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "increase_ppm",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "decrease_ppm",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@103",
+        "type": {
+          "value": {
+            "Custom": {
+              "type": {
+                "value": {
+                  "Int": {
+                    "bits": 64,
+                    "isSigned": true
+                  }
+                }
+              },
+              "id": "time-point-seconds"
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "CapacityPricing",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "resource_id",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@19"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "remaining_capacity",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "max_reserve",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "max_capacity",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "curve_d",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "collateral",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "reserved",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "unpaid",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "give_back_fee_ppm",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "pool",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "DiskPool"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "surge",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "DiskSurge"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "DiskPool",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "bytes",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "sum_paid",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "figure",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@106"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@106",
+        "type": {
+          "value": {
+            "Int": {
+              "bits": 128,
+              "isSigned": false
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "DiskSurge",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "block",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "time_us",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@89"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "taken",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@89"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "avg_taken",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "multiplier",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "adjuster",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "Adjuster"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "cumulative",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "target_rate",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "blocks_avg",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "idle_ppm",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "congested_ppm",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "doubling_sec",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "halving_sec",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "acct_window_blocks",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "acct_allowance",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "acct_factor_ppm",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "index_window_blocks",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "ResourceProvider",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "provider",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "app",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "accepted",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@27"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "FeesOwed",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "receiver",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "amount",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "Credit",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "account",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "reserve",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "Tag"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "credit",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "Tag",
+        "type": {
+          "value": {
+            "Custom": {
+              "type": {
+                "value": {
+                  "Int": {
+                    "bits": 64,
+                    "isSigned": false
+                  }
+                }
+              },
+              "id": "Tag"
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "DiskAccountRow",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "account",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "fuel",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "events",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@19"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "reserved",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "paid",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "cost_basis",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "cost_in_use",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "reading",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@106"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "accrued",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "taken",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "last_block",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "inviter",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "commission",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "inviter2",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "IndexPoints",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "points",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@114"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@114",
+        "type": {
+          "value": {
+            "List": {
+              "type": {
+                "value": {
+                  "Type": {
+                    "type": "IndexPoint"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "IndexPoint",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "block",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "cumulative",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "CurrentCandles",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "candles",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@117"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@117",
+        "type": {
+          "value": {
+            "List": {
+              "type": {
+                "value": {
+                  "Type": {
+                    "type": "Candle"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "HeldRedemption",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "account",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "block",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@3"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      }
+    ],
+    "ir_version": 1
+  },
+  "actions": {
+    "bill_to_sub": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@29"
+          }
+        }
+      },
+      "result": null
+    },
+    "buy_disk": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@50"
+          }
+        }
+      },
+      "result": null
+    },
+    "canPushTransaction": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@66"
+          }
+        }
+      },
+      "result": {
+        "value": {
+          "Type": {
+            "type": "@22"
+          }
+        }
+      }
+    },
+    "conf_buffer": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@30"
+          }
+        }
+      },
+      "result": null
+    },
+    "cpu_blocks_avg": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@41"
+          }
+        }
+      },
+      "result": null
+    },
+    "cpu_min_unit": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@42"
+          }
+        }
+      },
+      "result": null
+    },
+    "cpu_proof_rate": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@43"
+          }
+        }
+      },
+      "result": null
+    },
+    "cpu_rates": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@40"
+          }
+        }
+      },
+      "result": null
+    },
+    "cpu_thresholds": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@39"
+          }
+        }
+      },
+      "result": null
+    },
+    "del_res_sub": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@24"
+          }
+        }
+      },
+      "result": null
+    },
+    "disk_ref_quote": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@47"
+          }
+        }
+      },
+      "result": {
+        "value": {
+          "Type": {
+            "type": "Quantity"
+          }
+        }
+      }
+    },
+    "enable_billing": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@20"
+          }
+        }
+      },
+      "result": null
+    },
+    "endTransaction": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@59"
+          }
+        }
+      },
+      "result": null
+    },
+    "get_billing_token": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@10"
+          }
+        }
+      },
+      "result": {
+        "value": {
+          "Type": {
+            "type": "@11"
+          }
+        }
+      }
+    },
+    "get_cpu_cost": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@44"
+          }
+        }
+      },
+      "result": {
+        "value": {
+          "Type": {
+            "type": "Quantity"
+          }
+        }
+      }
+    },
+    "get_disk_account": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@52"
+          }
+        }
+      },
+      "result": {
+        "value": {
+          "Type": {
+            "type": "DiskAccount"
+          }
+        }
+      }
+    },
+    "get_disk_cost": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@46"
+          }
+        }
+      },
+      "result": {
+        "value": {
+          "Type": {
+            "type": "Quantity"
+          }
+        }
+      }
+    },
+    "get_disk_index": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@54"
+          }
+        }
+      },
+      "result": {
+        "value": {
+          "Type": {
+            "type": "DiskIndex"
+          }
+        }
+      }
+    },
+    "get_disk_params": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@56"
+          }
+        }
+      },
+      "result": {
+        "value": {
+          "Type": {
+            "type": "DiskParams"
+          }
+        }
+      }
+    },
+    "get_fee_receiver": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@8"
+          }
+        }
+      },
+      "result": {
+        "value": {
+          "Type": {
+            "type": "@9"
+          }
+        }
+      }
+    },
+    "get_fees_owed": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@13"
+          }
+        }
+      },
+      "result": {
+        "value": {
+          "Type": {
+            "type": "Quantity"
+          }
+        }
+      }
+    },
+    "get_inviter": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@75"
+          }
+        }
+      },
+      "result": {
+        "value": {
+          "Type": {
+            "type": "@9"
+          }
+        }
+      }
+    },
+    "get_net_cost": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@38"
+          }
+        }
+      },
+      "result": {
+        "value": {
+          "Type": {
+            "type": "Quantity"
+          }
+        }
+      }
+    },
+    "get_resources": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@64"
+          }
+        }
+      },
+      "result": {
+        "value": {
+          "Type": {
+            "type": "Fuel"
+          }
+        }
+      }
+    },
+    "get_storage_cost": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@48"
+          }
+        }
+      },
+      "result": {
+        "value": {
+          "Type": {
+            "type": "StorageCost"
+          }
+        }
+      }
+    },
+    "init": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@0"
+          }
+        }
+      },
+      "result": null
+    },
+    "init_billing": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@5"
+          }
+        }
+      },
+      "result": null
+    },
+    "is_billing_enabled": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@21"
+          }
+        }
+      },
+      "result": {
+        "value": {
+          "Type": {
+            "type": "@22"
+          }
+        }
+      }
+    },
+    "net_blocks_avg": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@36"
+          }
+        }
+      },
+      "result": null
+    },
+    "net_min_unit": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@37"
+          }
+        }
+      },
+      "result": null
+    },
+    "net_rates": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@35"
+          }
+        }
+      },
+      "result": null
+    },
+    "net_thresholds": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@34"
+          }
+        }
+      },
+      "result": null
+    },
+    "pay_fees": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@12"
+          }
+        }
+      },
+      "result": null
+    },
+    "reduce_disk_budget": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@45"
+          }
+        }
+      },
+      "result": null
+    },
+    "refresh_res": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@23"
+          }
+        }
+      },
+      "result": null
+    },
+    "reg_res_provider": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@26"
+          }
+        }
+      },
+      "result": null
+    },
+    "sell_disk": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@51"
+          }
+        }
+      },
+      "result": null
+    },
+    "serveSys": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@77"
+          }
+        }
+      },
+      "result": {
+        "value": {
+          "Type": {
+            "type": "@85"
+          }
+        }
+      }
+    },
+    "set_billing_events": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@76"
+          }
+        }
+      },
+      "result": null
+    },
+    "set_billing_params": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@72"
+          }
+        }
+      },
+      "result": null
+    },
+    "set_commission": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@73"
+          }
+        }
+      },
+      "result": null
+    },
+    "set_disk_params": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@58"
+          }
+        }
+      },
+      "result": null
+    },
+    "set_inviter": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@74"
+          }
+        }
+      },
+      "result": null
+    },
+    "set_network_variables": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@17"
+          }
+        }
+      },
+      "result": null
+    },
+    "set_specs": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@15"
+          }
+        }
+      },
+      "result": null
+    },
+    "startBilling": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@1"
+          }
+        }
+      },
+      "result": null
+    },
+    "startTransaction": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@68"
+          }
+        }
+      },
+      "result": {
+        "value": {
+          "Type": {
+            "type": "TransactionLimits"
+          }
+        }
+      }
+    },
+    "std_buffer_cost": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@33"
+          }
+        }
+      },
+      "result": {
+        "value": {
+          "Type": {
+            "type": "Quantity"
+          }
+        }
+      }
+    },
+    "unreg_res_provider": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@28"
+          }
+        }
+      },
+      "result": null
+    }
+  },
+  "history": {
+    "billed": {
+      "type": {
+        "value": {
+          "Type": {
+            "type": "@88"
+          }
+        }
+      },
+      "access": "private"
+    },
+    "block_summary": {
+      "type": {
+        "value": {
+          "Type": {
+            "type": "@91"
+          }
+        }
+      },
+      "access": "private"
+    },
+    "candle1d": {
+      "type": {
+        "value": {
+          "Type": {
+            "type": "@95"
+          }
+        }
+      },
+      "access": "private"
+    },
+    "candle2h": {
+      "type": {
+        "value": {
+          "Type": {
+            "type": "@92"
+          }
+        }
+      },
+      "access": "private"
+    },
+    "candle4d": {
+      "type": {
+        "value": {
+          "Type": {
+            "type": "@96"
+          }
+        }
+      },
+      "access": "private"
+    },
+    "candle8h": {
+      "type": {
+        "value": {
+          "Type": {
+            "type": "@94"
+          }
+        }
+      },
+      "access": "private"
+    }
+  },
+  "merkle": {},
+  "database": {
+    "service": [
+      {
+        "name": "InitTable",
+        "table": 0,
+        "type": {
+          "value": {
+            "Type": {
+              "type": "InitRow"
+            }
+          }
+        },
+        "indexes": [
+          []
+        ]
+      },
+      {
+        "name": "BillingConfigTable",
+        "table": 1,
+        "type": {
+          "value": {
+            "Type": {
+              "type": "BillingConfig"
+            }
+          }
+        },
+        "indexes": [
+          []
+        ]
+      },
+      {
+        "name": "ServerSpecsTable",
+        "table": 2,
+        "type": {
+          "value": {
+            "Type": {
+              "type": "ServerSpecs"
+            }
+          }
+        },
+        "indexes": [
+          []
+        ]
+      },
+      {
+        "name": "NetworkVariablesTable",
+        "table": 3,
+        "type": {
+          "value": {
+            "Type": {
+              "type": "NetworkVariables"
+            }
+          }
+        },
+        "indexes": [
+          []
+        ]
+      },
+      {
+        "name": "NetworkSpecsTable",
+        "table": 4,
+        "type": {
+          "value": {
+            "Type": {
+              "type": "NetworkSpecs"
+            }
+          }
+        },
+        "indexes": [
+          []
+        ]
+      },
+      {
+        "name": "UserSettingsTable",
+        "table": 5,
+        "type": {
+          "value": {
+            "Type": {
+              "type": "UserSettings"
+            }
+          }
+        },
+        "indexes": [
+          [
+            {
+              "path": [
+                0
+              ],
+              "transform": null,
+              "type": null
+            }
+          ]
+        ]
+      },
+      {
+        "name": "RateLimitPricingTable",
+        "table": 6,
+        "type": {
+          "value": {
+            "Type": {
+              "type": "RateLimitPricing"
+            }
+          }
+        },
+        "indexes": [
+          [
+            {
+              "path": [
+                0
+              ],
+              "transform": null,
+              "type": null
+            }
+          ]
+        ]
+      },
+      {
+        "name": "CapacityPricingTable",
+        "table": 7,
+        "type": {
+          "value": {
+            "Type": {
+              "type": "CapacityPricing"
+            }
+          }
+        },
+        "indexes": [
+          [
+            {
+              "path": [
+                0
+              ],
+              "transform": null,
+              "type": null
+            }
+          ]
+        ]
+      },
+      {
+        "name": "ResourceProviderTable",
+        "table": 8,
+        "type": {
+          "value": {
+            "Type": {
+              "type": "ResourceProvider"
+            }
+          }
+        },
+        "indexes": [
+          [
+            {
+              "path": [
+                0
+              ],
+              "transform": null,
+              "type": null
+            }
+          ]
+        ]
+      },
+      {
+        "name": "FeesOwedTable",
+        "table": 9,
+        "type": {
+          "value": {
+            "Type": {
+              "type": "FeesOwed"
+            }
+          }
+        },
+        "indexes": [
+          [
+            {
+              "path": [
+                0
+              ],
+              "transform": null,
+              "type": null
+            }
+          ]
+        ]
+      },
+      {
+        "name": "CreditTable",
+        "table": 10,
+        "type": {
+          "value": {
+            "Type": {
+              "type": "Credit"
+            }
+          }
+        },
+        "indexes": [
+          [
+            {
+              "path": [
+                0
+              ],
+              "transform": null,
+              "type": null
+            },
+            {
+              "path": [
+                1
+              ],
+              "transform": null,
+              "type": null
+            }
+          ]
+        ]
+      },
+      {
+        "name": "DiskAccountTable",
+        "table": 11,
+        "type": {
+          "value": {
+            "Type": {
+              "type": "DiskAccountRow"
+            }
+          }
+        },
+        "indexes": [
+          [
+            {
+              "path": [
+                0
+              ],
+              "transform": null,
+              "type": null
+            }
+          ]
+        ]
+      },
+      {
+        "name": "IndexPointsTable",
+        "table": 12,
+        "type": {
+          "value": {
+            "Type": {
+              "type": "IndexPoints"
+            }
+          }
+        },
+        "indexes": [
+          []
+        ]
+      },
+      {
+        "name": "CurrentCandleTable",
+        "table": 13,
+        "type": {
+          "value": {
+            "Type": {
+              "type": "CurrentCandles"
+            }
+          }
+        },
+        "indexes": [
+          []
+        ]
+      },
+      {
+        "name": "HeldRedemptionTable",
+        "table": 14,
+        "type": {
+          "value": {
+            "Type": {
+              "type": "HeldRedemption"
+            }
+          }
+        },
+        "indexes": [
+          []
+        ]
+      }
+    ]
+  }
+}

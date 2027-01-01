@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "service": "vserver",
+  "custom": {
+    "Tag": {
+      "cpp": "psibase::Tag",
+      "rust": "psibase::services::tokens::Tag",
+      "wire": "u64",
+      "header": "psibase/TokenNumbers.hpp"
+    }
+  }
+}

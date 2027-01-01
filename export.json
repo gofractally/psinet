@@ -1,0 +1,131 @@
+{
+  "source": "0e67f8e9a405fea2a47c19cf0429045299863517",
+  "packages": {
+    "deps/auth-delg": "bafybeicmusxnqwqc2eqov7nztfwghicfhygtpb22tmntdkbexto2s5a4sa",
+    "deps/auth-sig": "bafybeiglpgoklm5wpx2hu3xwqueosy7k4ze6y2qh3qq42hshiqyg7lt4f4",
+    "deps/db": "bafybeigh23zddskuhdekckfnprvmrm5fucyqhr4bf3hx5mbodkxj6luotm",
+    "deps/events": "bafybeiccwl7jy5sx4op6qczptqdysdbtup2u4rglryw7kezp3naw7gywae",
+    "deps/events+1": "bafybeifsowcciibohfkspzuab4r2rr2zgn6bhkzsyse7nmkiiqof2eyh7q",
+    "deps/http": "bafybeihgagwbnpuhu7hwm2u76q7jlhekfbsvuqbd2wreuflxn4vjton5jm",
+    "deps/invite": "bafybeihr2fjggzbr74yjyolnp4lo6ni6k25ahrf32cr6gc37o3c4jayt3q",
+    "deps/key-roots": "bafybeiahttbcfqgu7zkh6aqgpamskg4cu3vtuh2zwta6sz5eehxdkhh2ji",
+    "deps/merkle": "bafybeieqluvrvoiloomv5hfkqstjxguh3leejexpw6d53h6z6ogb4jf5o4",
+    "deps/merkle+1": "bafybeicn3leakv75hkik7dd3nj276ou7zlv6tmikihucvnnnjwpkttslpy",
+    "deps/nft": "bafybeid3btpiwfc6q66stefah7apdde3lqgnun2mbnqjrunsbvtpypvgzu",
+    "deps/packages": "bafybeib5jzcy4f6lanpmjipqc4mchx7ocxbulrvomysanbawubyhyv7cva",
+    "deps/setcode": "bafybeib3luh3mliaryfl7vylqrlonlgmb3auslj3xdab45i3jbo3liqz5a",
+    "deps/sites": "bafybeibprryxizrxksihx27tdqkyskfofrke5gskwiw5zxgmketbef3yb4",
+    "deps/transact": "bafybeicecq6wit6ay6lcd2m7c2ppbb6o62phr5p7nragpdkk4x475fc2im",
+    "deps/verify-r1": "bafybeidlljtxqvfq3jhwma7r7jwzam56ly2t4iuzovehjjhzvifihapawe",
+    "deps/vserver": "bafybeiey52zhkbiglo7ccivmgfyjrmexuz7f56yxq54sdxms4fqiplz6aa",
+    "libraries/client-picture": "bafybeibxd36srm7evf7w4s32xddibchabgc754xucl7t5s7yv6vwyrlyte",
+    "libraries/invite-service": "bafybeieo6m6lhde5juztfwhqccgkb45sko3ho2qi67fn2ak2d52as4czra",
+    "libraries/nft-client-api": "bafybeidaatowaxr23uj2x774lssmqlmdqllsy2y57xeqxvqtvgly5b6zq4",
+    "libraries/nft-service": "bafybeia7gthoqqjxfu3m4x7nr6touxt4xbhndwq5muusuzii65zn427z3q"
+  },
+  "platform": "7c5cb13a14bc1841c935dbe57b0d503233a7c828",
+  "contracts": {
+    "auth-delg": {
+      "origin": "https://github.com/gofractally/psibase.git",
+      "commit": "7c5cb13a14bc1841c935dbe57b0d503233a7c828",
+      "tree": "4a24cbd379973ee79b538309872ac134da4bdb77",
+      "lockSha256": "e2ff4358674f4d99e892ac7bfc459f8a9d8df24b39c218a88a707b68fce77006"
+    },
+    "auth-sig": {
+      "origin": "https://github.com/gofractally/psibase.git",
+      "commit": "7c5cb13a14bc1841c935dbe57b0d503233a7c828",
+      "tree": "4a24cbd379973ee79b538309872ac134da4bdb77",
+      "lockSha256": "889e9a6605dff34b7645ca51ec7bb46e5c1bb48c9115bcd6bc7aa246f48918c7"
+    },
+    "db": {
+      "origin": "https://github.com/gofractally/psibase.git",
+      "commit": "7c5cb13a14bc1841c935dbe57b0d503233a7c828",
+      "tree": "4a24cbd379973ee79b538309872ac134da4bdb77",
+      "lockSha256": "6f14b4baf6ffd406688ca2de42d10513315c438e7af6447583f5c1328899123e"
+    },
+    "events": {
+      "origin": "https://github.com/gofractally/psibase.git",
+      "commit": "7c5cb13a14bc1841c935dbe57b0d503233a7c828",
+      "tree": "4a24cbd379973ee79b538309872ac134da4bdb77",
+      "lockSha256": "fdbd0224d3507a9d3b884cebeba19b2ef1860597ebf8546f76294698c75d0dad"
+    },
+    "events+1": {
+      "origin": "https://github.com/gofractally/psibase.git",
+      "commit": "7c5cb13a14bc1841c935dbe57b0d503233a7c828",
+      "tree": "4a24cbd379973ee79b538309872ac134da4bdb77",
+      "lockSha256": "5e0a6dc41dd35642678d4b15705c9550aa9be32008d68e6e5b566156cb9fb698"
+    },
+    "http": {
+      "origin": "https://github.com/gofractally/psibase.git",
+      "commit": "7c5cb13a14bc1841c935dbe57b0d503233a7c828",
+      "tree": "4a24cbd379973ee79b538309872ac134da4bdb77",
+      "lockSha256": "723d68f8dd72d9331cc75446bc291b287dba4cdcc8c61985cf28db2d9aae7a06"
+    },
+    "invite": {
+      "origin": "https://github.com/gofractally/psibase.git",
+      "commit": "7c5cb13a14bc1841c935dbe57b0d503233a7c828",
+      "tree": "4a24cbd379973ee79b538309872ac134da4bdb77",
+      "lockSha256": "b42b6e9257c436ec648a4ec3303e8176b7b185c4f33cb82363db5b346b62ea19"
+    },
+    "key-roots": {
+      "origin": "https://github.com/gofractally/psibase.git",
+      "commit": "7c5cb13a14bc1841c935dbe57b0d503233a7c828",
+      "tree": "4a24cbd379973ee79b538309872ac134da4bdb77",
+      "lockSha256": "ec974871b954d8d5d66a28bfcb3393f211649312fb572cb9f29166037b394b58"
+    },
+    "merkle": {
+      "origin": "https://github.com/gofractally/psibase.git",
+      "commit": "7c5cb13a14bc1841c935dbe57b0d503233a7c828",
+      "tree": "4a24cbd379973ee79b538309872ac134da4bdb77",
+      "lockSha256": "cf0a43637c67ce7b26b2131ba24a88b7adb3bd1d123015e5b28a46968513d89a"
+    },
+    "merkle+1": {
+      "origin": "https://github.com/gofractally/psibase.git",
+      "commit": "7c5cb13a14bc1841c935dbe57b0d503233a7c828",
+      "tree": "4a24cbd379973ee79b538309872ac134da4bdb77",
+      "lockSha256": "6a2a8eae3ecdbda4e8c9083c2488501bdf854f17a2835a7619dc71c281a9f650"
+    },
+    "nft": {
+      "origin": "https://github.com/gofractally/psibase.git",
+      "commit": "7c5cb13a14bc1841c935dbe57b0d503233a7c828",
+      "tree": "4a24cbd379973ee79b538309872ac134da4bdb77",
+      "lockSha256": "e843c7ce32056c20bf04ca57979cd955c48924021db957290e78602eac3c7a9e"
+    },
+    "packages": {
+      "origin": "https://github.com/gofractally/psibase.git",
+      "commit": "7c5cb13a14bc1841c935dbe57b0d503233a7c828",
+      "tree": "4a24cbd379973ee79b538309872ac134da4bdb77",
+      "lockSha256": "6e0bfe8b7dfc1295b2f3ea102061717e217d08bac84cb426b18019a489985695"
+    },
+    "setcode": {
+      "origin": "https://github.com/gofractally/psibase.git",
+      "commit": "0e388c6b8025f6ed0c75dc99e4758736409d22fb",
+      "tree": "a5d6f38bd8e0a3c9b96ffd6b1ac07c4e1e5d285c",
+      "lockSha256": "293fde6a55023410a584cb14ab412d4b6de8e534df80edf04d1cdf5029314f63"
+    },
+    "sites": {
+      "origin": "https://github.com/gofractally/psibase.git",
+      "commit": "0e388c6b8025f6ed0c75dc99e4758736409d22fb",
+      "tree": "a5d6f38bd8e0a3c9b96ffd6b1ac07c4e1e5d285c",
+      "lockSha256": "6b170c013fbf5badf1af67e07ca2efed76f3d320b3307b90457aa5e18bb14ac3"
+    },
+    "transact": {
+      "origin": "https://github.com/gofractally/psibase.git",
+      "commit": "0e388c6b8025f6ed0c75dc99e4758736409d22fb",
+      "tree": "a5d6f38bd8e0a3c9b96ffd6b1ac07c4e1e5d285c",
+      "lockSha256": "3f382e7177eb34f1d0ac2e3d858aaa7e93cf2d81a7a11c4a15b205f72918ea64"
+    },
+    "verify-r1": {
+      "origin": "https://github.com/gofractally/psibase.git",
+      "commit": "0e388c6b8025f6ed0c75dc99e4758736409d22fb",
+      "tree": "a5d6f38bd8e0a3c9b96ffd6b1ac07c4e1e5d285c",
+      "lockSha256": "3121ddda8a6b327c939f08538aab0522cbafc2a908245f0924f7fa303508a6a0"
+    },
+    "vserver": {
+      "origin": "https://github.com/gofractally/psibase.git",
+      "commit": "7c5cb13a14bc1841c935dbe57b0d503233a7c828",
+      "tree": "4a24cbd379973ee79b538309872ac134da4bdb77",
+      "lockSha256": "bd6a1dc2f4638648a96b56873c7f2775c154c57ea6cd4de660b4345aa243549b"
+    }
+  }
+}
