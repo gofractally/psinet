@@ -7,7 +7,7 @@ import { connect } from "node:net";
 import { once } from "node:events";
 import { createRequire } from "node:module";
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { softPasskeys } from "../../../psibase/packages/user/Vault/e2e/soft-passkey.mjs";
@@ -146,7 +146,8 @@ try {
     const chosen = await preview();
     check(chosen && firstFace !== chosen, "Stale picture after changing names");
     check(await primary.isEnabled(), "An affordable name could not be selected");
-    console.log("Offer", await status.innerText());
+    const offer = await status.innerText();
+    console.log("Offer", offer);
     stage = "passkey";
     if (engine === "chromium") {
         const cdp = await ctx.newCDPSession(tab);
@@ -180,7 +181,7 @@ try {
     const key = docs.indexOf(origin("vault") + "/passkey.html");
     check(key > 0 && docs.slice(0, key).includes(origin("vault") + "/enter.html"), "No preparation before the passkey");
     check(!docs.slice(0, key).includes(origin("supervisor") + "/sign-in.html") && !docs.includes(origin("x-signup") + "/ready"), "Unnecessary login or provider document");
-    check(!leaked && approvals.includes("create"), "Unexpected invitation or passkey handling");
+    check(!leaked && approvals.length === 1 && approvals[0] === "create", "Unexpected invitation or passkey handling");
     for (const request of [origin("transact") + "/login", origin("transact") + "/guest-login", origin("home") + "/common/set-host-cookie", origin("home") + "/common/accept-session"]) {
         check(postings.has(request), "Missing session handoff");
     }
@@ -206,6 +207,14 @@ try {
     check(approvals.length === count && !docs.slice(from).some((p) => p.endsWith("/passkey.html") || p.endsWith("/sign-in.html")), "Unexpected login on reopen");
     console.log(`Invite PQL requests: ${prepared}. GraphQL counts by service: ${JSON.stringify(Object.fromEntries(graph))}`);
     check(prepared >= 3 && !graph.has("invite"), "Expected prepared PQL for Invite");
+    if (process.env.SIGNUP_EVIDENCE) {
+        // Synthetic test account and public invite number only. Never write a link,
+        // a request body, a credential or the fragment to the test report.
+        writeFileSync(process.env.SIGNUP_EVIDENCE, JSON.stringify({
+            engine, kind, host, user, offer, inviteId: parseInt(address.pathname.split("/").at(-1), 36),
+            approvals: count, prepared, graph: Object.fromEntries(graph), submittedByInvite, reopened: true,
+        }) + "\n", { mode: 0o600, flag: "wx" });
+    }
     console.log(`PASS ${engine} ${kind} ${afterExpiry ? "after guest expiry" : "immediate reopen"}`);
 } catch (error) {
     console.error(`FAIL ${engine} ${kind} at ${stage} (${error.name})`);
