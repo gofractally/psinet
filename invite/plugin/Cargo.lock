@@ -1453,7 +1453,6 @@ dependencies = [
  "psibase",
  "psibase_plugin",
  "psio",
- "rand",
  "serde",
  "serde_json",
  "spki",

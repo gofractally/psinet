@@ -12,13 +12,6 @@ interface types {
         expiry: string,
     }
 
-    record invite-details {
-        invite-token: string,
-        invite-id: u32,
-        payload: list<u8>,
-    }
-
-    type invite-token = string;
     type url = string;
     type pubkey-der = list<u8>;
 }
@@ -27,36 +20,6 @@ interface types {
 /// Functionality exposed for the inviter
 interface inviter {
     use host:types/types.{error};
-    use types.{invite-details, invite-token};
-
-    /// Allows a user to generate an invite token that can be used to invite someone (with
-    /// or without a preexisting account) to an application.
-    ///
-    /// The generator of the invite will be charged the minimum cost of creating the invite, which
-    /// is used to pay for the resources needed when the recipient responds to the invite.
-    ///
-    /// Successful return value:
-    ///  * `invite-token` - This token can be imported on another device to redeem the invite.
-    generate-invite: func() -> result<invite-token, error>;
-
-    /// Will prepare the information necessary to generate a new invite, but will
-    /// not actually generate it. This is used when an app wants to control the invite
-    /// creation in more detail, for example by creating the invite server-side and
-    /// registering the creator service to receive hooks when the invite gets updated.
-    ///
-    /// IMPORTANT: This plugin function WILL charge the logged-in user for the cost of the
-    /// invite, and the amount will be credited to the caller app.
-    ///
-    /// Parameters
-    /// * `num-accounts`: The number of accounts that will be created using the invite
-    /// * `service-name`: The name of the service that will ultimately be used to create the invite
-    ///
-    /// Returns:
-    /// * `invite-token` - should be kept private, can be used to accept the invite
-    /// * `invite-id` - An id that must be used when calling create-invite
-    /// * `payload` - A packed payload containing various important invite data, must be passed through
-    ///               to the service when calling create-invite
-    prepare-new-invite: func(num-accounts: u16, service-name: string) -> result<invite-details, error>;
 
     /// Used by the creator of an invite to delete it. Deleted invites are removed
     /// from the database.

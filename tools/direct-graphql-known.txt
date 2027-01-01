@@ -24,7 +24,7 @@ invite/ui/src/accept.ts 1
 # itself is.
 # invite/plugin (an old plugin)
 invite/plugin/src/db.rs 1
-invite/plugin/src/lib.rs 3
+invite/plugin/src/lib.rs 1
 
 # == a host's door for a plugin's read ==
 # NOT a page that went round its client plugin. Here a read that DID go through a client
