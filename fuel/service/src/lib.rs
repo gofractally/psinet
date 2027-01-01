@@ -1658,3 +1658,5 @@ mod service {
     fn candle4d(candle: Candle) {}
 }
 
+#[cfg(test)]
+mod tests;
