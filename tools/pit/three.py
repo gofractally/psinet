@@ -46,14 +46,20 @@ def wait_for(condition, message, seconds=30):
 def follow(folder, i):
     folder.mkdir(mode=0o700)
     paths.append(folder/"socket")
+    # LocalEndpoint dials x-peers.psibase.localhost over the private socket.
+    # Keep the distinct browser host as well. Pin the startup services too,
+    # before psibase install can see any preinstalled local packages.
+    env = dict(os.environ, PSINODE_RS_PREFIX=str(out/"set"))
     with (folder/"node.log").open("wb") as log:
-        workers.append(sp.Popen([node, folder, "--host", hosts[i], "--listen", paths[i],
+        workers.append(sp.Popen([node, folder, "--p2p", "--host", "psibase.localhost",
+                                 "--host", hosts[i], "--listen", paths[i],
                                  "--service-threads", "4", "--insecure-test-mode"],
-                                cwd=cache.parent, stdout=log, stderr=sp.STDOUT))
+                                cwd=cache.parent, env=env, stdout=log, stderr=sp.STDOUT))
     wait_for(paths[i].is_socket, "local socket")
     sp.run([cli, "install", "--local", "-y", "--package-source", out/"set/share/psibase/packages",
             "--package-source", out/"roomlink", "XTimer", "XPeers", "XIntro", "ChatRoomLink",
             "-a", "http://" + hosts[i] + "/", "--proxy", "unix:" + str(paths[i])], check=True)
+    request(i, "x-http", "identity_gate", "PUT", required=False)
     for service, endpoint in (("x-peers", "channels"), ("x-intro", "streams")):
         request(i, service, endpoint, "PUT", services=["roomlink"])
 
