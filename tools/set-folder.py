@@ -580,6 +580,28 @@ def own_package(name, account, source, by_name, in_place=False):
     return file, digest, meta, tree
 
 
+def guest_supervisor(supervisor, accounts):
+    """Produce the signed-out picture route from the two checked packages.
+
+    The public broker cannot use /proxy before login. Give it the identical
+    Brotli stream, so both paths name the same Files object. Reproduce the
+    complete archive for verification, including its original members.
+    """
+    with zipfile.ZipFile(accounts) as src:
+        path = "site/accounts/client/client-plugin.wasm.br"
+        if src.namelist().count(path) != 1:
+            refuse("expected one Accounts client plugin")
+        guest = src.read(path)
+    with open(supervisor, "rb") as f:
+        result = io.BytesIO(f.read())
+    with zipfile.ZipFile(result, "a") as dest:
+        stem = "site/supervisor/guest/accounts.wasm"
+        if any(p == stem or p.startswith(stem + ".") for p in dest.namelist()):
+            refuse("the pinned Supervisor already has an Accounts guest plugin")
+        dest.writestr(zipfile.ZipInfo(stem + ".br"), guest)
+    return result.getvalue()
+
+
 def make(source_given, tool):
     source = os.path.realpath(source_given)
     if not os.path.isdir(source):
@@ -744,17 +766,10 @@ def make(source_given, tool):
                    "in %s)" % (short(to), short(work)))
     augmented = {}
     listings = base_listings()
-    # Before sign-in, a page may fetch the broker from Supervisor but
-    # cannot fetch another app's executable via /proxy. Give the public
-    # broker a path to the installed Accounts plugin. Both links point to
-    # the same Files object, with exactly the same Brotli stream.
-    with zipfile.ZipFile(os.path.join(folder, "Accounts.psi")) as accounts:
-        guest = accounts.read("site/accounts/client/client-plugin.wasm.br")
-    with zipfile.ZipFile(os.path.join(folder, "Supervisor.psi"), "a") as supervisor:
-        alias = "site/supervisor/guest/accounts.wasm.br"
-        if alias in supervisor.namelist():
-            refuse("the pinned Supervisor already has an Accounts guest plugin")
-        supervisor.writestr(zipfile.ZipInfo(alias), guest)
+    supervisor = os.path.join(folder, "Supervisor.psi")
+    assembled = guest_supervisor(supervisor, os.path.join(folder, "Accounts.psi"))
+    with open(supervisor, "wb") as f:
+        f.write(assembled)
     i = next(i for i, row in enumerate(placed) if row[0] == "Supervisor")
     name, account, path, _, meta, tree = placed[i]
     digest = sha256_of(os.path.join(folder, "Supervisor.psi"))
@@ -897,7 +912,11 @@ def check():
     for kind in ("account", "site", "page", "native"):
         for name, account, src in formula_packages(kind):
             expected.append((name, account) + own_package(name, account, src, base, kind == "site"))
-    for name, account, _, digest, _, tree in expected:
+    for name, account, original, digest, _, tree in expected:
+        if name == "Supervisor":
+            # Never derive the expected bytes from the assembled set itself.
+            client = os.path.join(OUT, "client-sites", "Accounts.psi")
+            digest = hashlib.sha256(guest_supervisor(original, client)).hexdigest()
         if (by_name.get(name, {}).get("sha256") != digest
                 or not any(f"{name}.psi sha256 {digest} (account {account}, tree {tree})" in line for line in lines)):
             wrong.append(f"{name} is not the current tested package")

@@ -17,6 +17,30 @@ playground = runpy.run_path(str(TOOLS/"playground.py"))
 
 
 class TestNetwork(unittest.TestCase):
+    def test_guest_accounts_requires_exact_supervisor_and_plugin(self):
+        assemble = runpy.run_path(str(TOOLS/"set-folder.py"))["guest_supervisor"]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            host, client = root/"Supervisor.psi", root/"Accounts.psi"
+            alias = "site/supervisor/guest/accounts.wasm.br"
+            with ZipFile(host, "w") as z:
+                z.writestr("site/supervisor/index.html", b"host")
+            with ZipFile(client, "w") as z:
+                z.writestr("site/accounts/client/client-plugin.wasm.br", b"accounts")
+            original = host.read_bytes()
+            result = assemble(host, client)
+            self.assertEqual(result, assemble(host, client))
+            self.assertEqual(original, host.read_bytes())
+            with ZipFile(io.BytesIO(result)) as z:
+                self.assertEqual(z.namelist(), ["site/supervisor/index.html", alias])
+                self.assertEqual(z.read(alias), b"accounts")
+            with ZipFile(client, "w") as z:
+                z.writestr("site/accounts/client/client-plugin.wasm.br", b"other")
+            self.assertNotEqual(result, assemble(host, client))
+            host.write_bytes(result)
+            with self.assertRaises(SystemExit):
+                assemble(host, client)
+
     def test_proof_limit_readback_rejects_platform_default(self):
         check = playground["check_network"]
         for pages in (8, 31, 33):
