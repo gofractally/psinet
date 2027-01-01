@@ -2,6 +2,12 @@
 # and the crate of what it writes for others to read (interface/), which
 # the service is built on.
 #
+# AND ONE MEMBER FOR THE SERVICE'S TESTS ONLY: test-storage/, a test
+# service (the account `t-storage`, the package TestStorage) that the
+# tests of storage billing boot beside Fuel. The service's crate names it
+# among its dev-dependencies and nowhere else; no build of the service or
+# of its package takes it.
+#
 # NOT MEMBERS: client-plugin/ and cli-view/, the app's client plugin and
 # its terminal view. Each is a workspace of its own with a lock of its own,
 # as psibase's are: a plain module for wasm32-unknown-unknown, built by
@@ -20,7 +26,7 @@
 # pin that tools/build.sh makes (FROM.md says how).
 [workspace]
 resolver = "2"
-members = ["service", "interface"]
+members = ["service", "interface", "test-storage"]
 
 # As psibase/packages/system/Cargo.toml at the pin: a service's bytes
 # follow from these.

@@ -1,0 +1,40 @@
+# A TEST SERVICE, AND NO PART OF PSINET: the account `t-storage`, which
+# writes and removes rows of a size a test names. The tests of fuel's
+# storage billing (../service/src/tests) boot it beside Fuel, on the
+# tester's chain. No boot of psinet installs it, no set of packages holds
+# it and formula.toml does not name it.
+#
+# The source (psibase@ec444a025a:packages/system/VirtualServer/test-storage)
+# is two crates: the service (`t-storage`) and a crate that is only the
+# package (`test-storage-pkg`). Here they are one, as fuel's own are: a
+# crate that names a package and no `services` is its own service.
+# src/lib.rs is the source's service, byte for byte. FROM.md, one folder
+# up, says the rest.
+[package]
+name = "t-storage"
+description = "Test service: writes and removes rows of a given size in the objective and write-only databases, for the tests of storage billing. Not part of a boot."
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.64"
+publish = false
+
+# `cargo-psibase test` packs every package the tested crate depends on,
+# for its tests too: the service's crate names this one among its
+# dev-dependencies, so the run makes TestStorage.psi beside Fuel.psi and
+# a test boots it by that name.
+[package.metadata.psibase]
+package-name = "TestStorage"
+
+# The source package's own two.
+[package.metadata.psibase.dependencies]
+Accounts = "0.29.0"
+Transact = "0.29.0"
+
+# The lines of the source service, with what its workspace gave them
+# written out (as ../service/Cargo.toml has them), without
+# `psibase-system-workspace-hack`.
+[dependencies]
+psio = { path = "../../psibase/external/psio/rust/psio" }
+psibase = { path = "../../psibase/rust/psibase", version = "0.29.0" }
+psibase_service = { path = "../../psibase/rust/psibase_service", version = "0.29.0" }
+serde = { version = "1.0.208", features = ["derive"] }

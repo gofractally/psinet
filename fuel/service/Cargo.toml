@@ -94,10 +94,10 @@ Events = "0.29.0"
 AppStore = "0.29.0"
 
 # The lines of the service this was copied from, with what its workspace
-# gave them written out. Two things of that file are not here: its line
+# gave them written out. One thing of that file is not here: its line
 # `psibase-system-workspace-hack` (a crate of psibase's own workspace, there
-# to make its many crates share one set of features), and its
-# dev-dependencies (they are for the tests, which were not copied).
+# to make its many crates share one set of features). Its dev-dependencies
+# are below, as the tests here need them.
 [dependencies]
 # Fuel's own records, constants and escrow kinds (../interface): what the
 # service writes for others to read.
@@ -112,3 +112,24 @@ serde = { version = "1.0.208", features = ["derive"] }
 # answered through it: the queries are `psio::graphql` (src/rpc.rs).
 async-graphql = "=7.0.17"
 url = "2.5.2"
+
+# FOR THE TESTS (src/tests), and for nothing else: a build of the service
+# takes none of these. The source's list, less what no test uses (`pem`,
+# `p256`) and less its two package crates, which are one here:
+#   t-storage   the test service of storage billing (../test-storage): rows
+#               of a size a test names. It is a package too (TestStorage),
+#               so `cargo-psibase test` packs it beside Fuel and a test
+#               boots it by that name. The source named the service's crate
+#               and the package's crate; here they are one. The source also
+#               named the billing package's own crate, so that the run
+#               packed it: this crate is the package.
+#   serde_json  the tests read the answers of the queries. The source's
+#               service had it among its own dependencies; this one reads
+#               no JSON through it any more (FROM.md). The line is the
+#               source workspace's.
+#   rand        one test draws its steps from a seeded generator
+#               (tests/disk_market.rs).
+[dev-dependencies]
+t-storage = { path = "../test-storage", version = "0.1.0" }
+serde_json = { version = "1.0.120", features = ["preserve_order"] }
+rand = "0.9.0"

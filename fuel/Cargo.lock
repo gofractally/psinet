@@ -905,7 +905,10 @@ dependencies = [
  "psibase_macros",
  "psibase_service",
  "psio",
+ "rand",
  "serde",
+ "serde_json",
+ "t-storage",
  "url",
 ]
 
@@ -2788,6 +2791,16 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.108",
+]
+
+[[package]]
+name = "t-storage"
+version = "0.1.0"
+dependencies = [
+ "psibase",
+ "psibase_service",
+ "psio",
+ "serde",
 ]
 
 [[package]]
