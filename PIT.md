@@ -130,6 +130,22 @@ node tools/pit/trade.mjs --submit-at-taker out/pit-test \
   "$PWD/out/chain/psinet-first/socket" "$HUB_SOCKET" "$WEST_SOCKET"
 ```
 
+## Observed results and open issues
+
+Both tests ran on one Mac with three psinoder processes, Chrome browser contexts and throwaway accounts. A, B and C label network roles. The clean boot used the host pitreview.localhost for A because the other fixture was already running at pitnet.localhost.
+
+| Fixture | Where fills entered | Observed result |
+| --- | --- | --- |
+| Fresh 0.1.1 package, producer A, followers B and C | A for every taker | 3 fills, 6 transfers, 3 rejected replays. All three nodes returned each consumed family. |
+| Three CFT producers, B elected leader | B, C and A in that order | Same results, with each taker submitting locally. |
+| Negative control with B as a follower | B | WebRTC worked. The submitted transaction expired. |
+
+Every successful run checked the two debits and two credits per trade. The signed amounts were 500 for 751, 200 for 250 and 100 for 176 in raw units. The driver samples browser delivery at 100 ms intervals. These measurements should not be used as latency or throughput benchmarks.
+
+The clean package installed its own HTTP handler. Its desk endpoint returned 55 bytes and the chain ID matched Home. Playground applied 208 boot transactions and verified 24 Store listings. All 1,581 tests across the 17 app suites passed. Chrome opened both apps signed out. The 10 live Home introduction tests also passed. The three-producer experiment reused an earlier development chain on which the same HTTP handler had been registered manually. Only the fresh chain is evidence of correct boot packaging.
+
+**Producer transition to investigate.** On a separate unsigned development network, two new producers joined via the middle node. The observer waited for the nodes' normal consensus-record timers. B began producing in term 16 while the set changed from A to A, B and C. Each node logged one error about block 830 (`0000033E…`), saying the light records were not written because B was not a producer at that block. Full nodes continued and attested the same delta set at block 1023. This does not establish that a new light client can cross the change of producers. Reproduce the transition independently of Pit and check [light-record creation](https://github.com/gofractally/psibase/blob/01a90c36638a649d3a5fac7a952c163dee682baa/rust/node/psinode-native/LIGHT-RECORDS.md#L379-L390) before depending on it.
+
 ## Review map
 
 | Repository | Change |

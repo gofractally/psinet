@@ -147,13 +147,15 @@ async function desk(i, who, family = 0, end = 0) {
   }
 }
 const actors = hosts.map((_, i) => {
-  const name = 'p' + i + randomBytes(4).toString('hex')
+  const name = 'pit' + i + randomBytes(5).toString('hex')
   const keys = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
   return { name, child: name + '+2', file: join(fs, name + '.pem'), ...keys }
 })
 function provision(actor) {
   execFileSync('psibase', ['key', 'generate', '-o', actor.file])
-  cli(0, ['create', actor.name, '-k', actor.file])
+  // Ordinary long names let the development producer sponsor account
+  // creation without the root action that needs a producer quorum.
+  cli(0, ['create', actor.name, '-S', 'prod', '-k', actor.file])
   if (process.env.PIT_TEST_FUEL) {
     push({ name: 'prod' }, [
       [
