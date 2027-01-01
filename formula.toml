@@ -173,48 +173,48 @@ new = "accounts"
 [[account]]
 account = "contacts"
 source = "apps/contacts"
-packageVersion = "0.1.9"
-pin = "e9d1f43b6c8cb22ebbda1d46b68dd79174443caa"
+packageVersion = "0.1.10"
+pin = "ef2e80188b05526bc1fea6f8c9ff278b008f2a4e"
 http = "self"
 lists = "yes"
 
 [[account]]
 account = "chat"
 source = "apps/chat"
-packageVersion = "0.1.11"
-pin = "02c4fb1b56d8a721c563717fdf47d2af3917a853"
+packageVersion = "0.1.12"
+pin = "eba9d7886f34d53aaa34ef6e2063d5daeee7ecd9"
 new = "accounts"
 lists = "yes"
 
 [[account]]
 account = "oply"
 source = "apps/coinopoly"
-packageVersion = "0.1.12"
-pin = "62b66b16ceaa7106cba02a28bbbb51db8a4e0ce2"
+packageVersion = "0.1.13"
+pin = "aac9140b16dd864105a8434eecd014693bb2e290"
 new = "accounts"
 lists = "yes"
 
 [[account]]
 account = "ex"
 source = "apps/exchange"
-pin = "3cb230e3ea1532ec26e6a76ecda0f7dd447a5c1e"
-packageVersion = "0.1.9"
+pin = "1a9c80d17ee87e0859851d02402fe0a8dd19868b"
+packageVersion = "0.1.10"
 new = "accounts"
 lists = "yes"
 
 [[account]]
 account = "forum"
 source = "apps/forum"
-packageVersion = "0.1.8"
-pin = "e29807e9994ca33df1c07438d39ec92cb664c82e"
+packageVersion = "0.1.9"
+pin = "29a69397d0f86bca8e8319fd70d2217e9216d880"
 new = "accounts"
 lists = "yes"
 
 [[account]]
 account = "git"
 source = "apps/git"
-packageVersion = "0.1.8"
-pin = "0db9e82895fb50c35a51e9e39332722f43083c3c"
+packageVersion = "0.1.9"
+pin = "0202dc0b47e1c996cd1d85e68c6bf7c6bf185593"
 new = "accounts"
 lists = "yes"
 
@@ -256,8 +256,8 @@ lists = "yes"
 [[account]]
 account = "btcrelay"
 source = "apps/btc-relay"
-packageVersion = "0.1.8"
-pin = "aab04fb89b084162f27241def14d479db93af01c"
+packageVersion = "0.1.9"
+pin = "b40b3054d9a609fd3337aab43b3d96176250ebd1"
 new = "accounts"
 lists = "yes"
 
@@ -265,8 +265,8 @@ lists = "yes"
 [[account]]
 account = "ethrelay"
 source = "apps/eth-relay"
-packageVersion = "0.1.10"
-pin = "8728351287c68b614963598d8aaa90681d296b7c"
+packageVersion = "0.1.11"
+pin = "1f22f3c6f90fa64db45a11da1057bea93cc25921"
 new = "accounts"
 lists = "yes"
 
