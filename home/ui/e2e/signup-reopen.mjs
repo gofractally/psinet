@@ -2,6 +2,9 @@
 // PSIBASE_HOST=<local host> ENGINE=webkit|chromium node signup-reopen.mjs <port>
 // With a fresh gift link on stdin, append "friend". The test never prints
 // addresses, request bodies, credentials or link fragments. See SIGNUP.md.
+import { createServer } from "node:http";
+import { connect } from "node:net";
+import { once } from "node:events";
 import { createRequire } from "node:module";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -19,13 +22,37 @@ function check(ok, message) {
     if (!ok) throw new Error(message);
 }
 check(["webkit", "chromium"].includes(engine) && ["friend", "www"].includes(kind), "Choose webkit or chromium and friend or www");
-check(/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:localhost|lvh\.me)$/.test(host) && /^\d{1,5}$/.test(port) && Number(port) <= 65535, "Expected a loopback test chain");
+check(/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:localhost|lvh\.me|test)$/.test(host) && /^\d{1,5}$/.test(port) && Number(port) <= 65535, "Expected a loopback test chain");
 const origin = (app) => `https://${app}.${host}:${port}`;
 const friend = kind === "friend";
 const link = friend ? new URL(readFileSync(0, "utf8").trim()) : new URL(origin("www"));
 check(!friend || (link.origin === origin("invite") && /^\/i\/[0-9a-z]{1,7}$/.test(link.pathname) && !!link.hash && !link.username && !link.password), "A fresh invitation on this chain is required");
 const user = "t" + Array.from(randomBytes(friend || engine === "webkit" ? 6 : 12), (b) => String.fromCharCode(97 + (b % 26))).join("");
-const proxyPort = process.env.TEST_CONNECT_PORT;
+// Keep DNS out of the walk. Only an exact, single-label service on this
+// chain and this port can be reached. Every TLS byte goes to the node.
+const tunnel = createServer((_, res) => res.writeHead(403).end());
+const sockets = new Set();
+tunnel.on("connect", (req, client, head) => {
+    const suffix = "." + host + ":" + port;
+    if (!req.url.endsWith(suffix) || !/^[a-z0-9-]+$/.test(req.url.slice(0, -suffix.length))) return client.destroy();
+    const upstream = connect(Number(port), "127.0.0.1", () => {
+        client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+        if (head.length) upstream.write(head);
+        upstream.pipe(client).pipe(upstream);
+    });
+    for (const [socket, peer] of [[client, upstream], [upstream, client]]) {
+        sockets.add(socket);
+        socket.on("error", () => socket.destroy());
+        socket.once("close", () => { sockets.delete(socket); peer.destroy(); });
+    }
+});
+let proxyPort = process.env.TEST_CONNECT_PORT;
+if (host.endsWith(".test") || (!proxyPort && engine === "webkit")) {
+    tunnel.listen(0, "127.0.0.1");
+    await once(tunnel, "listening");
+    tunnel.unref();
+    proxyPort = String(tunnel.address().port);
+}
 if (proxyPort) check(/^\d{1,5}$/.test(proxyPort), "Expected a loopback CONNECT port");
 const browser = await pw[engine].launch({
     executablePath: process.env.TEST_BROWSER,
@@ -185,4 +212,6 @@ try {
     process.exitCode = 1;
 } finally {
     await browser.close();
+    if (tunnel.listening) tunnel.close();
+    for (const socket of sockets) socket.destroy();
 }

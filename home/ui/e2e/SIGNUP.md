@@ -3,11 +3,22 @@
 Use a disposable chain and its test provider. Each run creates an account. Supply a fresh friend link on standard input. The walk never needs a real user's passkey.
 
 ```sh
-export PSIBASE_HOST=journey.lvh.me
+export PSIBASE_HOST=journey.test
 export PLAYWRIGHT_CORE=/path/to/directory/containing/node_modules
 ENGINE=webkit node signup-reopen.mjs 8976 www
 ENGINE=chromium node signup-reopen.mjs 8976 friend < fresh-invite.txt
 ```
+
+For a WebKit test of sibling origins on one site, boot with a reserved name. From the root of a clean built checkout use a fresh test CA. Keep its key inside the ignored output directory. There is no need to trust it on the machine or configure DNS.
+
+```sh
+mkdir -m 700 out/test-ca
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=Psinet-test \
+  -keyout out/test-ca/ca.key -out out/test-ca/ca.pem
+PSIBASE_CA="$(pwd -P)/out/test-ca" PSINET_HOST=journey.test PSINET_PORT=8976 sh tools/boot.sh --signup
+```
+
+The walk connects to the requested port on 127.0.0.1. Its CONNECT tunnel accepts only immediate children of the chosen host. TLS, sign-in, browser storage and origin checks run unchanged. WebKit treats sibling sites under a .localhost name as cross-site. Keep that case separate from the .test result. The normal development host still uses .localhost.
 
 Both engines support both paths. Use a chain with the Psinet price schedule active. The disposable fixture assumes `q` is available and too expensive, `accounts` is taken, and the gift covers a seven-letter handle. Use fresh links for each run. The test waits for the actual price and a decodable image, checks affordability and changes the handle to catch stale pictures.
 
