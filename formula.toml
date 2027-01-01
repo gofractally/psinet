@@ -182,7 +182,7 @@ lists = "yes"
 account = "chat"
 source = "apps/chat"
 packageVersion = "0.1.11"
-pin = "5865bed17a85c0ff413d3292ce547bcec15654aa"
+pin = "8d8a565dcce4c2919f6df8490e814f255901c2de"
 new = "accounts"
 lists = "yes"
 
