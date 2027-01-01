@@ -879,12 +879,30 @@ def check_network(pin, packages):
     return {"service": service, **config, "signupFuel": signup["fuel"], "proofPages": proof_pages}
 
 
+def room_package(build):
+    repo = OUT/"roomlink"
+    if build:
+        run("sh", "tools/pit/build-roomlink.sh")
+    paths = [repo/f for f in ("index.json", "ChatRoomLink.psi", "chat.ref")]
+    require(all(p.is_file() and not p.is_symlink() for p in paths), "missing RoomLink build")
+    ref = paths[2].read_text().strip()
+    require(ref == git("rev-parse", "HEAD:apps/chat"), "stale RoomLink source")
+    records = read(paths[0])
+    expected = {"name": "ChatRoomLink", "scope": "local", "file": paths[1].name,
+                "sha256": digest(paths[1].read_bytes()), "accounts": ["roomlink"]}
+    require(len(records) == 1 and all(records[0].get(k) == v for k, v in expected.items()),
+            "unexpected local RoomLink package")
+    return {"chat": ref, "index": digest(paths[0].read_bytes()),
+            "package": expected["sha256"], "builder": digest((ROOT/"tools/pit/build-roomlink.sh").read_bytes())}
+
+
 def install_introducer(pin):
-    # A Playground host is a disposable loopback node. Just like XSignup,
-    # XIntro runs on this host only. It never goes into a consensus transaction.
     packages = OUT/"set/share/psibase/packages"
     run(binary(pin), "install", "-a", f"http://{HOST}/", "--package-source", packages,
-        "--local", "-y", "XIntro", "--proxy", "unix:" + str(SOCKET))
+        "--package-source", OUT/"roomlink", "--local", "-y", "XTimer", "XPeers", "XIntro",
+        "ChatRoomLink", "--proxy", "unix:" + str(SOCKET))
+    for account, path in (("x-peers", "/channels"), ("x-intro", "/streams")):
+        request(account, path, b'{"services":["roomlink"]}', "application/json", "PUT")
 
 
 def local_chain(pin):
@@ -965,6 +983,7 @@ def main():
     report = validate(apps, pin, packages)
     receipt = {"psinet": git("rev-parse", "HEAD"), "psibase": pin, "recipe": recipe(),
                "apps": report, "packages": packages, "clients": clients}
+    receipt["roomlink"] = room_package(build)
     if build:
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
             for name, count in pool.map(suite, apps):
@@ -973,6 +992,7 @@ def main():
         BUILD.write_text(json.dumps(receipt, indent=2)+"\n")
     else:
         previous = read(BUILD)
+        require(receipt["roomlink"] == previous.get("roomlink"), "RoomLink changed; run build")
         require(previous["recipe"] == recipe() and previous["psibase"] == pin and previous.get("clients") == clients,
                 "the build inputs changed; run build")
         for name, item in report.items():
