@@ -144,13 +144,20 @@ Transact's read `billingService`, asked by the dock at its own host
   on a clock.
 
 On psinet's chain the chain's word is `fuel`, so the dock asks `fuel`'s
-plugin; nothing here names it. The query the dock sends that plugin is
-prepared against the schema of psibase's billing plugin
-(`ui/src/queries/vserver/fuel.graphql`; `ui/pql-prepared.vite.ts` and the
+plugin; no account is named in what asks. The query the dock sends that
+plugin is prepared against the schema of PSINET'S OWN billing plugin
+(`ui/src/queries/fuel/fuel.graphql`; `ui/pql-prepared.vite.ts` and the
 build line of `ui/package.json` name
-`../../../system/VirtualServer/client-plugin/schema.bin`): `vserver` there
-is the name of a folder of schemas, not an account that is asked.
-`fuel/client-plugin/schema.bin` is that file byte for byte (`fuel/FROM.md`).
+`../../../system/Fuel/client-plugin/schema.bin`): `fuel` there is the name
+of a folder of schemas. `tools/site-package.sh` lays that file in the page
+tree for the dock's build as psinet's commit holds it
+(`fuel/client-plugin/schema.bin`), writes its name in the package's note
+(`billing-schema`), and `tools/playground.py` builds the dock again when
+it changes. Until 31 Dec 2026 the dock's build read the schema of
+psibase's own billing plugin
+(`packages/system/VirtualServer/client-plugin/schema.bin` of the pin, the
+same bytes then): the dock is built from no file of psibase's billing
+service now.
 The mock pages' sample data keeps a sample name for the billing app
 (`billing: "vserver"`): no built dock holds the mock.
 
@@ -160,7 +167,7 @@ The mock pages' sample data keeps a sample name for the billing app
 |---|---|---|
 | `src/billing.ts` (new) | 106 | 0 |
 | `src/billing.test.ts` (new) | 179 | 0 |
-| `src/queries/vserver/fuel.graphql` (new) | 1 | 0 |
+| `src/queries/fuel/fuel.graphql` (new) | 1 | 0 |
 | `src/main.ts` | 219 | 33 |
 | `src/hooks-live.ts`, `src/hooks-live.test.ts` | 40, 130 | 3, 7 |
 | `src/hooks.ts`, `src/hooks-dummy.ts`, `src/hooks-dummy.test.ts` | 7, 7, 12 | 3, 2, 10 |

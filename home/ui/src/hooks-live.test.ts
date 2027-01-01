@@ -14,7 +14,7 @@ import { type FuelAnswer, type MoneyAnswer, OF_ANOTHER, STORE_PAGE, type Queries
 import { PREPARED } from "./prepared";
 import providerQuery from "./queries/profiles/provider.graphql";
 import moneyQuery from "./queries/tokens/money.graphql";
-import fuelQuery from "./queries/vserver/fuel.graphql";
+import fuelQuery from "./queries/fuel/fuel.graphql";
 import { COULD_NOT_ASK, SESSION_ENDED } from "./roles-core";
 import { NO_LONGER_ASKED, asked as firstOf } from "./watch";
 
@@ -759,7 +759,7 @@ describe("the account's figures (its fuel, its balance): ANSWERED LIVE by the pl
     const realFuel = loadPrepared<object, FuelAnswer>(fuelQuery);
     const realMoney = loadPrepared<{ tokens: number[] }, MoneyAnswer>(moneyQuery);
     /** The schema a plugin publishes, as its file in the plugin's own folder. */
-    const PUBLISHED = { vserver: "../../../../system/VirtualServer/client-plugin/schema.bin", tokens: "../../../Tokens/client-plugin/api/schema.bin" };
+    const PUBLISHED = { fuel: "../../../../system/Fuel/client-plugin/schema.bin", tokens: "../../../Tokens/client-plugin/api/schema.bin" };
     /** A query text prepared here, by psio's compiler, against the schema `app`'s plugin publishes: what the build's own preparing has to come to. */
     const preparedHere = (app: keyof typeof PUBLISHED, text: string) => loadPrepared(prepareArtifact(loadSchema(new Uint8Array(fs.readFileSync(path.resolve(__dirname, PUBLISHED[app])))), text));
     /**
@@ -789,7 +789,7 @@ describe("the account's figures (its fuel, its balance): ANSWERED LIVE by the pl
 
     it("THE FUEL is opened as ONE LIVE QUERY of THE APP HANDED IN, whatever it is called (the base's billing app, or a network's own of the same shape): `{ user fuel { enabled token balance capacity } }` as psio prepares it against the schema the base's billing plugin publishes; no other app is asked, and nothing is asked by a call", async () => {
         const { hooks, asked, lives } = made();
-        const query = preparedHere("vserver", "{ user fuel { enabled token balance capacity } }").request();
+        const query = preparedHere("fuel", "{ user fuel { enabled token balance capacity } }").request();
         watching(hooks.fuel("vserver"));
         watching(hooks.fuel("fuel"));
         await turn();

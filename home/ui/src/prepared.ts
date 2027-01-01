@@ -13,7 +13,7 @@ import featuredQuery from "./queries/appstore/featured.graphql";
 import portraitQuery from "./queries/profiles/portrait.graphql";
 import providerQuery from "./queries/profiles/provider.graphql";
 import moneyQuery from "./queries/tokens/money.graphql";
-import fuelQuery from "./queries/vserver/fuel.graphql";
+import fuelQuery from "./queries/fuel/fuel.graphql";
 
 export const PREPARED: Queries = {
     fuel: loadPrepared(fuelQuery),

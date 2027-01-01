@@ -51,7 +51,7 @@ export type Prepared<Values extends object, Data> = Pick<PqlPrepared<Values, Dat
  */
 export type Queries = {
     /**
-     * The billing app's own view (queries/vserver/fuel.graphql, prepared against the schema the base's billing plugin
+     * The billing app's own view (queries/fuel/fuel.graphql, prepared against the schema psinet's billing plugin
      * publishes; WHICH APP IS ASKED IS HANDED IN, `fuel(app)`: the one the chain names, whose plugin has that shape):
      * whose answer it is, and the account's fuel. `fuel` null: on its way, or it failed (the reason is among the
      * answer's errors).
@@ -504,7 +504,7 @@ export const hooksLive = (prepared: () => Promise<Queries> = PREPARED): HomeHook
         eraseKept: () => (door ? door.eraseKept() : Promise.resolve({ ok: false, why: "not-taken" })),
 
         // LIVE, AND IT IS: the own view of `app`, the one the chain names as the one that bills (main.ts hands it in;
-        // no such app is named here), `fuel` (queries/vserver/fuel.graphql). The plugin answers again when the
+        // no such app is named here), `fuel` (queries/fuel/fuel.graphql). The plugin answers again when the
         // account pays for a transaction, is refilled, or its top-up level is set on this device.
         fuel: (app) => fetched((queries) => lively(app, queries.fuel, {}, ofMine(["fuel"], (data) => fuelOf(data.fuel)))),
         // LIVE, AND IT IS: tokens' own view, `balancesOf` and `tokens` of the one token (queries/tokens/money.graphql).

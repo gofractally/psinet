@@ -36,6 +36,13 @@
 # folders beside it. A built page that holds the name of the home folder,
 # of psinet's folder or of the page tree is refused.
 #
+# THE DOCK AND THE BILLING APP. The dock's page prepares the queries it
+# asks the billing app against that app's published schema. On psinet the
+# billing app is psinet's own (fuel/), so its schema is laid in the page
+# tree for the dock's build as psinet's commit holds it
+# (fuel/client-plugin/schema.bin, at packages/system/Fuel/client-plugin/):
+# the dock's page reads no file of psibase's billing service.
+#
 # HOW THE PACKAGE IS PUT TOGETHER. As psibase's own rule does it
 # (libraries/psibase/sdk/pack_service.cmake of the pin, `SITE`): the site's
 # files in one folder (the built page, the settings, the client plugin
@@ -242,6 +249,14 @@ else
     mkdir -p "$tree/$place" &&
         git -C "$top" archive "HEAD:$source" | tar -x -C "$tree/$place" ||
         refuse "could not put $source, as psinet's commit holds it, at $tree/$place"
+    if [ "$source" = home ]; then
+        billing=packages/system/Fuel/client-plugin
+        [ ! -e "$tree/$billing" ] || mv "$tree/$billing" "$aside/fuel-schema.$stamp" ||
+            refuse "could not move what stands at $tree/$billing aside"
+        mkdir -p "$tree/$billing" &&
+            git -C "$top" cat-file blob HEAD:fuel/client-plugin/schema.bin > "$tree/$billing/schema.bin" ||
+            refuse "could not put fuel/client-plugin/schema.bin, as psinet's commit holds it, at $tree/$billing"
+    fi
 fi
 what=$source/ui
 [ -z "$as_the_pin" ] || what="the pin's own $place/ui"
@@ -400,6 +415,8 @@ meta=$(unzip -p "$made" meta.json) || refuse "$made holds no meta.json"
     echo "source $source"
     echo "tree $tree_now"
     echo "against $pin"
+    [ "$source" != home ] || [ -n "$as_the_pin" ] ||
+        echo "billing-schema $(git -C "$top" rev-parse HEAD:fuel/client-plugin/schema.bin)"
     echo "made-by yarn build in the page tree; cargo-psibase compress-site and pack_psi.py of $pin"
     echo "sha256 $(sum "$made")  $name.psi"
     echo "in-place-of the base's $name.psi, sha256 $(sum "$base") ($base_count members)"

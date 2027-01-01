@@ -365,6 +365,9 @@ def network_packages(pin, build):
         lines = note.read_text().splitlines() if note.is_file() else []
         tree = git("rev-parse", "HEAD:"+source)
         stale_page = kind == "page" and "inputs " + runpy.run_path(str(ROOT/"tools/landing.py"))["inputs"]() not in lines
+        # The dock's page is prepared against the schema of psinet's own billing plugin (tools/site-package.sh).
+        stale_page = stale_page or (name == "Home" and
+                                    "billing-schema " + git("rev-parse", "HEAD:fuel/client-plugin/schema.bin") not in lines)
         if build and (stale_page or not path.is_file() or "tree "+tree not in lines or "against "+pin not in lines):
             run("sh", "tools/prepare-pages.sh")
             if kind == "account":
