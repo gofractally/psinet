@@ -227,8 +227,13 @@ case $host in
         # Safari treats sibling .localhost origins as separate sites. A local
         # test name, a disposable CA and the walk's loopback-only CONNECT proxy
         # exercise production cookie boundaries without any public DNS.
-        [ "$open_signup" = 1 ] && [ "$ca" = "$top/out/test-ca" ] ||
-            refuse "journey.lvh.me requires --signup and the checkout's disposable out/test-ca" ;;
+        # A manual walk can use the Mac's existing lvh.me development CA.
+        # Never ask the system to trust a new CA or use the localhost CA.
+        [ "$open_signup" = 1 ] || refuse "journey.lvh.me requires --signup"
+        case $ca in
+            "$top/out/test-ca"|"$HOME/.psibase-dev-ca-lvh") ;;
+            *) refuse "use out/test-ca or the existing lvh.me development CA" ;;
+        esac ;;
     *) refuse "test chain host must end in .localhost or use the isolated signup host journey.lvh.me" ;;
 esac
 
