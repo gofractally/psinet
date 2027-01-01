@@ -1,3 +1,3 @@
 100644 blob 3a73a9c4328350666748bb6d236b68c04d839741	rust/Cargo.lock
-040000 tree 3aa6380fa6e15da7a17e71b26553061f563dec08	rust/psibase_broker
-040000 tree c456832a09b18d3bc10c6c17c0879056b47e7ca2	rust/psibase_client_plugin
+040000 tree 18a25cd8cb80ef4e0e3199f2bea8fee089972fe8	rust/psibase_broker
+040000 tree 5af6787703fe0524d3416befd6a668eba6367a30	rust/psibase_client_plugin

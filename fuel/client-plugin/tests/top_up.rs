@@ -127,7 +127,10 @@ fn a_refill_is_the_wallets_transfer_with_the_hosts_memo_and_then_refresh_res() {
     let add = psio::from_pssz::<args::tx_add>(&added[0].body).unwrap();
     assert_eq!(add.handle, 77);
     assert_eq!(add.actions.len(), 1);
-    assert_eq!(add.actions[0].method, "refresh_res");
+    assert_eq!(
+        add.actions[0].method,
+        psibase_client_plugin::method!("refresh_res")
+    );
     assert_eq!(add.actions[0].data, psio::to_pssz(&()));
     // (A call that returns nothing is answered with no bytes.)
     reply(added[0].request, OK, Vec::new());

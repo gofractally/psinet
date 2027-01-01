@@ -129,9 +129,9 @@ describe("the chain's word, kept for the load (billing)", () => {
 describe("what the account's panel says of removing a published key, by the chain's word (keyWords)", () => {
     /** The three sentences, with `cost` as what the removal is said to be. */
     const account = (cost: string) =>
-        `The key published for your account was not made by the passkey on this device, so what people seal to you with it cannot be opened here. It may come from another passkey of yours. Press to remove it (${cost}): this device's key is then published with the next thing you do on this network. Devices that use the other passkey will then be the ones that cannot open what is new.`;
+        `The key published for your account was not made by the passkey on this device, so what people seal to you with it cannot be opened here. It may come from another passkey of yours. Press to remove it (${cost}): this device's key may then be published with something you do on this network. Once it is, devices that use the other passkey are the ones that cannot open what is new.`;
     const inShop = (cost: string) =>
-        `The key published for you in shop was not made by the passkey on this device, so what people seal to you in shop cannot be opened here. It may come from another passkey of yours. Press to remove it (${cost}): shop then publishes this device's key with the next thing you do there. Devices that use the other passkey will then be the ones that cannot open what is new.`;
+        `The key published for you in shop was not made by the passkey on this device, so what people seal to you in shop cannot be opened here. It may come from another passkey of yours. Press to remove it (${cost}): shop may then publish this device's key with something you do there. Once it has, devices that use the other passkey are the ones that cannot open what is new.`;
     const PAID = "one transaction of your account's, paid from your fuel";
     const PLAIN = "one transaction of your account's";
 

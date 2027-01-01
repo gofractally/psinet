@@ -1,8 +1,8 @@
 diff --git a/packages/user/Supervisor/ui/src/host/events.ts b/packages/user/Supervisor/ui/src/host/events.ts
-index 24159f0..37763ee 100644
+index af27743..715c2c1 100644
 --- a/packages/user/Supervisor/ui/src/host/events.ts
 +++ b/packages/user/Supervisor/ui/src/host/events.ts
-@@ -387,7 +387,7 @@ export const createEventSocket = (deps: EventSocketDeps, on: EventSocketHandlers
+@@ -399,7 +399,7 @@ export const createEventSocket = (deps: EventSocketDeps, on: EventSocketHandlers
       * The listeners, in the order they were registered. `awaited`: it was in this connection's first request, and
       * the node has not answered that yet. `hearing`: it was last told a block.
       */
@@ -11,18 +11,18 @@ index 24159f0..37763ee 100644
      const listeners: Held[] = [];
      const listen = (listener: Listener) => void listeners.push({ listener, number: deps.accountNumber(listener.service), awaited: false, hearing: false });
      // The node's block event: the chain's head moved.
-@@ -617,6 +617,10 @@ export const createEventSocket = (deps: EventSocketDeps, on: EventSocketHandlers
-                 // too: nothing is missed across those, and nothing is told.)
-                 for (const each of [...listeners]) {
-                     if (!each.awaited) continue;
-+                    if (each.awaited === "after-head") {
-+                        each.awaited = true;
-+                        continue;
-+                    }
-                     each.awaited = false;
-                     each.hearing = true;
-                     each.listener.heard?.(message.block);
-@@ -796,6 +800,20 @@ export const createEventSocket = (deps: EventSocketDeps, on: EventSocketHandlers
+@@ -696,6 +696,10 @@ export const createEventSocket = (deps: EventSocketDeps, on: EventSocketHandlers
+                     // listener that is told no block here counts as not heard on a connection that brings its events.)
+                     for (const each of [...listeners]) {
+                         if (!each.awaited) continue;
++                        if (each.awaited === "after-head") {
++                            each.awaited = true;
++                            continue;
++                        }
+                         each.awaited = false;
+                         each.hearing = true;
+                         each.listener.heard?.(message.block);
+@@ -906,6 +910,20 @@ export const createEventSocket = (deps: EventSocketDeps, on: EventSocketHandlers
              if (!open || [...wanted.values()].some((want) => want.sent && want.service === listener.service)) return;
              socket!.send(deps.codec.pack({ subscribe: [merged(listener.service)!] }));
          },
@@ -44,7 +44,7 @@ index 24159f0..37763ee 100644
          start() {
              if (!started) {
 diff --git a/packages/user/Supervisor/ui/src/host/frame.ts b/packages/user/Supervisor/ui/src/host/frame.ts
-index bc1b7c6..44b6d59 100644
+index afd4ca8..f62d958 100644
 --- a/packages/user/Supervisor/ui/src/host/frame.ts
 +++ b/packages/user/Supervisor/ui/src/host/frame.ts
 @@ -662,9 +662,18 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
@@ -68,10 +68,10 @@ index bc1b7c6..44b6d59 100644
                  origin: event.origin,
                  window: from,
 diff --git a/packages/user/Supervisor/ui/src/host/host-plugin-updated.test.ts b/packages/user/Supervisor/ui/src/host/host-plugin-updated.test.ts
-index 29e7c73..08448ca 100644
+index db00822..7235f84 100644
 --- a/packages/user/Supervisor/ui/src/host/host-plugin-updated.test.ts
 +++ b/packages/user/Supervisor/ui/src/host/host-plugin-updated.test.ts
-@@ -183,6 +183,7 @@ const made = (user = "alice") => {
+@@ -187,6 +187,7 @@ const made = (user = "alice") => {
          token: () => (user ? "the-token" : undefined),
          subscribed: memorySubscribed([]),
          loadPlugin,
@@ -79,7 +79,7 @@ index 29e7c73..08448ca 100644
          pluginAgain,
          socket: {
              // (What is sent is kept as it was asked, and packed as ever.)
-@@ -1147,3 +1148,94 @@ describe("a plugin that runs with no page of its own (another app's plugin addre
+@@ -1156,3 +1157,94 @@ describe("a plugin that runs with no page of its own (another app's plugin addre
          expect([...h.node.asked].sort()).toEqual(['exchange if not "file-1" at 0', 'tokens if not "file-1" at 0']);
      });
  });
@@ -175,10 +175,10 @@ index 29e7c73..08448ca 100644
 +    });
 +});
 diff --git a/packages/user/Supervisor/ui/src/host/host.ts b/packages/user/Supervisor/ui/src/host/host.ts
-index 093e2d8..8cbd9c2 100644
+index 41bcb97..495370c 100644
 --- a/packages/user/Supervisor/ui/src/host/host.ts
 +++ b/packages/user/Supervisor/ui/src/host/host.ts
-@@ -61,7 +61,7 @@ import { AskBounds, KEY_DIRECTORY, KEY_HELD, firstContactOf, keyAskAnswer, keyAs
+@@ -63,7 +63,7 @@ import { AskBounds, KEY_DIRECTORY, KEY_HELD, firstContactOf, keyAskAnswer, keyAs
  import { type PublishKind, Publications } from "./publications";
  import type { SubscribedStore } from "./subscribed";
  import { startWithRoom } from "./room";
@@ -187,7 +187,7 @@ index 093e2d8..8cbd9c2 100644
  import { type SubmitCall, accountNumber, callOf, packApplied, packVerifiers, transactionIdOf } from "./transaction";
  import { compilePlugin, startPlugin } from "./wasm-module";
  
-@@ -94,6 +94,8 @@ export const keyNeededWords = (account: string) => `Not sent. Use your passkey f
+@@ -96,6 +96,8 @@ export const keyNeededWords = (account: string) => `Not sent. Use your passkey f
   */
  export const notEnteredWords = (said: { app: string; account: string }) => `Not sent. ${said.app} is not signed in as ${said.account} in this browser.`;
  export type Payload =
@@ -196,7 +196,7 @@ index 093e2d8..8cbd9c2 100644
      | { kind: "state"; state: HostState }
      /** `beside`: the result's byte values, as BYTES, for a call that was made with its own beside it. */
      | { kind: "reply"; id: number; ok: true; json: string; beside?: Beside }
-@@ -258,7 +260,7 @@ export type RequestWaiting = {
+@@ -262,7 +264,7 @@ export type RequestWaiting = {
   * dock's word for a view) was read (./origin.ts `appOf`). The name is what the app's stores are asked by and what a
   * sentence says; whether a transaction's record is of this page's app is a compare with the number.
   */
@@ -205,7 +205,7 @@ index 093e2d8..8cbd9c2 100644
  /** Whether `channel` is an APP'S PAGE in the dock: another app's view is shown for its requests. */
  const isDocked = (channel: { shell?: string }) => channel.shell === DOCK_APP;
  
-@@ -881,6 +883,11 @@ export class ClientHost {
+@@ -977,6 +979,11 @@ export class ClientHost {
      /** A page of `channel.app` is there: its plugin is started if it is not, and its file asked for again first if it may be another by now (`fresh`). */
      attach(channel: Channel) {
          this.channels.add(channel);
@@ -217,7 +217,7 @@ index 093e2d8..8cbd9c2 100644
          this.moment(channel.app, true);
          // A new page view has no floor: it takes the node's head from its first answer (floor.ts).
          if (!this.floors.has(channel)) this.floors.set(channel, 0);
-@@ -936,6 +943,7 @@ export class ClientHost {
+@@ -1032,6 +1039,7 @@ export class ClientHost {
  
      detach(channel: Channel) {
          this.channels.delete(channel);
@@ -225,7 +225,7 @@ index 093e2d8..8cbd9c2 100644
          this.served.delete(channel);
          this.unstarted.delete(channel);
          this.floors.delete(channel);
-@@ -1190,6 +1198,7 @@ export class ClientHost {
+@@ -1291,6 +1299,7 @@ export class ClientHost {
          this.asks.clear();
          this.lives.clear();
          this.channels.clear();
@@ -233,7 +233,7 @@ index 093e2d8..8cbd9c2 100644
          this.served.clear();
          this.floors.clear();
          this.apart.clear();
-@@ -1521,19 +1530,30 @@ export class ClientHost {
+@@ -1626,19 +1635,30 @@ export class ClientHost {
          this.failedReads.delete(app);
      }
  
@@ -275,7 +275,7 @@ index 093e2d8..8cbd9c2 100644
      }
  
      // ------------------------------------------------- what comes out
-@@ -3083,16 +3103,22 @@ export class ClientHost {
+@@ -3235,16 +3255,22 @@ export class ClientHost {
          sub.pending = pending;
      }
  
@@ -307,7 +307,7 @@ index 093e2d8..8cbd9c2 100644
          return socket;
      }
  
-@@ -3106,7 +3132,15 @@ export class ClientHost {
+@@ -3258,7 +3284,15 @@ export class ClientHost {
      private heard(service: string, block: number | undefined) {
          if (block === undefined) this.heardOf.delete(service);
          else this.heardOf.add(service);
@@ -324,15 +324,15 @@ index 093e2d8..8cbd9c2 100644
      }
  
      private eventSocket(): EventSocket {
-@@ -3148,6 +3182,7 @@ export class ClientHost {
+@@ -3300,6 +3334,7 @@ export class ClientHost {
                      this.head = block;
                      this.headTime = time;
                      this.saw(block);
 +                    this.flushSites();
                      // The block moved on for everybody, also for those it held nothing for.
                      for (const [number, sub] of [...this.subs]) {
-                         if (keptLong(sub, this.deps.now())) this.failedSubs.delete(sub.app);
-@@ -3214,6 +3249,8 @@ export class ClientHost {
+                         // (Those followed when the head came, each IF IT STILL IS when its turn comes: a plugin that
+@@ -3377,6 +3412,8 @@ export class ClientHost {
                      this.dropFloors("the chain switched forks", false);
                      for (const file of this.files.values()) file.asOf = 0;
                      this.changed.clear();
@@ -340,7 +340,7 @@ index 093e2d8..8cbd9c2 100644
 +                    for (const pending of this.watches.values()) pending.clear();
                      void import("./signed-proofs").then((proofs) => proofs.forkNoticed(block));
                  },
-                 ended: (number, reason) => {
+                 // A SUBSCRIPTION ENDS AT THE SOCKET, whatever ended it there (events.ts: its app's newer subscription
 diff --git a/packages/user/Supervisor/ui/src/host/remote.ts b/packages/user/Supervisor/ui/src/host/remote.ts
 index 167369c..aee306f 100644
 --- a/packages/user/Supervisor/ui/src/host/remote.ts

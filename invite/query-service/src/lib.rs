@@ -534,11 +534,7 @@ mod service {
     /// colliding spelling or the debug literal is never proof of the name.
     /// ([`crate::spelled`], with the accounts service's row.)
     fn account_name(id: AccountNumber) -> String {
-        crate::spelled(id, |id| {
-            accounts::Wrapper::call()
-                .getAccount(id)
-                .map(|row| row.display_name())
-        })
+        crate::spelled(id, accounts::numbered_name)
     }
 
     /// What a record's row says that the record does not hold: what the

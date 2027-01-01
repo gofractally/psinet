@@ -34,8 +34,30 @@ is and what bringing it across takes.
   copy told below is the source of that pin as much as of the commit its
   own section names. Run again at that pin: the three lock checks, the
   plugin's 46 tests and the view's 19.
-- **The pin now:** `63bfd99c43c6d39d95de3b43d87fa74569378be5` (31 Dec
-  2026), psibase's head. Between `da4c197db4` and it
+- **The pin now:** `2e8418d0f8bdb51256d812856be14fe6941314d1` (31 Dec
+  2026, evening), the commit psibase's head takes next.
+  (It is `098b91cb3b`, the set as it was tested, joined with the head of
+  that hour: the join adds four lines to one list psibase's own checks
+  read, `tools/client-state/allow/Accounts.txt`, and nothing else.)
+  Between
+  `63bfd99c43` and it `packages/system/VirtualServer` differs in four
+  files (`git -C psibase diff --stat 63bfd99c43 2e8418d0f8 --
+  packages/system/VirtualServer`). Two are copied and were brought
+  across: the client plugin's `src/lib.rs` (one line: the export's
+  contract is 6, the plugin library's step to paged table reads), and
+  the test host the plugin's tests play (`tests/live_host/mod.rs`: it
+  answers `table_scan`, from the rows it keeps, where it answered
+  `table_range`), which is the source's file with the three names
+  turned. Two are not copied: the plugin's `README.md` and one of the
+  service's tests. The service's own source and the three locks do not
+  differ. One of psinet's own tests had been left behind by the move
+  before this one and is mended here: `tests/top_up.rs` compared a
+  transaction's method with its text, and a method is a number since
+  that move (`method!("refresh_res")`). Run at this pin: the three lock
+  checks (each holds), the plugin's 47 tests and the view's 19 (all
+  pass).
+- **The pin of 31 Dec, morning:** `63bfd99c43c6d39d95de3b43d87fa74569378be5` (31 Dec
+  2026), psibase's head then. Between `da4c197db4` and it
   `packages/system/VirtualServer` differs in five files (`git -C psibase
   diff --stat da4c197db4 63bfd99c43 -- packages/system/VirtualServer`).
   Three are copied and were brought across: the client plugin's
@@ -219,7 +241,7 @@ copied, and `Only in` the copy for `src/setup.rs` and `tests/top_up.rs`.
 
 ### Every change in the copied files
 
-Line numbers are the source's (psibase's file) at the pin now, `63bfd99c43`.
+Line numbers are the source's (psibase's file) at the pin now, `2e8418d0f8` (the same numbers as at `63bfd99c43`: the one line that differs was changed in place).
 
 | file | lines | change | why |
 |---|---|---|---|
@@ -326,7 +348,7 @@ the name, version and checksum the source's lock gives it, and 8 by path
 
 For this machine's own target, in a copy of the crate that has the copy of
 the pin beside it under the name `psibase` (as `tools/package.sh` builds
-it). 46 tests:
+it). 47 tests:
 
 - in `src/lib.rs` and `src/disk.rs`, the source's 27: the rule of a refill
   (`refill`: below the threshold, never without auto-fill), the device's
@@ -344,11 +366,13 @@ it). 46 tests:
   kept beside the page (`ui/src/fixtures`), byte for byte. The files are
   the source's, written by its plugin: this crate answers the page with
   the same bytes;
-- `tests/top_up.rs`, psinet's 3, with the source's test host: a refill is
+- `tests/top_up.rs`, psinet's 4, with the source's test host: a refill is
   asked of `tokens` for the client's transaction, the token and what is
   missing, with the memo written out in the test as psibase's browser host
   holds it, and `refresh_res` is added to the same transaction only after
-  the wallet said what it added; nothing is added where no refill is due,
+  the wallet said what it added; where the host names no transaction of
+  the caller's, nothing is added and the call is refused; nothing is
+  added where no refill is due,
   where the wallet added nothing, or for any asker but the client; and the
   module's own schema names its interfaces `fuel` and `fuel.events`. The
   wallet is played: these tests do not show that a wallet takes the refill

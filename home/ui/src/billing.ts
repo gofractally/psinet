@@ -1,4 +1,5 @@
 import { appNamePattern } from "../../../../shared-ui/lib/account-form.ts";
+import { otherAccountKeyWords, otherAppKeyWords } from "./arrive";
 import { type Who, throughHome } from "./asks";
 import { couldNotAsk } from "./roles-core";
 // WHICH APP BILLS IS THE CHAIN'S WORD.
@@ -97,10 +98,12 @@ export const billing = (ask: () => Promise<Billing | undefined>) => {
  */
 export const keyWords = (said: Billing | undefined) => {
     const paid = typeof said === "string" ? ", paid from your fuel" : "";
+    // The sentences are the dock's own (arrive.ts): one place holds them. What pays is said after the transaction
+    // they name; billing.test.ts holds that they name it in these words.
+    const withCost = (words: string) => words.replace("(one transaction of your account's)", `(one transaction of your account's${paid})`);
     return {
-        account: `The key published for your account was not made by the passkey on this device, so what people seal to you with it cannot be opened here. It may come from another passkey of yours. Press to remove it (one transaction of your account's${paid}): this device's key is then published with the next thing you do on this network. Devices that use the other passkey will then be the ones that cannot open what is new.`,
-        app: (app: string) =>
-            `The key published for you in ${app} was not made by the passkey on this device, so what people seal to you in ${app} cannot be opened here. It may come from another passkey of yours. Press to remove it (one transaction of your account's${paid}): ${app} then publishes this device's key with the next thing you do there. Devices that use the other passkey will then be the ones that cannot open what is new.`,
+        account: withCost(otherAccountKeyWords()),
+        app: (app: string) => withCost(otherAppKeyWords(app)),
         removing: `Removing… One transaction of your account's${paid}.`,
     };
 };

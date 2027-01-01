@@ -36,8 +36,8 @@ network wants its dock to show of its own apps is the network's to hold.
   Supervisor patches touch changed under `packages/user/Supervisor`; in
   `rust/psibase_client_plugin` one did, `src/host.rs`, in comments only.
   All three patches apply to this pin.
-- **The pin now:** `63bfd99c43c6d39d95de3b43d87fa74569378be5` (31 Dec
-  2026), psibase's head. Between `da4c197db4` and it CommonApi is
+- **The pin of 31 Dec, morning:** `63bfd99c43c6d39d95de3b43d87fa74569378be5` (31 Dec
+  2026), psibase's head then. Between `da4c197db4` and it CommonApi is
   unchanged and `packages/user/Home` differs in twelve files (`git -C
   psibase diff --stat da4c197db4 63bfd99c43 -- packages/user/Home
   packages/user/CommonApi`). All twelve were brought across. Nine are the
@@ -54,6 +54,36 @@ network wants its dock to show of its own apps is the network's to hold.
   three Supervisor patches touch: the three were made again on this
   pin, and `supervisor/upstream.trees` and `supervisor/broker.trees` name
   the trees they now apply to.
+- **The pin now:** `2e8418d0f8bdb51256d812856be14fe6941314d1` (31 Dec
+  2026, evening): psibase's eleventh set, which holds the plugin
+  library's step to contracts 5 and 6.
+  (It is `098b91cb3b`, the set as it was tested, joined with the head of
+  that hour: the join adds four lines to one list psibase's own checks
+  read, `tools/client-state/allow/Accounts.txt`, and nothing else.)
+  Between `63bfd99c43` and it
+  `packages/user/Home` differs in 21 files (`git -C psibase diff --stat
+  63bfd99c43 2e8418d0f8 -- packages/user/Home`). All 21 were brought
+  across. Twelve are the pin's own bytes here: seven new files (the
+  pulse a sent transaction leaves in the dock: `ui/src/sent-pulse.ts`,
+  `ui/src/sent-heard.ts`, their tests and mock, two browser walks) and
+  five that were the earlier pin's bytes (`README.md`, three files of
+  `ui/e2e`, `ui/src/carry-live.test.ts`). Nine carry psinet's changes
+  and the pin's change was joined to each: `ui/index.html`,
+  `ui/src/arrive.ts`, `ui/src/carry.ts`, `ui/src/dock.css`,
+  `ui/src/launcher-mock.tsx`, three tests, and `ui/src/main.ts`, the
+  one file where both had changed the same lines. There the pin moved
+  the sentences about a key that another passkey made into
+  `ui/src/arrive.ts` and reworded them; psinet's `ui/src/billing.ts`
+  (`keyWords`) no longer holds a copy of those sentences: it takes the
+  pin's and adds what pays. CommonApi changed in seven files (its
+  service, its test, and five of the shared page library); the dock is
+  compiled with that library as the pin has it. Supervisor and the
+  plugin library
+  changed widely; the three Supervisor patches were made again on this
+  pin and are smaller for it (`supervisor/upstream.trees`,
+  `supervisor/broker.trees`): the plugin library is the pin's but for
+  one line, and psinet's reader for the older table layout is gone,
+  because the pin's table store empties that layout when it opens.
 - **Not copied:** nothing of that folder.
 - **psinet's own file here:** this one.
 - **Why here:** psibase gives the base's dock, and a network may put its
