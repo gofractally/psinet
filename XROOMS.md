@@ -30,8 +30,14 @@ flowchart LR
 
 1. The frame calls `openRoom`. Home supplies the app label, checks the window origin and owns the stream handle. A single authenticated XIntro socket carries both apps' streams.
 2. XRooms keeps leases, a bounded neighbor sample and expiring routes in local session storage. XPeers carries topic samples and addressed signaling across the existing node connections. A and C can negotiate through B. Each browser learns up to eight neighbors.
-3. WebRTC carries short inventory IDs, batched requests and binary replies. The SDK handles transport. Each app chooses its payload and admission rules. The routing key grants no authority over an account.
+3. WebRTC carries PSSZ inventories containing short IDs, batched requests and binary replies. The SDK handles transport. Each app chooses its payload and admission rules. The routing key grants no authority over an account.
 4. A Chat post hint triggers a read of the authenticated plugin when needed. The hint contains only a post ID and timestamp. A sender cannot establish a post by broadcasting a hint. Pit validates signed orders, sets local relay priority and submits a fill through its ordinary chain path. See [Pit settlement](PIT.md).
+
+## One inventory schema
+
+The [PSIO definitions and Rust fixtures](https://github.com/gofractally/psibase/blob/codex/xrooms/packages/local/XRooms/tests/inventory.rs) generate the schema consumed by the [browser SDK](https://github.com/gofractally/psibase/blob/codex/xrooms/packages/user/CommonApi/common/packages/common-lib/src/rooms/inventory.mjs). A WebRTC message contains one PSSZ inventory. An advertisement and a request can each contain up to 32 IDs. Replies include the full ID, an optional key for signed lines and the payload. The SDK fits up to 16 ranked replies into the 12 KiB packet budget using actual encoded sizes.
+
+The receiver checks the decoded scope against the data channel. Each app still authenticates its own body. The browser test [observes outgoing frames](tools/pit/inventory.ts) and fails on a malformed inventory, wrong channel, unexpected signed-line key or missing phase. Look for the Chat and Pit PSSZ inventory counts in the trading run.
 
 ## Review sources
 
@@ -81,6 +87,7 @@ Both tests use real WebSockets, Chrome WebRTC, served SDK bytes and the Home str
 
 ## Rollout boundaries
 
+- The new public-room scope includes `psibase/inventory/pssz/v1`. Refresh the shared SDK on all participating sites and reload existing tabs. Old and new clients cannot exchange inventory in the same room. The node signaling protocol and private room framing are unchanged.
 - XDefault installs XIntro and XRooms. An absent policy allows installed XRooms. Explicit policies, including empty lists, win. Preserve operator choices when upgrading. Reconnect peer links to renegotiate channels.
 - On a site without XRooms, Chat still reads and writes posts through its plugin. Live peer hints are unavailable. Pit loses automatic discovery and clears the live book. Existing on-chain balances remain accessible.
 - The old RoomLink protocol and XRooms use different service names. Upgrade participating sites together. No additional signaling daemon or service-specific certificates are required. WebRTC can expose network addresses. Discovery does not guarantee confidentiality or reachability.
