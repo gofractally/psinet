@@ -23,6 +23,7 @@ OUT = ROOT / "out"
 SOCKET = OUT / "chain/psinet-first/socket"
 HOST = os.environ.get("PSINET_HOST", "devchain.localhost")
 PORT = os.environ.get("PSINET_PORT", "8793")
+SIGN_IN = os.environ.get("PSINET_SIGN_IN", "")
 sdk_release = runpy.run_path(str(ROOT/"tools/sdk-release.py"))["sdk_release"]
 
 
@@ -889,6 +890,9 @@ def install_introducer(pin):
 def local_chain(pin):
     run("sh", "tools/boot.sh", "--signup")
     install_introducer(pin)
+    # A playground lets a visitor in without signing in. The checks that follow
+    # are a visitor's reads and need it so; where the caller asks for the node's
+    # own rule (PSINET_SIGN_IN=required) it is put back after them (main).
     request("x-http", "/identity_gate", b'{"required":false}', "application/json", "PUT")
 
 
@@ -921,8 +925,9 @@ def main():
     started = time.monotonic()
     os.chdir(ROOT)
     os.umask(0o077)
-    require(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.localhost", HOST),
-            "use a local development host")
+    require(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:localhost|lvh\.me)", HOST),
+            "use a local development host: <name>.localhost or <name>.lvh.me")
+    require(SIGN_IN in ("", "required"), "PSINET_SIGN_IN is 'required' or not set")
     require(PORT.isascii() and PORT.isdigit() and 1024 <= int(PORT) <= 65535, "invalid port")
     os.environ.update(PSINET_HOST=HOST, PSINET_PORT=PORT)
     for var in ("PSIDK_HOME", "PSINODE_ARGS", "BOOT_KEY", "PSIBASE_TOKEN", "PSINODE_URL"):
@@ -991,6 +996,10 @@ def main():
         receipt["psi"] = check_psi_icon(receipt["billing"]["token"], receipt["branding"]["icon"])
         receipt["icons"] = check_catalog(apps)
         LIVE.write_text(json.dumps(receipt, indent=2)+"\n")
+        if start and SIGN_IN == "required":
+            request("x-http", "/identity_gate", b'{"required":true}', "application/json", "PUT")
+            print("The sign-in rule is on, as asked: a visitor is taken to sign in. "
+                  "(`verify` reads as a visitor and needs it off.)")
         print(f"Open https://home.{HOST}:{PORT}/@oply/")
     inputs(False)
     print(f"{action} completed in {time.monotonic()-started:.1f} s")

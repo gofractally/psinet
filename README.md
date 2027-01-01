@@ -254,6 +254,16 @@ refused until `stop`. psibase's script needs bash, python3, curl, openssl and ls
 developer certificate authority to sign the host's certificate with (`ca.pem` and `ca.key` in
 `$PSIBASE_CA`, by default `.psibase-dev-ca` in the home folder).
 
+`PSINET_HOST` is `<name>.localhost` or `<name>.lvh.me`; the boot, the playground and the boot
+client refuse any other. The second form is for a browser engine that keeps every
+`<app>.<name>.localhost` apart as a site of its own (Playwright's WebKit does: what the vault's
+window stores does not reach Home). `lvh.me` is a public name whose every sub-name answers
+127.0.0.1; the tools themselves reach the node by its socket or by 127.0.0.1 and ask no name
+server. A chain under it wants a certificate authority of its own, named by `PSIBASE_CA`.
+`python3 -I tools/playground.py start` turns the node's sign-in rule off, so that a visitor is
+let in, and makes its checks as a visitor; with `PSINET_SIGN_IN=required` it puts the rule on
+again after those checks (`verify`, run later on such a chain, needs the rule off).
+
 **Platform diagnostics.** `sh tools/boot.sh --base Minimal` boots the bare
 pinned platform. `sh tools/boot.sh --edited Minimal` uses an explicitly edited
 cache. These commands are for testing the platform in isolation. Neither

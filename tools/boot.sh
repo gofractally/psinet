@@ -220,10 +220,13 @@ case ${1:-} in
     "") [ "$#" = 0 ] || refuse "$usage" ;;
     *) refuse "$usage" ;;
 esac
+# A name of this machine only: <name>.localhost, or <name>.lvh.me (a public
+# name that answers 127.0.0.1; for a browser engine that keeps every
+# <app>.<name>.localhost apart as a site of its own, see the README).
 case $host in
     *[!a-z0-9.-]*) refuse "invalid local host" ;;
-    ?*.localhost) ;;
-    *) refuse "test chain host must end in .localhost" ;;
+    ?*.localhost | ?*.lvh.me) ;;
+    *) refuse "test chain host must end in .localhost or .lvh.me" ;;
 esac
 
 lock=$top/psibase.lock

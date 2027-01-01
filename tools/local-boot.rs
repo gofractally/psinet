@@ -52,7 +52,7 @@ async fn main() -> Result<()> {
             && args
                 .api
                 .host_str()
-                .is_some_and(|s| s.ends_with(".localhost")),
+                .is_some_and(|s| s.ends_with(".localhost") || s.ends_with(".lvh.me")),
         "local test chains only"
     );
     ensure!(
