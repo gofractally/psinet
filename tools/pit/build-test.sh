@@ -15,3 +15,9 @@ esbuild tools/pit/home.ts --platform=browser --bundle --outfile="$out/home.js" \
     --alias:home-streams="$src/packages/user/Home/ui/src/service-streams.ts"
 esbuild tools/pit/browser.ts --platform=browser --bundle --outfile="$out/browser.js" \
     --metafile="$out/browser.inputs.json"
+# Mirror the SDK's relative PSIO mount without writing inside Chat.
+mkdir -p "$out/chat/src/lib" "$out/chat/psio"
+cp apps/chat/ui/src/lib/portrait.ts apps/chat/ui/src/lib/public-room.ts "$out/chat/src/lib/"
+cp "$src"/external/psio/js/src/*.ts "$out/chat/psio/"
+esbuild tools/pit/chat.ts --platform=browser --bundle --outfile="$out/chat.js" \
+    --alias:chat-room="$out/chat/src/lib/public-room.ts"

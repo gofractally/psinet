@@ -243,7 +243,7 @@ async function socket(i, actor, page, market) {
     if (!closing) faults.push('site ' + i + ' ' + e)
   }
   ws.on('error', () => fail('WebSocket error'))
-  ws.on('close', () => fail('unexpected close'))
+  ws.on('close', (code) => fail('unexpected close ' + code))
   ws.on('message', (raw) => {
     queue = queue
       .then(async () => {
@@ -254,7 +254,7 @@ async function socket(i, actor, page, market) {
         } else if (m.type === 'result') {
           assert.equal(m.status, 'accepted')
         } else {
-          assert(m.kind === 243 && m.app === 'pit' && m.from === 'x-rooms')
+          assert(m.kind === 243 && ['pit', 'chat'].includes(m.app) && m.from === 'x-rooms')
           await page.page().evaluate(
             (msg) => window.deliver(msg),
             {instance: m.instance, from: m.from, app: m.app, kind: m.kind, data: Array.from(m.data)},
@@ -263,13 +263,13 @@ async function socket(i, actor, page, market) {
       })
       .catch((e) => fail(e.message))
   })
-  return (kind, data, instance) =>
+  return (app, kind, data, instance) =>
     ws.send(
       introCodec.pack({
         send: {
           id: ++seq,
           to: 'x-rooms',
-          app: 'pit',
+          app,
           instance,
           kind,
           data: Uint8Array.from(Buffer.from(data, 'hex')),
@@ -436,24 +436,32 @@ try {
   )
   console.log('Sites synced, market', a.asset, b.asset)
   browser = await chromium.launch({ channel: 'chrome' })
+  const chats = []
   for (const [i, actor] of actors.entries()) {
     const p = await browser.newPage()
     p.on('pageerror', (e) => faults.push(e.message))
     const home = 'http://home.' + hosts[i] + ':16980/'
     const app = 'http://pit.' + hosts[i] + ':16980/'
+    const chat = 'http://chat.' + hosts[i] + ':16980/'
     await p.route(home, r => r.fulfill({ contentType: 'text/html',
-      body: '<!doctype html><iframe src="' + app + '"></iframe>' }))
-    await p.route(app, r => r.fulfill({ contentType: 'text/html',
-      body: '<!doctype html><title>Pit test</title>' }))
-    const sdk = await local(i, 'pit', '/common/common-lib.js')
-    assert(sdk.includes('openRoom'), 'SDK export missing from ' + hosts[i])
-    await p.route(app + 'common/common-lib.js', r => r.fulfill({
-      contentType: 'text/javascript', body: sdk,
-    }))
+      body: '<!doctype html><iframe id="pit" src="' + app + '"></iframe>' +
+        '<iframe id="chat" src="' + chat + '"></iframe>' }))
+    for (const [name, url] of [['pit', app], ['chat', chat]]) {
+      await p.route(url, r => r.fulfill({ contentType: 'text/html',
+        body: '<!doctype html><title>' + name + ' test</title>' }))
+      const sdk = await local(i, name, '/common/common-lib.js')
+      assert(sdk.includes('openRoom'), 'SDK export missing from ' + name + '.' + hosts[i])
+      await p.route(url + 'common/common-lib.js', r => r.fulfill({
+        contentType: 'text/javascript', body: sdk,
+      }))
+    }
     await p.goto(home)
     const frame = p.frame({ url: app })
     assert(frame)
     pages.push(frame)
+    const room = p.frame({ url: chat })
+    assert(room)
+    chats.push(room)
     await p.evaluate(name => { window.actor = name }, actor.name)
     await p.addScriptTag({ path: join(out, 'home.js') })
     let send
@@ -463,6 +471,7 @@ try {
       return (await local(i, 'pit', '/trader/' + name)).toString('hex')
     })
     await frame.addScriptTag({ path: join(out, 'browser.js') })
+    await room.addScriptTag({ path: join(out, 'chat.js') })
     send = await socket(i, actor, frame, { chain, base: a.asset, quote: b.asset })
   }
   await until(
@@ -476,6 +485,17 @@ try {
     30000,
   )
   console.log('Three direct WebRTC connections ready')
+  // Simulate one confirmed post at West. Peers receive a refresh hint, never a post.
+  await Promise.all(chats.map(p => p.evaluate(() => window.startChat())))
+  await until(async () => (await Promise.all(chats.map(p =>
+    p.evaluate(() => window.statusText)))).every(s => s === '2 live links'),
+    'Chat WebRTC discovery', 30000)
+  const postId = '9007199254740993'
+  await chats[2].evaluate(id => window.chat.seen(BigInt(id), true), postId)
+  await until(async () => (await Promise.all(chats.slice(0, 2).map(p =>
+    p.evaluate(() => window.tips[0])))).every(id => id === postId), 'Chat refresh hint')
+  for (const p of pages) assert.deepEqual(await p.evaluate(() => window.market.seen), [])
+  console.log('PASS Chat refresh hint from West to both peers with no Pit deliveries')
   await trade(0, 1, 500n, 751n)
   await trade(1, 2, 200n, 250n)
   await trade(2, 0, 100n, 176n)
@@ -483,6 +503,8 @@ try {
     pages.map((p) => p.evaluate(() => window.market.stats)),
   )
   assert(stats.every((s) => s.sent > 0 && !s.errors.length))
+  for (const p of chats.slice(0, 2)) assert.deepEqual(await p.evaluate(() => window.tips), [postId])
+  assert.deepEqual(await chats[2].evaluate(() => window.tips), [])
   assert.equal(faults.length, 0)
   console.log(
     'PASS 3 makers, 3 takers, 6 transfers, 3 replay rejections',
