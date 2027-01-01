@@ -63,6 +63,8 @@ try {
     const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 752 }, isMobile: true, hasTouch: true });
     ctx.setDefaultTimeout(25000);
     const approvals = [];
+    let declinedBeforePress = 0;
+    let unexpectedRefusal = false;
     const docs = [];
     const postings = new Set();
     const graph = new Map();
@@ -102,8 +104,15 @@ try {
                 if (source.frame !== source.page.mainFrame() || new URL(source.frame.url()).origin !== allowed || q.origin !== allowed || q.rpId !== "vault." + host) {
                     return JSON.stringify({ error: "NotAllowedError", message: "Outside the test Vault" });
                 }
-                approvals.push(q.op);
-                return answer(source, raw);
+                // WebKit can try once before the tap. The test authenticator
+                // refuses that call without creating a credential. Count only
+                // successful results, just like Chromium's credentialAdded.
+                const result = answer(source, raw);
+                const { error, id } = JSON.parse(result);
+                if (!error && id && q.pressed) approvals.push(q.op);
+                else if (!q.pressed && q.op === "create" && error === "NotAllowedError" && !approvals.length) ++declinedBeforePress;
+                else unexpectedRefusal = true;
+                return result;
             }),
             addInitScript: (script) => ctx.addInitScript({ content: `if (window === top && location.origin === ${JSON.stringify(allowed)}) (${script})();` }),
         }, { prf: true, needsPress: true });
@@ -181,7 +190,9 @@ try {
     const key = docs.indexOf(origin("vault") + "/passkey.html");
     check(key > 0 && docs.slice(0, key).includes(origin("vault") + "/enter.html"), "No preparation before the passkey");
     check(!docs.slice(0, key).includes(origin("supervisor") + "/sign-in.html") && !docs.includes(origin("x-signup") + "/ready"), "Unnecessary login or provider document");
-    check(!leaked && approvals.length === 1 && approvals[0] === "create", "Unexpected invitation or passkey handling");
+    check(!leaked, "The invitation fragment reached a request");
+    check(!unexpectedRefusal && declinedBeforePress <= 1, "Unexpected authenticator refusal");
+    check(approvals.length === 1 && approvals[0] === "create", "Expected a single passkey creation");
     for (const request of [origin("transact") + "/login", origin("transact") + "/guest-login", origin("home") + "/common/set-host-cookie", origin("home") + "/common/accept-session"]) {
         check(postings.has(request), "Missing session handoff");
     }
@@ -204,7 +215,7 @@ try {
     const reopened = await ctx.newPage();
     await reopened.goto(origin("home") + "/");
     await signedIn(reopened);
-    check(approvals.length === count && !docs.slice(from).some((p) => p.endsWith("/passkey.html") || p.endsWith("/sign-in.html")), "Unexpected login on reopen");
+    check(!unexpectedRefusal && approvals.length === count && !docs.slice(from).some((p) => p.endsWith("/passkey.html") || p.endsWith("/sign-in.html")), "Unexpected login on reopen");
     console.log(`Invite PQL requests: ${prepared}. GraphQL counts by service: ${JSON.stringify(Object.fromEntries(graph))}`);
     check(prepared >= 3 && !graph.has("invite"), "Expected prepared PQL for Invite");
     if (process.env.SIGNUP_EVIDENCE) {
@@ -212,7 +223,7 @@ try {
         // a request body, a credential or the fragment to the test report.
         writeFileSync(process.env.SIGNUP_EVIDENCE, JSON.stringify({
             engine, kind, host, user, offer, inviteId: parseInt(address.pathname.split("/").at(-1), 36),
-            approvals: count, prepared, graph: Object.fromEntries(graph), submittedByInvite, reopened: true,
+            approvals: count, declinedBeforePress, prepared, graph: Object.fromEntries(graph), submittedByInvite, reopened: true,
         }) + "\n", { mode: 0o600, flag: "wx" });
     }
     console.log(`PASS ${engine} ${kind} ${afterExpiry ? "after guest expiry" : "immediate reopen"}`);
