@@ -20,10 +20,10 @@ fetch() {
     printf '%-9s %s\n' "$dir" "$rev"
 }
 
-fetch chat chat ae1786a0799a9864252364047c2da82b4ef9de9d
+fetch chat chat b39046f3157a54b4b5fc39318e7c3367688bc7d2
 fetch pit exchange 884616a26da05e1210b5b4ce288211b134f1efa8
-fetch psinet psinet 4cf4200940d55fccbfc4ff854cca1589ee838938
-fetch psibase psibase c4afcd1485b1d3c3cc46c63e0565ef9c311184f1
+fetch psinet psinet dbf104f6f2e556c7801ee93e331ce1b4a509b7d9
+fetch psibase psibase ba73887420e63c68d4dff4a7f5c1de58258bb6f5
 
 for app in chat pit; do
     pin=$(git -C "$app" rev-parse HEAD)
@@ -34,17 +34,20 @@ for file in lib mesh graph wire; do
     test -s "psibase/packages/local/XRooms/src/$file.rs"
 done
 sdk=psibase/packages/user/CommonApi/common/packages/common-lib/src
-for file in public host webrtc pull codec work transport; do
+for file in public host webrtc pull inventory inventory-schema codec work transport; do
     test -s "$sdk/rooms/$file.mjs"
 done
+test -s psibase/packages/local/XRooms/tests/inventory.rs
+test -s "$sdk/../test/rooms-inventory-vectors.mjs"
 test -s "$sdk/rooms.ts"
 test -s "$sdk/rooms/wire.ts"
 test -s psibase/packages/user/Home/ui/src/service-streams.ts
 test -s psibase/packages/local/XPeers/test_channels.py
 test -s psinet/home/ui/src/service-streams.ts
 test -s psinet/tools/pit/three.py
+test -s psinet/tools/pit/inventory.ts
 test -s chat/native/view-schema.rs
 test -s chat/ui/src/lib/view-schema.ts
 test -s pit/ui/rooms.ts
 grep -q 'XIntro .*XRooms' psibase/CMakeLists.txt
-echo 'Verified XRooms, default services, SDK, Home, reflected Chat schema, Pit and test drivers.'
+echo 'Verified XRooms, default services, SDK, Home, reflected inventory and Chat schemas, Pit and test drivers.'
