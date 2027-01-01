@@ -1,0 +1,45 @@
+# The invite service in Rust: sign-up by invitation on a sponsor's sub-account.
+#
+# NOT INSTALLED ANYWHERE YET. No formula and no network file names this crate: the
+# invite service a chain runs is still the C++ one beside it (../src). The package this
+# manifest names exists so that the crate's own tests can put the service on a test
+# chain, and for nothing else.
+#
+# A workspace of its own, with its own lock. psibase's crates are those of the pin,
+# by their paths in the submodule.
+[package]
+name = "invite-service"
+description = "Sign-up by invitation: campaigns on a sponsor's sub-account"
+version = "0.29.0"
+edition = "2021"
+publish = false
+
+[package.metadata.psibase]
+package-name = "InviteRs"
+postinstall = [
+    { sender = "invite", service = "invite", method = "init", data = {} },
+]
+
+# No billing service's package is named: the service asks `transact` which account
+# bills and calls that one (src/billing.rs).
+[package.metadata.psibase.dependencies]
+Accounts = "0.29.0"
+Tokens = "0.29.0"
+Transact = "0.29.0"
+
+[dependencies]
+psio = { path = "../../psibase/external/psio/rust/psio" }
+psibase = { path = "../../psibase/rust/psibase", version = "0.29.0" }
+psibase_service = { path = "../../psibase/rust/psibase_service", version = "0.29.0" }
+psibase_macros = { path = "../../psibase/rust/psibase_macros", version = "0.29.0" }
+serde = { version = "1.0.208", features = ["derive"] }
+
+[workspace]
+
+# As the pin's own services are built (psibase/packages/system/Cargo.toml).
+[profile.release]
+codegen-units = 1
+opt-level = "s"
+debug = false
+strip = true
+lto = true
