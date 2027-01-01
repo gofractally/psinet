@@ -1,3 +1,4 @@
+import { brotliDecompressSync } from 'node:zlib'
 import { strict as assert } from 'node:assert'
 import { generateKeyPairSync, randomBytes, sign } from 'node:crypto'
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -75,6 +76,7 @@ function cli(i, args, input, negative) {
 function local(i, service, path, authorization, query) {
   return new Promise((ok, fail) => {
     const headers = { Host: service + '.' + hosts[i] }
+    if (path === '/common/common-lib.js') headers['Accept-Encoding'] = 'br'
     if (authorization) headers.Authorization = authorization
     if (query) headers['Content-Type'] = 'application/graphql'
     const req = http.request(
@@ -89,7 +91,9 @@ function local(i, service, path, authorization, query) {
         r.on('data', (d) => parts.push(d))
         r.on('end', () =>
           r.statusCode === 200
-            ? ok(Buffer.concat(parts))
+            ? ok(r.headers['content-encoding'] === 'br'
+              ? brotliDecompressSync(Buffer.concat(parts))
+              : Buffer.concat(parts))
             : fail(Error(service + ' returned ' + r.statusCode)),
         )
       },
@@ -441,6 +445,11 @@ try {
       body: '<!doctype html><iframe src="' + app + '"></iframe>' }))
     await p.route(app, r => r.fulfill({ contentType: 'text/html',
       body: '<!doctype html><title>Pit test</title>' }))
+    const sdk = await local(i, 'pit', '/common/common-lib.js')
+    assert(sdk.includes('openRoom'), 'SDK export missing from ' + hosts[i])
+    await p.route(app + 'common/common-lib.js', r => r.fulfill({
+      contentType: 'text/javascript', body: sdk,
+    }))
     await p.goto(home)
     const frame = p.frame({ url: app })
     assert(frame)

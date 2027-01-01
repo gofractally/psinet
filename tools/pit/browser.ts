@@ -1,4 +1,4 @@
-import { openRoom } from '@psibase/common-lib'
+import { roomOpener } from '../../apps/pit/ui/rooms'
 import { bytes } from '../../apps/pit/ui/peer'
 const hex = (b: Uint8Array) => Array.from(b, v => v.toString(16).padStart(2, '0')).join('')
 import { orderAdmission } from '../../apps/pit/ui/admission'
@@ -19,7 +19,9 @@ RTCDataChannel.prototype.send = function (data) {
 test.market = {
   stats,
   seen,
-  open({ chain, base, quote }) {
+  async open({ chain, base, quote }) {
+    const openRoom = await roomOpener()
+    if (!openRoom) throw Error("The app origin did not serve the XRooms SDK")
     const id = bytes(chain)
     channel = openRoom({
       chain,
