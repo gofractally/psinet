@@ -486,8 +486,9 @@ fn a_second_action_rides_on_no_link(chain: psibase::Chain) -> Result<(), psibase
     let as_child = Accounts::pack_from(child()).setAuthServ(auth_any::SERVICE);
     let as_alice = Invite::pack_from(ALICE).init();
 
-    // After the use of the link.
-    for rider in [as_child.clone(), as_alice.clone(), redeem(&link, DAVE)] {
+    // After the use of the link. (Alice's first: nothing but the rule of one action
+    // stands between her rider and the link.)
+    for rider in [as_alice.clone(), redeem(&link, DAVE), as_child.clone()] {
         let both = transaction(&chain, vec![redeem(&link, CAROL), rider], &claim);
         send(&chain, &both, &temporary).match_error(ONE_ACTION)?;
     }
@@ -1083,6 +1084,13 @@ fn a_links_key_sends_nothing_else_as_the_sub_account(
     link_ground(&chain);
     let temporary = key(TEMPORARY);
     let others = [
+        // an action of the same name at another service
+        Action {
+            sender: child(),
+            service: tokens::SERVICE,
+            method: MethodNumber::from("redeem"),
+            rawData: Vec::new().into(),
+        },
         // another auth service for the sub-account
         Accounts::pack_from(child()).setAuthServ(auth_any::SERVICE),
         // other actions of this very service
@@ -1098,6 +1106,45 @@ fn a_links_key_sends_nothing_else_as_the_sub_account(
     let sub = account_row(&chain, child());
     assert_eq!((sub.authService, sub.authSequence, sub.state), (SERVICE, 0, 0));
     assert_eq!(campaign(&chain, child()).unwrap().state, CAMPAIGN_OPEN);
+    Ok(())
+}
+
+/// The sponsor acts as its sub-account, and so may give it another auth service. Whoever
+/// that service lets send as the sub-account reaches `redeem` without this service having
+/// been asked: `redeem` asks for itself. And the sub-account does not come back.
+#[psibase::test_case(packages("InviteRs"))]
+fn a_sub_account_taken_off_the_service_uses_no_link(
+    chain: psibase::Chain,
+) -> Result<(), psibase::Error> {
+    link_ground(&chain);
+    let invitation = invitation(&chain);
+    let link = link(&invitation);
+    let temporary = key(TEMPORARY);
+    Transact::push_from(&chain, BOB)
+        .runAs(
+            Accounts::pack_from(child()).setAuthServ(auth_any::SERVICE),
+            vec![],
+        )
+        .get()?;
+    chain.start_block();
+    assert_eq!(account_row(&chain, child()).authService, auth_any::SERVICE);
+
+    // The first door is another service's now, which lets everything through.
+    let attempt = sign_up(&chain, &link, CAROL);
+    assert_eq!(asked(&chain, &attempt), Ok(true), "auth-any answers for the sub-account");
+    send(&chain, &attempt, &temporary)
+        .match_error("the sub-account is not under the invite service")?;
+    // With no key at all, as auth-any lets anybody send.
+    let bare = with_claims(&chain, vec![redeem(&link, CAROL)], vec![]);
+    send_with(&chain, psio::to_pssz(&bare), vec![])
+        .match_error("the sub-account is not under the invite service")?;
+    nothing_made(&chain, &invitation, CAROL, 0);
+
+    Transact::push_from(&chain, BOB)
+        .runAs(Accounts::pack_from(child()).setAuthServ(SERVICE), vec![])
+        .match_error("no account moves onto the invite service")?;
+    chain.start_block();
+    assert_eq!(account_row(&chain, child()).authService, auth_any::SERVICE);
     Ok(())
 }
 
@@ -1345,6 +1392,12 @@ fn a_campaign_that_takes_no_link_refuses_at_both_doors(
     );
     refuses(&chain, "the campaign takes no free link");
 
+    // A campaign its sponsor closed, with no end stated.
+    configure(&chain, BOB, child(), link_terms());
+    Invite::push_from(&chain, BOB).close(child()).get()?;
+    chain.start_block();
+    refuses(&chain, "the campaign is closed");
+
     // A campaign past its end.
     let end = now(&chain) + 30;
     configure(
@@ -1371,7 +1424,7 @@ fn a_campaign_that_takes_no_link_refuses_at_both_doors(
         assert_eq!(seats_used(&chain), 1);
     }
 
-    // A closed campaign.
+    // The same once anybody has closed it.
     Invite::push_from(&chain, ALICE).close(child()).get()?;
     chain.start_block();
     let made = invitation(&chain);
