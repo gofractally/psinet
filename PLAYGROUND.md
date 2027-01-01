@@ -10,8 +10,9 @@ or 22 if the default Node version is unsuitable. The stock boot script requires 
 `ca.key` under `~/.psibase-dev-ca` or `$PSIBASE_CA`. Keep its key private.
 
 ```sh
-git clone https://github.com/gofractally/psinet.git
-cd psinet
+# Use the XRooms build prepared in XROOMS.md on this branch.
+export PSINET_XROOMS_BUILD="$PWD/psibase-rooms/build"
+cd psinet-rooms
 python3 -I tools/playground.py run
 ```
 
@@ -50,9 +51,10 @@ images. It uses the committed psinet Home, Invite, the Fuel billing service and 
 seventeen SDK apps. [Invite](invite/FROM.md) builds from this repository. Its two
 packages use the pinned platform SDK and Rust tester. Accounts can sign up with the development provider and receive
 test fuel. Transact bills their actions through `@fuel`. Guest browsing is enabled.
-Playground installs XTimer, XPeers, XIntro and ChatRoomLink locally. It enables
-RoomLink on the node’s XIntro streams and XPeers channels so Chat and Pit
-can discover peers. Other operators choose whether to enable this service.
+This branch needs the [XRooms build and common SDK](XROOMS.md#two-reproducible-checks).
+XDefault installs XTimer, XPeers, XIntro and XRooms locally. The disposable
+Playground configures the pinned older XIntro and XPeers for XRooms. Current
+Psibase enables the service when no operator policy exists.
 See [Pit network diagrams and test instructions](PIT.md).
 The first boot builds a small client with the pinned Rust toolchain. PsiDE
 includes its offline compilers, so a full boot can take several minutes.

@@ -20,40 +20,31 @@ fetch() {
     printf '%-9s %s\n' "$dir" "$rev"
 }
 
-fetch chat chat a5ba25b52cea82ed60172329022459132e9747e7
-fetch pit exchange 6ff947dd1b7256347d5e0febfae90d07f6753454
-fetch psinet psinet 58067ffd3e63ff9e24ebd4c44bf7957f25ec9ee5 20
-fetch psibase psibase 358cb423d6e47e5a6447d741191e11afffe65f61 2
+fetch chat chat ae1786a0799a9864252364047c2da82b4ef9de9d
+fetch pit exchange 884616a26da05e1210b5b4ce288211b134f1efa8
+fetch psinet psinet 4cf4200940d55fccbfc4ff854cca1589ee838938
+fetch psibase psibase c4afcd1485b1d3c3cc46c63e0565ef9c311184f1
 
-test "$(git -C psinet rev-parse HEAD:apps/chat)" = "$(git -C chat rev-parse HEAD)"
-test "$(git -C psinet rev-parse HEAD:apps/pit)" = "$(git -C pit rev-parse HEAD)"
+for app in chat pit; do
+    pin=$(git -C "$app" rev-parse HEAD)
+    test "$(git -C psinet rev-parse "HEAD:apps/$app")" = "$pin"
+    grep -qF "$pin" psinet/formula.toml
+done
 for file in lib mesh graph wire; do
-    test -s "chat/side-channels/discovery/rust/roomlink/src/$file.rs"
+    test -s "psibase/packages/local/XRooms/src/$file.rs"
 done
-for file in public host webrtc pull codec work; do
-    test -s "chat/side-channels/$file.mjs"
+sdk=psibase/packages/user/CommonApi/common/packages/common-lib/src
+for file in public host webrtc pull codec work transport; do
+    test -s "$sdk/rooms/$file.mjs"
 done
-cmp chat/side-channels/discovery/rust/roomlink/src/wire.rs pit/rust/pit-client/src/discovery.rs
+test -s "$sdk/rooms.ts"
+test -s "$sdk/rooms/wire.ts"
+test -s psibase/packages/user/Home/ui/src/service-streams.ts
+test -s psibase/packages/local/XPeers/test_channels.py
 test -s psinet/home/ui/src/service-streams.ts
 test -s psinet/tools/pit/three.py
-test -s psibase/packages/local/XIntro/STREAMS.md
-test -s psibase/packages/local/XPeers/CHANNELS.md
-test -s psibase/packages/local/XPeers/test_channels.py
-test -s psibase/packages/user/CommonApi/common/packages/common-lib/src/dock.ts
-echo 'Verified RoomLink, transport, wire types, Home, node hooks and three-node driver.'
-
-# The two Home implementations differ in peer.ts. Extract just their
-# subscription changes, excluding unrelated node hooks from the older patch.
-core_home=0304b6f03e2605ce9e15dbfc3c24bf6f6a4f553b
-net_home=e406d8215ae01cda519441398a8da33b3061a263
-git -C psibase fetch -q --no-tags --no-recurse-submodules --depth=2 origin "$core_home"
-mkdir patches
-patch_for() {
-    git -C "$1" diff --no-ext-diff --no-textconv --binary --src-prefix=a/ --dst-prefix=b/ \
-        "$2^" "$2" -- "$3" > "patches/$4.patch"
-    test -s "patches/$4.patch"
-}
-patch_for psibase HEAD packages/local psibase-local
-patch_for psibase "$core_home" packages/user/Home/ui/src psibase-home
-patch_for psinet "$net_home" home/ui/src psinet-home
-echo 'Extracted separate patches in patches/. No patches have been applied.'
+test -s chat/native/view-schema.rs
+test -s chat/ui/src/lib/view-schema.ts
+test -s pit/ui/rooms.ts
+grep -q 'XIntro .*XRooms' psibase/CMakeLists.txt
+echo 'Verified XRooms, default services, SDK, Home, reflected Chat schema, Pit and test drivers.'
