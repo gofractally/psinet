@@ -1,4 +1,5 @@
 """Build and verify Psinet's two Invite packages from the same source tree."""
+import contextlib
 import hashlib
 import json
 import os
@@ -37,10 +38,26 @@ def run(*cmd, **opts):
     subprocess.run(cmd, check=True, **opts)
 
 
+@contextlib.contextmanager
+def same_folder(folder):
+    """A folder made empty for one build and removed after it, of the SAME name every time.
+
+    The compiler names what it makes by where the sources are: from a folder
+    of a new name each time, no two builds of a module were the same bytes.
+    """
+    if folder.is_symlink() or folder.exists():
+        require(folder.is_dir() and not folder.is_symlink(), f"{folder} is not a folder this tool made")
+        shutil.rmtree(folder)
+    folder.mkdir()
+    try:
+        yield folder
+    finally:
+        shutil.rmtree(folder)
+
+
 def component(source, target, site):
     """Retain /plugin.wasm for component clients alongside the PSSZ client."""
-    with tempfile.TemporaryDirectory(dir=target, prefix="component-") as tmp:
-        stage = Path(tmp)
+    with same_folder(target/"component-src") as stage:
         (stage/"psibase").symlink_to(source, target_is_directory=True)
         dest = stage/"invite"
         dest.mkdir()
@@ -52,12 +69,24 @@ def component(source, target, site):
         run("sh", HERE/"check-lock.sh", dest/"plugin/Cargo.lock", source/"packages/Cargo.lock",
             source/"packages/user/Cargo.lock", source/"rust/Cargo.lock")
         objects = target/"component-target"
+        # Where several prefixes match a path the compiler takes the LAST one
+        # given, so the widest (the home folder) is first and this build's own
+        # folder is last. The other way round the home folder's won for every
+        # file and the module held where psinet's folder is on this machine.
         run("cargo", "component", "build", "-r", "--locked", "--target", "wasm32-wasip1",
             "--target-dir", objects, cwd=dest/"plugin",
             env=dict(os.environ, CARGO_ENCODED_RUSTFLAGS="\x1f".join(
-                [f"--remap-path-prefix={stage}=.", f"--remap-path-prefix={source}=psibase",
-                 f"--remap-path-prefix={Path.home()}=/home"])))
-        shutil.copyfile(objects/"wasm32-wasip1/release/invite.wasm", site/"plugin.wasm")
+                [f"--remap-path-prefix={Path.home()}=/home", f"--remap-path-prefix={source}=psibase",
+                 f"--remap-path-prefix={target}=build", f"--remap-path-prefix={stage}=."])))
+        module = (objects/"wasm32-wasip1/release/invite.wasm").read_bytes()
+        held = [("this build's folder", stage.name), ("psinet's folder", str(ROOT)),
+                ("the home folder", str(Path.home()))]
+        if ROOT.is_relative_to(Path.home()):
+            held.append(("psinet's folder as the first prefix leaves it",
+                         "/home/" + str(ROOT.relative_to(Path.home()))))
+        for what, text in held:
+            require(text.encode() not in module, f"plugin.wasm holds {what} ({text})")
+        (site/"plugin.wasm").write_bytes(module)
 
 
 def app(source, packer, root, dest):
