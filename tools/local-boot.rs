@@ -44,7 +44,7 @@ fn window(bytes: u64) -> i64 {
 // origins. This is an HTTP Host value only. All requests use the test
 // node's Unix socket and redirects are disabled.
 fn test_host(host: &str) -> bool {
-    host.ends_with(".localhost") || host == "journey.lvh.me"
+    host.ends_with(".localhost") || matches!(host, "journey.lvh.me" | "journey-ci.lvh.me")
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -141,10 +141,13 @@ mod tests {
     fn local_signup_hosts() {
         assert!(test_host("devchain.localhost"));
         assert!(test_host("journey.lvh.me"));
+        assert!(test_host("journey-ci.lvh.me"));
         for name in [
             "journey.test",
             "other.lvh.me",
             "journey.lvh.me.example",
+            "journey-ci.lvh.me.example",
+            "journey-ci2.lvh.me",
             "example.net",
         ] {
             assert!(!test_host(name));
