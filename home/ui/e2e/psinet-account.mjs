@@ -74,4 +74,26 @@ await step(p, "Profile picture replaces the robot and removal restores it", asyn
     await menu();
     await showRobot();
 });
+
+await step(p, "In a window too short for the whole menu, Sign out stays in sight at its foot", async () => {
+    if (await page.locator("#panel-me.open").isVisible()) await page.locator("#me").click();
+    await page.setViewportSize({ width: 1280, height: 640 });
+    await menu();
+    const seen = await page.evaluate(() => {
+        const panel = document.querySelector("#panel-me");
+        const row = panel.querySelector('[data-do="sign-out"]');
+        const box = row.getBoundingClientRect();
+        return {
+            scrolls: panel.scrollHeight > panel.clientHeight,
+            bottom: Math.round(box.bottom),
+            window: innerHeight,
+            hit: document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === row,
+        };
+    });
+    check(seen.scrolls, `The menu fits this window, so the step shows nothing: ${JSON.stringify(seen)}`);
+    check(seen.hit && seen.bottom <= seen.window, `Sign out is out of sight or covered: ${JSON.stringify(seen)}`);
+    await page.locator("#me").click();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    return JSON.stringify(seen);
+});
 await done();

@@ -241,6 +241,25 @@ sits on the blank metal disc, centred at the diameter Accounts supplies
 in hundredths of a percent. A failed photo falls back to the robot.
 Tokens uses the same ring for an issuer’s registered artwork.
 
+### 5. Account menu: Sign out stays in sight
+
+The fuel row and the wallet row make psinet's account menu taller than the
+base's. The panel is as tall as
+the window lets it be and scrolls (`.panel`, `ui/src/dock.css`), so in a
+short window, or with a second account, the last row, Sign out, was below
+the fold: measured on 1 Jan 2027 with one account, the menu fills a window
+800 high exactly, and at 700 Sign out's box was at 735 to 771. Sign out is
+now the menu's foot (`position: sticky`): the rows above scroll under it.
+
+2 files, both under `ui/`; lines added and removed:
+
+| file | + | - |
+|---|---|---|
+| `src/dock.css` | 3 | 0 |
+| `e2e/psinet-account.mjs` | 22 | 0 |
+
+The base's dock has the same panel rule and no such foot at the pin.
+
 ## Its tests
 
 The dock's own unit suite (`ui/src/**/*.test.ts`, vitest; the source's
@@ -269,6 +288,9 @@ at the top of each script.
 
     node home/ui/e2e/psinet-account.mjs <port>
     node home/ui/e2e/psinet-store.mjs <port>
+
+The first one's last step holds change 5: in a window 640 high the menu
+scrolls, and Sign out is the element at its own middle, inside the window.
 
 ## How it is built and reaches a chain
 
