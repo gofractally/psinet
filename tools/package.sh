@@ -84,6 +84,19 @@
 # the version psibase's pages are built with (22), first on PATH for the
 # command that builds.
 #
+# THE SERVICE'S OWN TESTS. Where the service's crate holds tests
+# (<folder>/src/tests/mod.rs), the pin's `cargo-psibase test` builds them
+# and the pin's tester runs them, each on a test chain that boots the
+# pin's packages (out/cache/<pin>/share/psibase, PSIBASE_DATADIR) and this
+# package, which that command packs again for itself from the same copy.
+# They have a target folder of their own (out/target/<pin>/service-tests),
+# so the package this script puts in place is the one packed above and not
+# the tests' copy, and a limit on their time (tools/limit.py; 1800 s, or
+# PSINET_SERVICE_TESTS_SECONDS), because the tester has none. What the run
+# says is kept whole in out/target/<pin>/service-tests/<account>.log. A
+# PACKAGE WHOSE SERVICE HAS A FAILING TEST, OR WHOSE TESTS DID NOT END, IS
+# NOT PUT IN PLACE; and the note beside the package says how many passed.
+#
 # NO NAME OF THIS MACHINE'S FOLDERS IN THE MODULE. A compiler writes the
 # full path of a source file into what it builds (for the message of a
 # failure), and a client plugin is sent to every client that asks for it:
@@ -415,6 +428,40 @@ if [ -n "$page_file" ]; then
     done < "$project/ui/dist/_immutable.txt"
 fi
 
+service_tests=
+if [ -f "$project/$folder/src/tests/mod.rs" ]; then
+    data=$top/out/cache/$pin/share/psibase
+    [ -f "$data/packages/index.json" ] ||
+        refuse "there is no $data/packages/index.json: the service's tests boot the pin's" \
+            "packages. First: sh tools/build.sh"
+    limit=${PSINET_SERVICE_TESTS_SECONDS:-1800}
+    tests_log=$target/service-tests/$account.log
+    mkdir -p "$target/service-tests" || refuse "could not make $target/service-tests"
+    say "$account: the tests of the service ($source/$folder/src/tests), built by the pin's" \
+        "cargo-psibase and run by the pin's tester on test chains of the pin's packages;" \
+        "$limit s at most${run:+ (through '$run')}"
+    (cd "$project/$folder" && PSIBASE_DATADIR=$data CARGO_PSIBASE_PSITEST=$tester \
+        CARGO_PSIBASE_PSIBASE=$tool $run python3 -I "$here/limit.py" "$limit" \
+        "$cargo_psibase" --target-dir "$target/service-tests" -p "$crate" test) \
+        > "$tests_log" 2>&1
+    code=$?
+    results=$(grep -a '^test result: ' "$tests_log")
+    if [ "$code" != 0 ] || [ -z "$results" ] || echo "$results" | grep -q -v '^test result: ok\. '; then
+        grep -a -E '^test .* \.\.\. FAILED$|panicked at|^error|^limit: ' "$tests_log" | tail -n 40 >&2
+        tail -n 15 "$tests_log" >&2
+        refuse "a test of the service of $source failed, or the run did not end well (exit" \
+            "$code). All it said: $tests_log. Nothing was put in place"
+    fi
+    if [ -f "$project/Cargo.lock" ]; then
+        git -C "$top" cat-file blob "$tree_now:Cargo.lock" | cmp -s - "$project/Cargo.lock" ||
+            refuse "the tests left another Cargo.lock in the copy than the committed one" \
+                "($project/Cargo.lock). Nothing was put in place"
+    fi
+    service_tests=$(echo "$results" | sed -e 's/^test result: ok\. //' -e 's/; [0-9]* measured.*$//' |
+        tr '\n' '|' | sed -e 's/|$//' -e 's/|/ | /g')
+    say "$account: the service's tests: $service_tests"
+fi
+
 out=$top/out/packages
 mkdir -p "$out" || refuse "could not make $out"
 [ ! -e "$out/$name.psi.part" ] ||
@@ -436,6 +483,8 @@ cp "$packed" "$out/$name.psi.part" || refuse "could not copy the package to $out
         echo "view $view_sum  $view_file (the sha256 of the module, not compressed)"
     [ -z "$page_file" ] ||
         echo "page $page_sum  $page_file (the sha256 of the document, not compressed; $page_count files, compiled at $page_place of psibase's project)"
+    [ -z "$service_tests" ] ||
+        echo "service-tests $service_tests (cargo-psibase test of $pin, on the pin's packages)"
     echo "meta $meta"
 } > "$out/$name.from.part" || refuse "could not write $out/$name.from.part"
 if [ -e "$out/$name.psi" ]; then

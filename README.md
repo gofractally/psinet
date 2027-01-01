@@ -78,7 +78,8 @@ and which `sh tools/test-safe-remove.sh` tries on made-up folders.
 | `tools/fetch.sh` | fetches the files of `psinet.lock` and checks each before it is used |
 | `tools/image.sh` | makes an image of a test chain, and starts a chain from an image |
 | `tools/check-lock.sh` | holds a `Cargo.lock` within others: no outside crate they do not name |
-| `tools/package.sh` | makes an account of psinet's own tree into a package, for a boot: its service and, where it has them, its client plugin, its terminal view and its page |
+| `tools/package.sh` | makes an account of psinet's own tree into a package, for a boot: its service and, where it has them, its client plugin, its terminal view and its page; where the service has tests it runs them first, and a package with a failing test is not put in place |
+| `tools/limit.py` | runs one command with a limit on its time, and ends all it started when the limit is passed (`tools/test-limit.py` tries it) |
 | `tools/set-folder.py` | combines platform, network and tested SDK app packages into one checked index |
 | `tools/prepare-pages.sh` | prepares or reuses the pinned Yarn and PSIO build inputs for Home and Fuel |
 | `tools/page-tree.sh` | makes the tree psinet's pages are compiled in: a copy of the pin with what psibase's page build has first, nothing fetched |
@@ -464,11 +465,14 @@ names the commit it was copied from and lists every change, a line each. Its cli
 (with three calls of psinet's own beside it, below), its terminal view, its store listing,
 its site's settings and its page with the page's tests are brought across from the source the
 same way: `fuel/ui` holds 50 of the 52 files of the source's page. The page is compiled and is
-in the package (see "The pages", below). Two files of the page (a walk that takes a chain and a
-browser, and a paper of a run), the source's older plugin and the service's tests stood in
-psibase (`packages/system/VirtualServer`: `ui/e2e/page.mjs`, `ui/DEMO.md`, `plugin`,
-`service/src/tests`; the last commit that holds them is `ec444a025a`) and are not here yet.
-`fuel/FROM.md` says what bringing each across takes.
+in the package (see "The pages", below). The service's own tests (`fuel/service/src/tests`,
+with the test service `fuel/test-storage`) came across on 1 Jan 2027: `tools/package.sh fuel`
+runs them on test chains of the pin's packages each time it makes the package, and a package
+whose service has a failing test is not put in place. Two files of the page (a walk that
+takes a chain and a browser, and a paper of a run) and the source's older plugin stood in
+psibase (`packages/system/VirtualServer`: `ui/e2e/page.mjs`, `ui/DEMO.md`, `plugin`; the last
+commit that holds them is `ec444a025a`) and are not here yet. `fuel/FROM.md` says what
+bringing each across takes.
 
 It is billed through Transact's two calls, as any billing service is: Transact reads who
 bills from one row (`transact.getBillingService`), calls that account's `startTransaction`

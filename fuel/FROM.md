@@ -513,17 +513,25 @@ A TEST MAY NOT END. Some tests send transactions until what was charged
 has added up to an amount (`commission.rs`, `accrue`); where the service
 does not make the charge the test goes on, and the tester grows (8 GB
 after two minutes, in the run told below). A run needs a limit of time,
-and the tool gives none.
+and the tool gives none: `tools/limit.py` does, and `tools/package.sh`
+runs the tests through it.
 
-NO TOOL OF PSINET RUNS THEM YET. A step that did would need what
-`tools/package.sh fuel` has already (the copy `tools/accounts.sh fuel`
-made, the pin's `cargo-psibase`, `psitestr` and `psibase`) and the pin's
-packages (`out/cache/<pin>/share/psibase`, which `tools/build.sh` makes).
-The run packs `Fuel.psi` anew in its target folder, and with the two
-folders empty that package is without the page and the modules:
-`tools/package.sh` packs at the same place of its own target folder
-before it copies the package out, so the tests are best given a target
-folder of their own.
+`tools/package.sh fuel` RUNS THEM, each time it makes the package (so
+whenever `fuel/` or the pin changed): after it has packed `Fuel.psi` and
+before it puts the package in place. It has what the run needs already
+(the copy `tools/accounts.sh fuel` made, with the page and the modules
+built in it; the pin's `cargo-psibase`, `psitestr` and `psibase`) and
+gives the tester the pin's packages (`out/cache/<pin>/share/psibase`,
+which `tools/build.sh` makes). The tests have a target folder of their
+own (`out/target/<pin>/service-tests`): the run packs `Fuel.psi` anew
+there, and the package put in place is the one packed before, not that
+one. The run has a limit of time (`tools/limit.py`: 1800 s, or
+`PSINET_SERVICE_TESTS_SECONDS`), which ends the tester with the command
+when it is passed. A PACKAGE WHOSE SERVICE HAS A FAILING TEST IS NOT PUT
+IN PLACE, so no build of psinet boots a chain with it; all the run said
+is kept in `out/target/<pin>/service-tests/fuel.log`, and the note beside
+the package (`out/packages/Fuel.from`, the line `service-tests`) says how
+many passed.
 
 ### As run on 1 Jan 2027
 
