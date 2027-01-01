@@ -5,12 +5,14 @@
 // page a person waits for carries neither the queries nor psio's reader.
 import { loadPrepared } from "../../../../../external/psio/js/src/pql-prepared";
 import type { Queries } from "./hooks-live";
+import authServicesQuery from "./queries/accounts/auth-services.graphql";
 import membershipQuery from "./queries/appstore/membership.graphql";
 import appQuery from "./queries/appstore/app.graphql";
 import appsQuery from "./queries/appstore/apps.graphql";
 import categoriesQuery from "./queries/appstore/categories.graphql";
 import featuredQuery from "./queries/appstore/featured.graphql";
 import portraitQuery from "./queries/profiles/portrait.graphql";
+import profileQuery from "./queries/profiles/profile.graphql";
 import providerQuery from "./queries/profiles/provider.graphql";
 import moneyQuery from "./queries/tokens/money.graphql";
 import fuelQuery from "./queries/fuel/fuel.graphql";
@@ -20,9 +22,11 @@ export const PREPARED: Queries = {
     money: loadPrepared(moneyQuery),
     portrait: loadPrepared(portraitQuery),
     provider: loadPrepared(providerQuery),
+    profile: loadPrepared(profileQuery),
     featured: loadPrepared(featuredQuery),
     categories: loadPrepared(categoriesQuery),
     apps: loadPrepared(appsQuery),
     app: loadPrepared(appQuery),
     membership: loadPrepared(membershipQuery),
+    authServices: loadPrepared(authServicesQuery),
 };

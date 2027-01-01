@@ -94,6 +94,9 @@ describe("which apps' plugins the dock's own questions may go to (`dockMayAsk`, 
     it("NO OTHER APP THAT THE STORE DOES NOT LIST, WHATEVER IT IS CALLED: `invite`, `contacts`, `favor` and `www` are refused as any app is, and so is a billing app's name where the chain does not name it", () => {
         for (const app of ["invite", "contacts", "favor", "www", "forum-hub2", "tokens", "vserver", ""]) expect(dockMayAsk(app, unknown), app).toBe(false);
     });
+    it("NO NAME RIDES ALONG WITH `accounts`: a name near it, and the auth services an account may name, are refused as any app is", () => {
+        for (const app of ["account", "accounts2", "auth-sig", "auth-delg", "auth-any", "auth-multi"]) expect(dockMayAsk(app, unknown), app).toBe(false);
+    });
 });
 
 it("limits unsigned branding reads to the network profile and raw content ids", () => {

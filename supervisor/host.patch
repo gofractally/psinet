@@ -6667,18 +6667,18 @@ index 0000000..98fd1c0
 +    };
 +}
 diff --git a/packages/user/Supervisor/ui/src/host/pql.test.ts b/packages/user/Supervisor/ui/src/host/pql.test.ts
-index be8cae5..9ada532 100644
+index b4863ba..c32048d 100644
 --- a/packages/user/Supervisor/ui/src/host/pql.test.ts
 +++ b/packages/user/Supervisor/ui/src/host/pql.test.ts
-@@ -5,6 +5,7 @@
- // rust/psicl/src/pql.rs's tests: pql-fixture.json holds its schemas, and for
- // each text the request THAT host sends and the answer it reads, so this
+@@ -7,6 +7,7 @@
  // host is held to the same bytes and the same JSON.
+ import { readFileSync } from "node:fs";
+ import { resolve } from "node:path";
 +import { frame, unpackAnswer } from "./service-fixture";
  import { afterEach, describe, expect, it, vi } from "vitest";
  
  import { accountName, accountNumber } from "../../../../CommonApi/common/packages/common-lib/src/account-number";
-@@ -441,7 +442,7 @@ describe("a plugin's subscription in GraphQL text (host.ts)", () => {
+@@ -443,7 +444,7 @@ describe("a plugin's subscription in GraphQL text (host.ts)", () => {
      /** A host over the fixture's service, whose event socket keeps what it is sent and is told what arrives. */
      const made = (publishes: "root" | undefined, answers: Case["answeredBy"] = "root") => {
          const { pql, sent } = service(publishes, answers, "alice");
@@ -6687,7 +6687,7 @@ index be8cae5..9ada532 100644
          const sockets: { onopen: ((e: unknown) => void) | null; onmessage: ((e: unknown) => void) | null; sent: any[] }[] = [];
          const arriving: unknown[] = [];
          const host = new ClientHost({
-@@ -476,10 +477,10 @@ describe("a plugin's subscription in GraphQL text (host.ts)", () => {
+@@ -478,10 +479,10 @@ describe("a plugin's subscription in GraphQL text (host.ts)", () => {
              clearTimeout: () => undefined,
              log: () => undefined,
          } as unknown as HostDeps);
@@ -6701,7 +6701,7 @@ index be8cae5..9ada532 100644
              for (let i = 0; i < 50 && sockets.length === 0 && replies.length === 0; ++i) await new Promise((r) => setTimeout(r, 2));
              sockets[0]?.onopen!({});
              return sockets[0]?.sent.filter((m) => m.query).map((m) => m.query);
-@@ -498,10 +499,10 @@ describe("a plugin's subscription in GraphQL text (host.ts)", () => {
+@@ -500,10 +501,10 @@ describe("a plugin's subscription in GraphQL text (host.ts)", () => {
          expect(await h.subscribe(query)).toEqual([{ sub: 1, service: 1n, target: "/pql", body: fromHex(mine.request), contentType: "application/x-pql" }]);
          h.arrives({ type: "result", sub: 1, block: 44, status: 200, body: fromHex(mine.answer) });
          // (An answer says its block and not when that was: with no head known, it has no time.)
@@ -6714,7 +6714,7 @@ index be8cae5..9ada532 100644
      });
      it("an update says its block's time where the host knows it: of the head from the block's own event, and none for a block it was told nothing else of", async () => {
          const h = made(undefined);
-@@ -510,14 +511,14 @@ describe("a plugin's subscription in GraphQL text (host.ts)", () => {
+@@ -512,14 +513,14 @@ describe("a plugin's subscription in GraphQL text (host.ts)", () => {
          // The head is block 44 when block 44's answer comes: the answer's update has the head's time.
          head(44);
          h.arrives({ type: "result", sub: 1, block: 44, status: 200, body: bytes("{}") });
@@ -6732,7 +6732,7 @@ index be8cae5..9ada532 100644
      });
      it("keeps events behind an answer waiting for a tagged account name", async () => {
          const owner = fixture.cases.find((c) => c.text.includes("owner(account:"))!;
-@@ -529,22 +530,22 @@ describe("a plugin's subscription in GraphQL text (host.ts)", () => {
+@@ -531,22 +532,22 @@ describe("a plugin's subscription in GraphQL text (host.ts)", () => {
          h.arrives({ type: "events", sub: 1, block: 45, time: 1766102445, bodies: [new Uint8Array([1, 2])] });
          expect(h.replies).toHaveLength(0);
          await vi.waitFor(() => expect(h.replies).toHaveLength(2));
@@ -6760,7 +6760,7 @@ index be8cae5..9ada532 100644
          expect(h.sent).toEqual(["GET forum/pql-schema"]);
          await h.subscribe(query);
          expect(h.sent).toEqual(["GET forum/pql-schema", "GET forum/pql-schema"]);
-@@ -590,7 +591,7 @@ describe("an app whose subscriptions or reads keep failing (host.ts)", () => {
+@@ -592,7 +593,7 @@ describe("an app whose subscriptions or reads keep failing (host.ts)", () => {
          ]);
      };
      const made = (deps: Partial<HostDeps>) => {
@@ -6769,7 +6769,7 @@ index be8cae5..9ada532 100644
          const timers: { run: () => void; after: number }[] = [];
          const clock = { now: 0 };
          const host = new ClientHost({
-@@ -610,15 +611,15 @@ describe("an app whose subscriptions or reads keep failing (host.ts)", () => {
+@@ -612,15 +613,15 @@ describe("an app whose subscriptions or reads keep failing (host.ts)", () => {
              log: () => undefined,
              ...deps,
          } as unknown as HostDeps);
@@ -6788,7 +6788,7 @@ index be8cae5..9ada532 100644
              if (method !== "error" || keepsUp.left <= 0) return;
              keepsUp.left -= 1;
              call("subscribe");
-@@ -626,7 +627,7 @@ describe("an app whose subscriptions or reads keep failing (host.ts)", () => {
+@@ -628,7 +629,7 @@ describe("an app whose subscriptions or reads keep failing (host.ts)", () => {
          let next = 100;
          const call = (method: string) => {
              const id = ++next;

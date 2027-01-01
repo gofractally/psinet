@@ -84,7 +84,7 @@ network wants its dock to show of its own apps is the network's to hold.
   `supervisor/broker.trees`): the plugin library is the pin's but for
   one line, and psinet's reader for the older table layout is gone,
   because the pin's table store empties that layout when it opens.
-- **The pin now:** `3f0691345a70c0dfea9d2e252b7057494af45a6a` (31 Dec
+- **The pin of 31 Dec, night:** `3f0691345a70c0dfea9d2e252b7057494af45a6a` (31 Dec
   2026, night): psibase's sixteenth set, the one by which an account's
   owner can be changed (the accounts service and the service library
   changed; no contract of the plugin library moved). Between
@@ -100,6 +100,36 @@ network wants its dock to show of its own apps is the network's to hold.
   pin (`sites.patch`, `host.patch`; `supervisor/upstream.trees` names
   the trees); `broker.patch` is the same bytes, because nothing it
   applies to changed.
+- **The pin now:** `0f5315366fc7b22b6aaced275c73e9e60f050105` (1 Jan
+  2027): psibase with its http service mended (a service's query schema
+  is read by the node's own request, and a failed read is not kept), and
+  with a dock that reads an account's auth service through the Accounts
+  client plugin and shows the signed-in person's own picture and display
+  name. Between `3f0691345a` and it `packages/user/Home` differs in 22
+  files (`git -C psibase diff --stat 3f0691345a 0f5315366f --
+  packages/user/Home`). Six are the pin's bytes here, because psinet had
+  not changed them (`ui/e2e/roles-x.mjs`, `ui/src/add-field.ts`,
+  `roles-hooks.ts`, `watch.ts` and the two tests). Four are new files of
+  the pin (`ui/src/own-picture.ts`, its test, and the two query texts
+  `queries/accounts/auth-services.graphql` and
+  `queries/profiles/profile.graphql`). Three were joined with no line in
+  conflict (`ui/pql-prepared.vite.ts`, `ui/src/dock.css`,
+  `hooks-dummy.test.ts`). Nine were joined by hand, each where psinet and
+  the pin had both added to one list: `ui/package.json` (the schemas the
+  build waits for: psinet's Tokens and Fuel, the pin's Accounts),
+  `ui/src/asks.ts` and its test (psinet's dock already asked Accounts,
+  for pictures; the app is named once, and the list says both uses),
+  `hooks.ts`, `hooks-dummy.ts`, `hooks-live.ts`, `prepared.ts` (psinet's
+  hooks and queries beside the pin's two new ones), `hooks-live.test.ts`
+  (psinet's tests of the figures beside the pin's of the profile and the
+  auth services; the pin's count of what the dock does with Accounts is,
+  here, one live query and two calls) and `main.ts` (section 4, below).
+  CommonApi does not differ. Supervisor changed in nine files; one of the
+  three Supervisor patches was made again on this pin (`host.patch`;
+  `supervisor/upstream.trees` names the trees); `sites.patch` and
+  `broker.patch` are the same bytes. The Accounts client plugin changed
+  too, and psinet's changes to it were joined to it in the accounts
+  repository (`formula.toml`, `[[client]]`, `since`).
 - **Not copied:** nothing of that folder.
 - **psinet's own file here:** this one.
 - **Why here:** psibase gives the base's dock, and a network may put its
@@ -240,6 +270,17 @@ account’s own versioned Profiles path is accepted. A separate photo image
 sits on the blank metal disc, centred at the diameter Accounts supplies
 in hundredths of a percent. A failed photo falls back to the robot.
 Tokens uses the same ring for an issuer’s registered artwork.
+
+Since the pin of 1 Jan 2027 the base's dock also draws the signed-in
+person's picture: their profile's picture in place of the letter
+(`ui/src/own-picture.ts`, `mark`) and their display name at the head of
+the account menu (`head`). Psinet's dock already draws that person's
+photo, in the account's ring, so it takes the display name and not the
+picture: `ui/src/main.ts` here has no `myMark`, and the bar's button and
+the menu's head draw the ring as before. For the signed-in account two
+live queries of Profiles are open: the base's `profile(account)`, for the
+name, and psinet's `me` (`queries/profiles/portrait.graphql`), for the
+photo's path.
 
 ### 5. Account menu: Sign out stays in sight
 

@@ -34,13 +34,27 @@ is and what bringing it across takes.
   copy told below is the source of that pin as much as of the commit its
   own section names. Run again at that pin: the three lock checks, the
   plugin's 46 tests and the view's 19.
-- **The pin now:** `3f0691345a70c0dfea9d2e252b7057494af45a6a` (31 Dec
-  2026, night): psibase's sixteenth set, the one by which an account's
+- **The pin after that:** `3f0691345a70c0dfea9d2e252b7057494af45a6a` (31
+  Dec 2026, night): psibase's sixteenth set, the one by which an account's
   owner can be changed. Between `2e8418d0f8` and it
   `packages/system/VirtualServer` does not differ in any file, and the
   library's billing records (`rust/psibase/src/services/virtual_server.rs`)
-  do not differ either. So nothing was brought across for this move, and
-  every copy told below is the source of this pin as much as of the
+  do not differ either. So nothing was brought across for that move.
+- **The pin now:** `0f5315366fc7b22b6aaced275c73e9e60f050105` (1 Jan
+  2027): psibase with its http service mended (a service's query schema
+  is read by the node's own request and a failed read is not kept) and
+  with a hash as a type that has its own text form. Between `3f0691345a`
+  and it `packages/system/VirtualServer` does not differ in any file, and
+  the library's billing records
+  (`rust/psibase/src/services/virtual_server.rs`) do not differ either
+  (`git -C psibase diff --stat 3f0691345a 0f5315366f --
+  packages/system/VirtualServer
+  rust/psibase/src/services/virtual_server.rs` prints nothing). Of the
+  crates the copies link, `rust/psibase` changed in twenty source files
+  (the hash type and what names it); `rust/psibase_client_plugin`,
+  `rust/psibase_service`, `rust/psibase_macros`, `rust/cargo-psibase` and
+  `external` do not differ. So nothing was brought across for this move,
+  and every copy told below is the source of this pin as much as of the
   commit its own section names.
 - **The pin of 31 Dec, evening:** `2e8418d0f8bdb51256d812856be14fe6941314d1` (31 Dec
   2026, evening), the commit psibase's head takes next.
@@ -196,7 +210,8 @@ writes is fuel's to say.
 
 - **Copied from:** lines 811 to 1546 of
   `rust/psibase/src/services/virtual_server.rs` of psibase at the pin
-  `3f0691345a70c0dfea9d2e252b7057494af45a6a`. To compare, from the top of
+  `3f0691345a70c0dfea9d2e252b7057494af45a6a` (the file is the same bytes
+  at the pin now, `0f5315366f`). To compare, from the top of
   psinet, with `psibase/` at that pin:
 
       diff <(sed -n '811,1546p' psibase/rust/psibase/src/services/virtual_server.rs) \
@@ -299,7 +314,7 @@ copied, and `Only in` the copy for `src/setup.rs` and `tests/top_up.rs`.
 
 ### Every change in the copied files
 
-Line numbers are the source's (psibase's file) at the pin now, `3f0691345a` (the same numbers as at `2e8418d0f8` and at `63bfd99c43`: the folder does not differ from the one, and from the other in one line that was changed in place).
+Line numbers are the source's (psibase's file) at the pin now, `0f5315366f` (the same numbers as at `3f0691345a`, at `2e8418d0f8` and at `63bfd99c43`: the folder does not differ from the first two, and from the third in one line that was changed in place).
 
 | file | lines | change | why |
 |---|---|---|---|
