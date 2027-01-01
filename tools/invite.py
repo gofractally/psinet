@@ -23,7 +23,7 @@ SCRIPTS = ("postinstall.json", "postboot.json")
 def inputs():
     """The receipts track the Git tree and pin separately from build logic."""
     h = hashlib.sha256()
-    for p in [Path(__file__), *sorted(HERE.glob("invite-*.sh")), HERE/"invite-client-check.mjs"]:
+    for p in [Path(__file__), *sorted(HERE.glob("invite-*.sh")), HERE/"invite-client-check.mjs", HERE/"page-member.py"]:
         h.update(p.read_bytes())
     return h.hexdigest()
 

@@ -106,7 +106,10 @@ new = "accounts"
 flags = "isPrivileged"
 bills = "yes"
 package = "Fuel"
-page = "packages/system/VirtualServer/ui"
+# The place the page takes in psibase's yarn project while it is compiled
+# (tools/page-member.py): a folder of psinet's own naming, which the pin does
+# not hold. No folder of psibase's billing service is built from.
+page = "packages/system/Fuel/ui"
 
 # The public landing page is a static Files site on the reserved www
 # account. Only Psinet selects it as the front page at the end of boot.

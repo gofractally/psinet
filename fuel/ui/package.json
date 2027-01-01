@@ -1,5 +1,5 @@
 {
-    "name": "@psibase/vserver-ui",
+    "name": "@psinet/fuel-ui",
     "private": true,
     "version": "0.0.0",
     "scripts": {

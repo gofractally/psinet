@@ -54,29 +54,33 @@
 # then holds site/<account>/cli/cli.wasm.br.
 #
 # THE PAGE. Where the folder holds one (<source>/ui/package.json), it is
-# compiled and packed as the account's site, beside the modules. A page of
-# psibase is a member of psibase's one yarn project (its files reach the
-# project's settings three folders up, the project's lock names it by its
-# folder), so it is compiled IN THE PLACE OF ITS SOURCE inside the page
+# compiled and packed as the account's site, beside the modules. The page
+# is compiled as a member of psibase's one yarn project (its files reach
+# the project's settings three folders up), AT A PLACE OF PSINET'S OWN: the
+# formula names it, `page = "packages/<group>/<Name>/ui"`, a folder the
+# pin's project does not hold, and the page has a name of its own in the
+# project. tools/page-member.py does it, in a private copy of the page
 # tree (out/pages/<pin>/, which tools/page-tree.sh makes: a copy of the pin
-# with the project's packages, nothing fetched). The formula names the
-# place: `page = "<the folder of psibase the page was copied from>"`. What
-# stands at that place is moved aside (out/pages.before/<pin>/, never
-# removed) and the copy's ui/ is put there; where the page has queries
+# with the project's packages, nothing fetched): the copy's ui/ is put at
+# the place and added to the project with the network off, and the rest of
+# the project's lock must stay the pin's, byte for byte. Nothing of the
+# page is psibase's to keep: no folder of the pin is the page's place, and
+# no line of the pin's lock names it. Where the page has queries
 # (ui/src/queries) they are prepared against the account's own client
 # plugin's schema (<source>/client-plugin/schema.bin) by the pin's
 # packages/prepare-page-queries.mjs, into ui/src/generated; then the
-# page's own `yarn build` runs there, WITH THE NETWORK OFF FOR YARN
-# (YARN_ENABLE_NETWORK=0): a build that would fetch stops instead. What it
-# leaves (dist/) is put in the copy the package is made in, where the
+# page's own `yarn build` and its own tests (`yarn test`) run there, WITH
+# THE NETWORK OFF FOR YARN (YARN_ENABLE_NETWORK=0): a build that would
+# fetch stops instead, and a page with a failing test is not packed. What
+# the build leaves (dist/) is put in the copy the package is made in, where the
 # service crate's `data` line takes it from (`{ src = "../ui/dist", dst =
-# "/" }`). REFUSED: a page whose name in the yarn project is not the name
-# the pin's page has at that place; a built page with no index.html or no
-# _immutable.txt; a built page that holds the name of the home folder, of
-# psinet's folder, of the copy or of the page tree; and a package that
-# does not hold the page's document and every file its _immutable.txt
-# names. Node must be the version psibase's pages are built with (22),
-# first on PATH for the command that builds.
+# "/" }`). REFUSED: a page that needs a package the pin's project does not
+# already hold; a built page with no index.html or no _immutable.txt; a
+# built page that holds the name of the home folder, of psinet's folder,
+# of the copy or of a page tree; and a package that does not hold the
+# page's document and every file its _immutable.txt names. Node must be
+# the version psibase's pages are built with (22), first on PATH for the
+# command that builds.
 #
 # NO NAME OF THIS MACHINE'S FOLDERS IN THE MODULE. A compiler writes the
 # full path of a source file into what it builds (for the message of a
@@ -307,83 +311,65 @@ page_sum=
 page_count=
 if [ -f "$project/ui/package.json" ]; then
     case $page_place in
-        -) refuse "$source holds a page (ui/) and formula.toml names no folder of psibase it" \
-            "is compiled in the place of (page = \"packages/...\" in the table of $account)" ;;
-        /* | *..* | *[!A-Za-z0-9/_-]*)
-            refuse "formula.toml: '$page_place' is not a folder of psibase" ;;
+        -) refuse "$source holds a page (ui/) and formula.toml names no place for it in" \
+            "psibase's yarn project (page = \"packages/<group>/<Name>/ui\" in the table of" \
+            "$account)" ;;
     esac
-    [ -f "$src/$page_place/package.json" ] ||
-        refuse "the pin holds no page at $page_place (no package.json there)"
-    page_name() { sed -n 's/^ *"name": *"\([^"]*\)",*$/\1/p' "$1" | head -n 1; }
-    [ -n "$(page_name "$project/ui/package.json")" ] &&
-        [ "$(page_name "$project/ui/package.json")" = "$(page_name "$src/$page_place/package.json")" ] ||
-        refuse "$source/ui/package.json names the page '$(page_name "$project/ui/package.json")';" \
-            "psibase's yarn project knows the page at $page_place as" \
-            "'$(page_name "$src/$page_place/package.json")', and its lock names that one"
-    tree=$top/out/pages/$pin
     sh "$here/page-tree.sh" check > /dev/null 2>&1 ||
         refuse "there is no page tree of the pin that holds (sh tools/page-tree.sh check says" \
             "what is wrong). First: sh tools/page-tree.sh --yarn-from <tree> --psio-js-from <folder>"
-    place=$tree/$page_place
     stamp=$(date +%Y%m%d-%H%M%S).$$
-    aside=$top/out/pages.before/$pin
-    mkdir -p "$aside" "$top/out/packages.before" || refuse "could not make $aside"
+    mkdir -p "$top/out/packages.before" || refuse "could not make $top/out/packages.before"
     if [ -e "$project/ui/dist" ]; then
         # Moved aside, never removed: what an earlier run built is not taken
         # for what this run builds.
         mv "$project/ui/dist" "$top/out/packages.before/$name.ui-dist.$stamp" ||
             refuse "could not move the page an earlier run left ($project/ui/dist) aside"
     fi
-    [ ! -e "$place" ] || mv "$place" "$aside/$account-ui.$stamp" ||
-        refuse "could not move what stands at $place aside"
-    cp -R "$project/ui" "$place" || refuse "could not put $source/ui at $place"
     prepare=
-    if [ -d "$place/src/queries" ]; then
+    if [ -d "$project/ui/src/queries" ]; then
         [ -f "$project/client-plugin/schema.bin" ] ||
             refuse "$source/ui holds queries (src/queries) and $source/client-plugin holds no" \
                 "schema.bin to prepare them against"
         prepare=yes
     fi
-    say "$account: building the page ($source/ui) in the place of $page_place of the page" \
-        "tree, the network off for yarn${run:+ (through '$run')}"
-    (cd "$place" && export YARN_ENABLE_NETWORK=0 YARN_ENABLE_TELEMETRY=0 && $run sh -c '
+    say "$account: building the page ($source/ui) at $page_place of a private copy of the" \
+        "page tree, the network off for yarn${run:+ (through '$run')}"
+    python3 -I "$here/page-member.py" "$project/ui" "$page_place" "$project/ui/dist" \
+        --needs index.html --needs _immutable.txt -- $run sh -c '
         set -e
-        if [ -n "$5" ]; then
-            set -- "$@" --schema "$2/schema.bin"
-            [ ! -f "$2/schema.graphql" ] || set -- "$@" --sdl "$2/schema.graphql"
-            tree=$1 place=$3 stamp=$4
-            shift 5
-            node "$tree/packages/prepare-page-queries.mjs" \
-                --tool "$tree/.psinet/psio-js/tools/pql-prepare.mjs" "$@" \
-                --queries "$place/src/queries" --out "$place/src/generated" --stamp "$stamp"
+        if [ -n "$2" ]; then
+            set -- "$@" --schema "$1/schema.bin"
+            [ ! -f "$1/schema.graphql" ] || set -- "$@" --sdl "$1/schema.graphql"
+            shift 2
+            node "$PAGE_TREE/packages/prepare-page-queries.mjs" \
+                --tool "$PAGE_TREE/.psinet/psio-js/tools/pql-prepare.mjs" "$@" \
+                --queries "$PWD/src/queries" --out "$PWD/src/generated" \
+                --stamp "$PAGE_TREE/.psinet/page.queries.stamp"
         fi
         yarn build
-    ' sh "$tree" "$project/client-plugin" "$place" "$tree/.psinet/$account.queries.stamp" "$prepare") ||
-        refuse "the page of $source was not built. What the build said is above"
-    [ -f "$place/dist/index.html" ] && [ -f "$place/dist/_immutable.txt" ] ||
-        refuse "the page's build ended well and $place/dist holds no index.html, or no" \
-            "_immutable.txt"
+        yarn test
+    ' sh "$project/client-plugin" "$prepare" ||
+        refuse "the page of $source was not built, or a test of it failed. What was said is above"
     # No name of a folder of this machine in the built page: each is looked
     # for as bytes, with the / that follows it in a path.
     for pair in "the home folder=${HOME:-}" "psinet's folder=$top" "the copy=$staged" \
-        "the page tree=$tree"; do
+        "a page tree=$top/out/pages"; do
         real=${pair#*=}
         case $real in
             "" | /) continue ;;
         esac
-        places=$(LC_ALL=C grep -r -a -o -F -e "$real/" "$place/dist" | wc -l | tr -d ' ')
+        places=$(LC_ALL=C grep -r -a -o -F -e "$real/" "$project/ui/dist" | wc -l | tr -d ' ')
         [ "$places" = 0 ] ||
             refuse "the page that was built holds, in $places places, the name of" \
                 "${pair%%=*} on this machine: a page is sent to everybody who opens it." \
                 "Nothing was packed"
     done
-    cp -R "$place/dist" "$project/ui/dist" ||
-        refuse "could not put the built page in the copy ($project/ui/dist)"
-    page_count=$(find "$place/dist" -type f | wc -l | tr -d ' ')
-    page_sum=$(sum "$place/dist/index.html")
+    page_count=$(find "$project/ui/dist" -type f | wc -l | tr -d ' ')
+    page_sum=$(sum "$project/ui/dist/index.html")
     page_file=site/$account/index.html
     say "$account: the page is $page_count files; index.html sha256 $page_sum; it holds no" \
-        "name of this machine's folders (the home folder, psinet's folder, the copy, the" \
+        "name of this machine's folders (the home folder, psinet's folder, the copy, a" \
         "page tree)"
 fi
 
@@ -424,7 +410,7 @@ if [ -n "$page_file" ]; then
         [ -z "$one" ] || holds "site/$account/$one" ||
             refuse "the package that was made does not hold site/$account/$one, which the" \
                 "page's _immutable.txt names. Nothing was put in place"
-    done < "$place/dist/_immutable.txt"
+    done < "$project/ui/dist/_immutable.txt"
 fi
 
 out=$top/out/packages
@@ -447,7 +433,7 @@ cp "$packed" "$out/$name.psi.part" || refuse "could not copy the package to $out
     [ -z "$view_file" ] ||
         echo "view $view_sum  $view_file (the sha256 of the module, not compressed)"
     [ -z "$page_file" ] ||
-        echo "page $page_sum  $page_file (the sha256 of the document, not compressed; $page_count files, compiled in the place of $page_place)"
+        echo "page $page_sum  $page_file (the sha256 of the document, not compressed; $page_count files, compiled at $page_place of psibase's project)"
     echo "meta $meta"
 } > "$out/$name.from.part" || refuse "could not write $out/$name.from.part"
 if [ -e "$out/$name.psi" ]; then

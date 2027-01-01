@@ -630,18 +630,23 @@ so, and removes nothing. Tried on the pin's own pages, unchanged, compiled in th
 billing page came to 6 files and the dock to 24, each the bytes the base's packages
 `VirtualServer` and `Home` hold for it.
 
-**`fuel`'s page.** `tools/package.sh fuel` puts the committed `fuel/ui` in the place the
-formula's key `page` names (`packages/system/VirtualServer/ui`; the folder that stood there is
-moved aside to `out/pages.before/`), refuses unless the page's name in the yarn project is the
-pin's for that place, prepares the page's queries against the schema of `fuel`'s own client
-plugin, and runs `yarn build` with the network off, through `PSINET_RUN`. It refuses a page
+**`fuel`'s page.** `tools/package.sh fuel` compiles the committed `fuel/ui` at the place the
+formula's key `page` names (`packages/system/Fuel/ui`): a folder of Psinet's own naming in
+Psibase's yarn project, which the pin does not hold. `tools/page-member.py` does it in a private
+copy of the page tree: the page is added to the project under its own name with the network
+off, and the rest of the project's lock must stay the pin's, byte for byte, so a page that
+needs a package the pin's project does not hold is refused. (Invite's page is compiled by the
+same tool.) Then the page's queries are prepared against the schema of `fuel`'s own client
+plugin, and `yarn build` and the page's own tests run, through `PSINET_RUN`. It refuses a page
 that holds a folder of the machine by name, and a package that lacks `index.html`,
-`_immutable.txt` or a file that list names. The package came to 975544 bytes, twice, at two
-commits (one sha256): 18 members, the page being `site/fuel/index.html`, `_immutable.txt` and
-four files under `assets/`, laid out as the base's package holds its page. The six built files
-hold the bytes `vserver` nowhere (a search of each, in any case of letters) and no folder of
-the machine. The page's tests (65, in 4 files) ran in the same tree, and went red on a planted
-fault: `fuel/FROM.md`, "Its tests".
+`_immutable.txt` or a file that list names. No folder of Psibase's billing service is built
+from: until 31 Dec 2026 the page was compiled in the place of that service's own page, and it
+came out the same six files at its own place. On 28 Dec 2026 the package came to 975544 bytes,
+twice, at two commits (one sha256): 18 members, the page being `site/fuel/index.html`,
+`_immutable.txt` and four files under `assets/`, laid out as the base's package holds its
+page. The six built files hold the bytes `vserver` nowhere (a search of each, in any case of
+letters) and no folder of the machine. The page's tests (65, in 4 files) run with every build
+of the page, and went red on a planted fault: `fuel/FROM.md`, "Its tests".
 
 **Store listing.** The Fuel package lists itself with `appstore.listIfReady`.
 `tools/test-fuel-package.py` checks the actions, listing files, modules and page.

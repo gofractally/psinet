@@ -469,14 +469,15 @@ own tests ("Its tests", below).
 
 | files | what they are |
 |---|---|
-| `index.html`, `src/components/get.tsx`, `src/lib/auto-fill.ts` | the source's, each with one line changed (below) |
-| the other 40: `package.json`, `eslint.config.mjs`, `vite.config.mts`, the three `tsconfig` files; in `src`: `main.tsx`, `app.tsx`, `page.css`, `charts.css`, `vite-env.d.ts`, `components/` (3 more), `hooks/` (2), `lib/` (4 more), `queries/` (10), `fixtures/` (10) | the source's, byte for byte |
+| `index.html`, `package.json`, `src/components/get.tsx`, `src/lib/auto-fill.ts` | the source's, each with one line changed (below) |
+| the other 39: `eslint.config.mjs`, `vite.config.mts`, the three `tsconfig` files; in `src`: `main.tsx`, `app.tsx`, `page.css`, `charts.css`, `vite-env.d.ts`, `components/` (3 more), `hooks/` (2), `lib/` (4 more), `queries/` (10), `fixtures/` (10) | the source's, byte for byte |
 | the tests: `src/lib/live.test.ts`, `src/live-page.test.tsx`, and `src/test/fake-plugin.ts`, which serves them | the source's, with the lines below |
 | the tests: `src/app.test.tsx`, `src/lib/words.test.ts`, and what serves them: `src/test/fake-queries.ts`, `vitest.config.mts` | the source's, byte for byte |
 
 | file | line | change | why |
 |---|---|---|---|
 | `index.html` | 3 | comment: `at vserver.<network>` is `at fuel.<network>` | the account's name |
+| `package.json` | 2 | the page's name in psibase's yarn project: `@psinet/fuel-ui` where the source's is `@psibase/vserver-ui` | the page is compiled as a member of that project under a name and at a place of psinet's own (`packages/system/Fuel/ui`; `formula.toml`, `page`), so that no folder of psibase's billing service and no line of the pin's lock is the page's ("How the page is built", 5) |
 | `src/components/get.tsx` | 32 | comment: in the dock `/@vserver/#get` is `/@fuel/#get` | the account's name |
 | `src/lib/auto-fill.ts` | 69 | the auto-fill setting is opened with `app: "fuel"` where the source's says `app: "vserver"` | the app a setting on the device is kept and sealed under is the page's own account |
 | `src/lib/live.test.ts` | 33 | the played plugin's state says `service: "fuel"` where the source's says `service: "vserver"` | the account's name |
@@ -487,17 +488,12 @@ Nothing else differs.
 
 **Left as the source has it:**
 
-- `package.json` 2: the page's name in psibase's yarn project
-  (`@psibase/vserver-ui`). It is that project's name for the folder, which
-  the project's lock names too, and not the account's. The page is
-  compiled as that member of the project, in the place of the source's
-  page, so the name is not turned; `tools/package.sh` refuses a page of
-  another name.
 - Five files name that project's folders by path, three levels up:
   `package.json` (its build script), `vite.config.mts`,
   `tsconfig.app.json`, `tsconfig.node.json`, `eslint.config.mjs`. The
-  paths are right where the folder lies as the source's does, which is
-  where it is compiled, and not from `fuel/ui`.
+  paths are right where the folder lies three levels deep in that
+  project, which is where it is compiled (`packages/system/Fuel/ui`),
+  and not from `fuel/ui`.
 - `src/app.tsx` 2: a comment names the paper of psibase's design book that
   draws the page (`services/virtual-server-ui.md`).
 
@@ -516,13 +512,16 @@ live answers (`src/live-page.test.tsx`, 5), and what each press becomes as
 a call of the plugin (`src/app.test.tsx`, 51). The plugin is played
 (`src/test/fake-plugin.ts`): no browser, no node, no chain.
 
-They are run where the page is compiled: in the page tree
-(`tools/page-tree.sh`), with `fuel/ui` in the place of the pin's
-`packages/system/VirtualServer/ui`, the page's queries prepared into
+They are run where the page is compiled, by the tool that compiles it:
+`tools/package.sh fuel` runs the page's own `yarn test` after its
+`yarn build`, in the private copy of the page tree
+(`tools/page-member.py`), the page's queries prepared into
 `src/generated` against `fuel/client-plugin/schema.bin`
 (`packages/prepare-page-queries.mjs` of the pin, with PSIO's compiler of
-the tree), then the page's own `yarn test`, the network off for yarn
-(`YARN_ENABLE_NETWORK=0`). Run so on 28 Dec 2026: 65 passed. And seen to
+the tree), the network off for yarn (`YARN_ENABLE_NETWORK=0`). A page
+with a failing test is not packed. Run so on 31 Dec 2026, at the page's
+own place: 65 passed. Run by hand on 28 Dec 2026, then in the place of
+the pin's own page: 65 passed, and seen to
 fail: with one word of the page changed (`src/lib/words.ts` 16, `GB`
 written `GiB`) 3 tests failed, one of `src/lib/words.test.ts` and two of
 `src/app.test.tsx` (`expected '8.8 GiB' to be '8.8 GB'`); with the word
@@ -556,9 +555,17 @@ INSTALLED:
    `fuel/client-plugin/schema.bin` and `schema.graphql`.
 5. `yarn build` in the page's folder (116, 140-144): `tsc -b --noEmit`, the
    lint and `vite build`, which leave `ui/dist`. HERE: `tools/package.sh`
-   runs it, with the network off for yarn, IN THE PLACE of the source's
-   page inside the page tree (`formula.toml`, `page`): there the five
-   files' paths hold and the project's lock names the page.
+   runs it, with the network off for yarn, AT A PLACE OF PSINET'S OWN in
+   a private copy of the page tree (`formula.toml`, `page`:
+   `packages/system/Fuel/ui`; `tools/page-member.py`). The place is three
+   folders deep, so the five files' paths hold. The pin's project does
+   not list it: the page is added as a member under its own name with
+   the network off, and the rest of the project's lock must come out
+   byte for byte the pin's, so a page that needs a package the pin's
+   project does not already hold is refused. Until 31 Dec 2026 the page
+   was compiled in the place of the source's own page
+   (`packages/system/VirtualServer/ui`), under the source's name; no
+   folder of psibase's billing service is built from now.
 6. The source's line `{ src = "../ui/dist", dst = "/" }` in the `data` of
    `service/Cargo.toml`. HERE: the same line; `tools/package.sh` puts what
    the build left in the copy it packs in.
@@ -578,6 +585,12 @@ letters), and no folder of the machine that built it (`tools/package.sh`
 refuses one). `Fuel.psi` then holds 18 members: the 6 of the page beside
 the service's three, the two modules, `_csp`, the listing's three, the
 description and the two scripts.
+
+**As run on 31 Dec 2026, at the page's own place**
+(`packages/system/Fuel/ui`, the yarn project of pin 3f0691345a): 6 files
+again, each under the name the package before carried for it (a file is
+named by its content), so the page did not change with its place. The
+bytes `vserver` are in none of them.
 
 ## What stands in the source and is not here yet
 
