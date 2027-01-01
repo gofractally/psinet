@@ -51,7 +51,10 @@ with tempfile.TemporaryDirectory(dir=pages.parent, prefix="invite-page-") as tmp
     if "pageCall(" not in (tree / broker).read_text():
         subprocess.run(["git", "apply", "--no-index", "--whitespace=error",
                         "--include=" + str(broker), top / "supervisor/host.patch"],
-                       cwd=tree, check=True)
+                       cwd=tree, check=True,
+                       env=dict(os.environ, GIT_CEILING_DIRECTORIES=str(tree.parent)))
+        if "pageCall(" not in (tree / broker).read_text():
+            sys.exit("invite-page: the staged broker lacks the typed page call")
     place = "packages/user/Invite/ui"
     ui = tree / place
     # Ignore any former platform copy, including its generated dist files.
