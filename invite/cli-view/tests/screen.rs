@@ -266,6 +266,7 @@ fn quote(deposit: &str, deposit_units: &str) -> api::Quote {
         precision: 4,
         cost: "1.0224".into(),
         cost_units: "10224".into(),
+        minimum_units: "0".into(),
         deposit: deposit.into(),
         deposit_units: deposit_units.into(),
     }

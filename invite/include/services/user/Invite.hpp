@@ -39,13 +39,21 @@ namespace UserService
       class Invite : public psibase::Service
       {
         public:
-         using Tables = psibase::ServiceTables<InviteTable, InitTable, GiftTable>;
+         using Tables = psibase::ServiceTables<InviteTable, InitTable, GiftTable, RedemptionTable>;
 
          static constexpr auto service = SystemService::Accounts::inviteService;
 
          Invite(psio::shared_pssz<psibase::Action> action);
 
          void init();
+
+         // Only a numbered child may select Invite for authentication.
+         // It cannot act as its parent or sign into a gateway.
+         void canAuthUserSys(psibase::AccountNumber user);
+         bool checkAuthSys(uint32_t flags, psibase::AccountNumber sender,
+                           psibase::ServiceMethod action, std::vector<psibase::Claim> claims,
+                           std::optional<psibase::AccountNumber> signedIn);
+         psibase::AccountNumber redemption(uint32_t id);
 
          /// The escrow type, of this service's own, of an inviter's deposit:
          /// `invite.<inviter>.<kindDeposit>` in the token resources are billed in
@@ -198,6 +206,12 @@ namespace UserService
 
          /// Redeem an invite for a hashed primary account. Its full spelling
          /// travels to Accounts. The credential and recovery rules are unchanged.
+         /// Pay out of this invitation's spendable gift, never out of fuel.
+         /// The holder signs the most they are willing to spend.
+         void joinNamed(uint64_t maximum, std::string name,
+                        SystemService::AuthSig::KeySpec owner,
+                        SystemService::AuthSig::KeySpec active);
+
          void newNamed(std::string                     name,
                        SystemService::AuthSig::KeySpec owner,
                        SystemService::AuthSig::KeySpec active);
@@ -268,12 +282,15 @@ namespace UserService
          void redeem(psibase::AccountNumber          account,
                      std::optional<std::string>      spelling,
                      SystemService::AuthSig::KeySpec owner,
-                     SystemService::AuthSig::KeySpec active);
+                     SystemService::AuthSig::KeySpec active, uint64_t maximum = 0);
       };
 
       // clang-format off
       PSIO_REFLECT(Invite,
          method(init),
+         method(canAuthUserSys, user),
+         method(checkAuthSys, flags, sender, action, claims, signedIn),
+         method(redemption, id),
          method(openDeposits),
          method(getInvCost, numAccounts),
          method(createInvite, inviteId, payload, numAccounts, useHooks, resources),
@@ -282,6 +299,7 @@ namespace UserService
          method(getGiftCost),
          method(createAccount, account, accountKey),
          method(newAccount, account, owner, active),
+         method(joinNamed, maximum, attr(name, utf8), owner, active),
          method(newNamed, attr(name, utf8), owner, active),
          method(accept, inviteId),
          method(delInvite, inviteId),

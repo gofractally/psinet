@@ -864,7 +864,7 @@
             (the stories, the permission example) are landing.ts, and it
             asks the network nothing about the person. The parts marked data-when ("out": a visitor's "Log in" and
             "Sign up"; "in": the account's mark and "Open Home"), the links
-            marked data-sign-in and the section #featured-apps are this
+            marked data-sign-in or data-sign-up and the section #featured-apps are this
             page's own, and the names lp-nav and lp-hero are what the tests
             find the bar and the hero by; the rest is the design as it was
             given.
@@ -893,7 +893,7 @@
               <div class="wrap nav-inner">
                 <a class="brand" href="#top"><img class="network-mark" src="/psinet.png" alt="" /><span class="network-title" data-wordmark="__WORDMARK__">__NETWORK_TITLE__</span></a>
                 <div class="nav-links"><a href="#story">Why __NETWORK_TITLE__</a><a href="#signing-solution">Signing</a><a href="#comparison">Competitors</a><a href="#platform">How it works</a></div>
-                <div class="nav-account" data-when="out"><a class="nav-login" data-sign-in href="/">Log in</a><a class="nav-cta" data-sign-in href="/">Sign up</a></div>
+                <div class="nav-account" data-when="out"><a class="nav-login" data-sign-in href="/">Log in</a><a class="nav-cta" data-sign-up href="/">Sign up</a></div>
                 <div class="nav-account" data-when="in"><span class="nav-avatar" data-avatar role="img"></span><a class="nav-cta" data-open-home href="/" target="_top">Open Home</a></div>
               </div>
             </nav>
@@ -963,7 +963,7 @@
                     <h2>The whole app.<br><span class="grad">On every node.</span></h2>
                     <p class="hero-lede">Publish what people see, what your app does, and the data it shares together. Participating nodes can serve the same app from their own domains, with one shared user base.</p>
                     <div class="hero-actions"><a class="button primary" href="#signing-solution">See how accounts stay safe</a><a class="button" href="#platform">Explore the platform</a></div>
-                    <div class="hero-actions account-actions"><a class="button account" data-when="out" data-sign-in href="/">Create your account</a><a class="button" data-when="out" data-sign-in href="/">Sign in</a><a class="button account" data-when="in" data-open-home href="/" target="_top">Open Home</a></div>
+                    <div class="hero-actions account-actions"><a class="button account" data-when="out" data-sign-up href="/">Create your account</a><a class="button" data-when="out" data-sign-in href="/">Sign in</a><a class="button account" data-when="in" data-open-home href="/" target="_top">Open Home</a></div>
                     <div class="hero-proof"><span><i></i>One app, many providers</span><span><i></i>One shared experience</span><span><i></i>Built with WebAssembly</span></div>
                   </div>
                   <div class="hero-art" aria-label="One complete app served by multiple participating nodes" role="img">
@@ -1116,7 +1116,7 @@
                 </div>
               </section>
 
-              <section class="closing"><div class="wrap reveal"><h2>Apps that belong to the people who use them.</h2><p>Publish a complete app. Let users find it, use it, and help keep it alive.</p><a class="button primary" href="https://github.com/gofractally/psibase" target="_blank" rel="noopener noreferrer">Explore Psibase code</a><div class="account-actions"><a class="button account" data-when="out" data-sign-in href="/">Create your account</a><a class="button" data-when="out" data-sign-in href="/">Sign in</a><a class="button account" data-when="in" data-open-home href="/" target="_top">Open Home</a></div></div></section>
+              <section class="closing"><div class="wrap reveal"><h2>Apps that belong to the people who use them.</h2><p>Publish a complete app. Let users find it, use it, and help keep it alive.</p><a class="button primary" href="https://github.com/gofractally/psibase" target="_blank" rel="noopener noreferrer">Explore Psibase code</a><div class="account-actions"><a class="button account" data-when="out" data-sign-up href="/">Create your account</a><a class="button" data-when="out" data-sign-in href="/">Sign in</a><a class="button account" data-when="in" data-open-home href="/" target="_top">Open Home</a></div></div></section>
             </main>
             <footer class="wrap"><span>__NETWORK_TITLE__ · A complete app on the network</span><span>Independent concept preview based on the Psibase www homepage.</span></footer>
         </div>

@@ -1,7 +1,7 @@
 // The landing page's "Sign in" is a round for Home, not for this app.
 import { describe, expect, it } from "vitest";
 
-import { signInForHome } from "./sign-in-home";
+import { signInForHome, signUpForHome } from "./sign-in-home";
 
 describe('the landing page\'s "Sign in"', () => {
     it("goes to the network's sign-in page for Home at its root, as a press, whatever this page's own name", () => {
@@ -10,5 +10,14 @@ describe('the landing page\'s "Sign in"', () => {
         expect(Object.fromEntries(to.searchParams)).toEqual({ app: "home", path: "/", asked: "1" });
         // (The network's root is everything after this page's first label, not a fixed number of labels.)
         expect(new URL(signInForHome({ protocol: "https:", host: "www.a.b.lvh.me" })).host).toBe("supervisor.a.b.lvh.me");
+    });
+});
+
+describe("Creating an account", () => {
+    it("starts at the provider selector and returns to Home", () => {
+        for (const root of ["net.example:8443", "psinode.devchain.localhost:8080", "psiber.net"]) {
+            const to = signUpForHome({ protocol: "https:", host: "www." + root });
+            expect(to).toBe(`https://x-signup.${root}/?app=home&path=%2F&next=home%2F`);
+        }
     });
 });

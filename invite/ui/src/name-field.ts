@@ -12,7 +12,7 @@ export const LONGEST = 24;
 export const LABEL = "Choose your handle";
 
 /** The rule, as the page says it before anything is typed: the service's own (query-service `name_shape_problem`). */
-export const RULE = "8 or more lowercase letters, digits or hyphens, starting with a letter.";
+export const RULE = "Start with a letter. Use lowercase letters, digits or hyphens.";
 
 /** The field's words that a browser reads. */
 export const WORDS: FieldWords = { example: "alice123", id: "handle" };

@@ -26,7 +26,7 @@
 //     and stand still for someone who asked for less motion; the
 //     permission example answers each of its four buttons, for each app;
 //   - Log in and Sign up in the bar, and Create your account and Sign in
-//     in the hero and the closing, lead to sign-in; the featured apps lead
+//     in the hero and the closing, lead to their respective entry points; the featured apps lead
 //     to the apps;
 //   - the signing case files (/signing.html) open from it and lead back;
 //   - an app that did not make itself public still sends them to sign in;
@@ -166,6 +166,7 @@ const clean = async () => {
     check(no.length === 0, `the content policy refused: ${no.join(" | ")}`);
     check(outside().length === 0, `asked of another host: ${outside().join(" ")}`);
 };
+const SIGN_UP = `${S}://x-signup.${root}/?app=home&path=%2F&next=home%2F`;
 const SIGN_IN = `${S}://supervisor.${root}/sign-in.html?`;
 
 await step("a visitor gets the landing page at www: no sign-in page, no supervisor, no error", async () => {
@@ -273,7 +274,7 @@ await step("the landing page shows every part with its heading, each arriving as
     const foot = await words("#landing > footer");
     check(foot.includes("Psinet · A complete app on the network"), `the foot of the page reads "${foot}"`);
     // The sources are plain links that open apart and tell the other site nothing.
-    const sources = await page.locator('#landing a[href^="http"]:not([data-sign-in]):not([data-app-link])').evaluateAll((links) =>
+    const sources = await page.locator('#landing a[href^="http"]:not([data-sign-in]):not([data-sign-up]):not([data-app-link])').evaluateAll((links) =>
         links.map((a) => ({ href: a.href, host: a.host, target: a.target, rel: a.rel })),
     );
     const away = sources.filter((a) => a.host !== root && !a.host.endsWith(`.${root}`));
@@ -299,7 +300,7 @@ await step("pictures of the landing page, wide and narrow", async () => {
     await page.screenshot({ path: `${shots}/landing-narrow.png`, fullPage: true });
     // On a narrow screen the way in is still in the bar.
     const bar = await page.locator("#landing nav").boundingBox();
-    for (const link of await page.locator("#landing nav [data-sign-in]").all()) {
+    for (const link of await page.locator("#landing nav :is([data-sign-in], [data-sign-up])").all()) {
         const name = await link.innerText();
         check(await link.isVisible(), `the bar's "${name}" does not show on a narrow screen`);
         const box = await link.boundingBox();
@@ -591,10 +592,10 @@ const WAYS_IN = [
     ["the closing", "#landing .closing", ["Create your account", "Sign in"]],
 ];
 
-await step("Log in and Sign up in the bar, Create your account and Sign in in the hero and the closing, lead to sign-in FOR HOME", async () => {
+await step("Sign up goes through Home to the host. Log in goes to Supervisor.", async () => {
     await page.goto(`${WWW}/`, { waitUntil: "load" });
-    const every = await page.locator("#landing [data-sign-in]").count();
-    check(every === 6, `${every} links to sign in`);
+    const every = await page.locator("#landing :is([data-sign-in], [data-sign-up])").count();
+    check(every === 6, `${every} links to enter`);
     let pressed = 0;
     for (const [place, within, names] of WAYS_IN)
         for (const name of names) {
@@ -604,10 +605,18 @@ await step("Log in and Sign up in the bar, Create your account and Sign in in th
             await link.scrollIntoViewIfNeeded();
             check(await link.isVisible(), `${place}: "${name}" does not show`);
             const href = await link.getAttribute("href");
-            check(href?.startsWith(SIGN_IN) && href.includes("app=home"), `${place}: "${name}" goes to ${href}`);
-            await link.click();
-            await page.waitForSelector("#view-welcome:not([hidden])", { timeout: T });
-            check(page.url().startsWith(SIGN_IN) && page.url().includes("app=home"), `${place}: "${name}" led to ${page.url()}`);
+            if (name === "Sign up" || name === "Create your account") {
+                check(href === SIGN_UP, `${place}: "${name}" goes to ${href}`);
+                await link.click();
+                await page.waitForSelector("#providers button", { timeout: T });
+                const dest = new URL(page.url());
+                check(dest.host === `x-signup.${root}` && dest.searchParams.get("next") === "home/", `${place}: wrong signup destination`);
+            } else {
+                check(href?.startsWith(SIGN_IN) && href.includes("app=home"), `${place}: "${name}" goes to ${href}`);
+                await link.click();
+                await page.waitForSelector("#view-welcome:not([hidden])", { timeout: T });
+                check(page.url().startsWith(SIGN_IN) && page.url().includes("app=home"), `${place}: "${name}" led to ${page.url()}`);
+            }
             pressed++;
         }
     check((await session()) === null, `the session says ${await session()}`);
@@ -641,7 +650,7 @@ await context.addInitScript(() => {
     requestAnimationFrame(look);
 });
 
-// (THE CALL TO ACTION IS THE SIGN-IN FOR HOME: the sign-up ends in Home, which says in the cookie of the network's
+// (SIGN-UP FOR HOME: the sign-up ends in Home, which says in the cookie of the network's
 // domain who is in front on this device. `carryOn` then goes to www, `host`, which reads the name there.)
 await step(`the bar's "Sign up" signs ${A} up, in Home; at www they then get the same page, with their mark and "Open Home"`, async () => {
     await page.goto(`${WWW}/`);
@@ -653,14 +662,7 @@ await step(`the bar's "Sign up" signs ${A} up, in Home; at www they then get the
     const size = page.viewportSize();
     check(box && (await page.evaluate(() => window.scrollY)) === 0 && box.x >= 0 && box.y >= 0 && box.x + box.width <= size.width && box.y + box.height <= size.height, `the bar's "Sign up" is at ${JSON.stringify(box)}: not in the window without scrolling`);
     await signUp.click();
-    await page.waitForSelector("#view-welcome:not([hidden])", { timeout: T });
-    // A first account (gofractally/psibase#2532: every new account enters
-    // by an invite): the provider's button, the sign-up service's page, the
-    // invite's own page where the name is chosen, the vault's window where
-    // the passkey is made, Home, and back here (Supervisor
-    // e2e/signup-steps.mjs). The visitor's page is the vault's window from
-    // there on: the passkey is that window's.
-    await page.click("#start-providers button >> nth=0");
+    await page.waitForSelector("#providers button", { timeout: T });
     const visitor = { context, page, cdp, authenticatorId, log: [], visited: [], hasPrf: true, handle: A };
     await carryOn(visitor, A, { host: `www.${root}` });
     page = visitor.page;

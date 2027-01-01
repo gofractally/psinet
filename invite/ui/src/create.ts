@@ -2,8 +2,7 @@
 // is made, when, and what is done when the chain says the header's time
 // was wrong (gofractally/psibase#2512).
 //
-// Its sender is the invite service's CREDENTIAL ACCOUNT, which every
-// visitor of every invite sends from, many at once: so it is a HASH-MODE
+// Concurrent visitors can share the inviter's invites subaccount. Use a hash-mode
 // transaction (a sequence of that account could not be shared out between
 // strangers). A hash-mode transaction must expire within ten seconds of
 // the block that takes it, counted from the CHAIN's time: its header ends
@@ -52,8 +51,9 @@
 // (A method's number from psio's own codec, an account's from the pages' shared one, and these five modules of the
 // shared library, from their sources: none imports anything of a page. The signing head and its one reader are taken
 // where the library hands them to a signer, its module tapos.ts: the one of the five that brings the format library.)
+import { bytes, optional, record, u64, utf8 } from "../../../../../external/psio/js/src/index";
 import { methodToNumber } from "../../../../../external/psio/js/src/compress-name";
-import { accountNumber } from "../../../../shared-ui/lib/account-codec.ts";
+import { accountNumber, accountNumberFromString } from "../../../../shared-ui/lib/account-codec.ts";
 import { type Checker, cannotCheckHere, checkerOf, fetchCheckers } from "../../../CommonApi/common/packages/common-lib/src/checkers";
 import { readRefusal, refusalWords } from "../../../CommonApi/common/packages/common-lib/src/refusal";
 import { type SigningHead, readSigningHead } from "../../../CommonApi/common/packages/common-lib/src/tapos";
@@ -145,7 +145,7 @@ export const refusalOf = (status: number, body: string): string => {
 /**
  * Whether the chain's words say that THE INVITATION'S PREPAID FUEL did not
  * cover the transaction: the payer of the creating transaction is the
- * credential's reserve (`cred-sys.<the credential's id>`), filled when the
+ * credential's reserve (`inviter+child.<the credential's id>`), filled when the
  * invite was made with what the invite service reckoned the transaction
  * costs (`invite::getGiftCost`). A transaction refused so was tried and
  * not applied: nothing was charged and nothing made. What it is charged
@@ -155,7 +155,7 @@ export const refusalOf = (status: number, body: string): string => {
  * small at today's prices, and only whoever made the invite can make
  * another.
  */
-export const isFuelRefusal = (why: string): boolean => /(^|[^.\w-])cred-sys\.\d+ has insufficient resource balance/.test(why);
+export const isFuelRefusal = (why: string): boolean => /(^|[^.\w-])(?:#[a-z2-7]+|[a-z][a-z0-9-]*)\+[1-9]\d{0,2}\.\d+ has insufficient resource balance/.test(why);
 
 /** What `sendFresh` says when the invitation's prepaid fuel was refused twice. */
 export const OUT_OF_FUEL = "invite-fuel";
@@ -299,6 +299,18 @@ const bytesOf = (hex: string): Bytes => {
     return Uint8Array.from(hex.match(/../g) ?? [], (pair) => parseInt(pair, 16));
 };
 
+// The creating action is assembled by the query service. Check the actual
+// signed bytes against this tab's choice and the keys returned by Vault.
+const keySpec = record("KeySpec", { key: bytes, seq: u64, verifier: optional(u64) });
+const purchase = record("joinNamed", { maximum: u64, name: utf8, owner: keySpec, active: keySpec });
+type PublicKey = { key: string; seq: string };
+export function reviewedPurchase(data: string, name: string, maximum: bigint, owner: PublicKey, active: PublicKey) {
+    const key = (v: PublicKey) => ({ key: bytesOf(v.key), seq: BigInt(v.seq), verifier: null });
+    const expected = purchase.encode({ name, maximum, owner: key(owner), active: key(active) });
+    const actual = bytesOf(data);
+    return actual.length === expected.length && expected.every((byte, i) => byte === actual[i]);
+}
+
 /**
  * Sends `action` as a hash-mode transaction made NOW: reads the head,
  * makes the header from the head's time, signs, sends. On a refusal of the
@@ -326,7 +338,13 @@ const bytesOf = (hex: string): Bytes => {
 export const sendFresh = async (node: Node, action: CreatingAction, claim: CreatingClaim): Promise<Sent> => {
     const pause = node.pause ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
     // (What every signing of it carries, as the chain has it: names as numbers, hex as bytes.)
-    const actions = [{ sender: accountOf(action.sender), service: accountOf(action.service), method: methodToNumber(action.method), rawData: bytesOf(action.rawData) }];
+    const sender = accountNumberFromString(action.sender);
+    if (sender === 0n) throw new Error(`${action.sender} is not an account's name`);
+    const service = accountOf(action.service);
+    if (!(sender & 255n) || !(sender >> 8n) || action.service !== "invite" || !["newAccount", "newNamed", "joinNamed"].includes(action.method)) {
+        throw new Error("Expected an invitation redemption by a subaccount");
+    }
+    const actions = [{ sender, service, method: methodToNumber(action.method), rawData: bytesOf(action.rawData) }];
     const checkerAccount = accountOf(claim.account);
     const key = bytesOf(claim.rawData);
     // (Each kind of refusal has its own one more try: at most four sendings.)

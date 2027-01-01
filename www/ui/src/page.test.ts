@@ -26,12 +26,16 @@ describe("what index.html has for it", () => {
             ["out", "|Log in||Sign up|"],
             ["in", "|||Open Home|"],
         ]);
-        expect(bar).toMatch(/<a class="nav-cta" data-sign-in href="\/">Sign up<\/a>/);
+        expect(bar).toMatch(/<a class="nav-cta" data-sign-up href="\/">Sign up<\/a>/);
         expect(bar).toMatch(/<a class="nav-cta" data-open-home href="\/" target="_top">Open Home<\/a>/);
     });
     it("THE HERO AND THE CLOSING: the call to make an account becomes Open Home, in the same place", () => {
         for (const html of [part('<section class="hero lp-hero"', "</section>"), part('<section class="closing"', "</section>")])
             expect(whens(html)).toEqual(["out: Create your account", "out: Sign in", "in: Open Home"]);
+    });
+    it("each signup and login call to action has its own destination", () => {
+        expect([...page.matchAll(/data-sign-up href="[^"]*">([^<]+)/g)].map((m) => m[1])).toEqual(["Sign up", "Create your account", "Create your account"]);
+        expect([...page.matchAll(/data-sign-in href="[^"]*">([^<]+)/g)].map((m) => m[1])).toEqual(["Log in", "Sign in", "Sign in"]);
     });
     it("ONE PAGE: there is no second view in the file, and nothing in it is marked but those parts", () => {
         expect(page).not.toMatch(/id="home"|data-view|Your apps|Apps on this network|iframe-supervisor/);

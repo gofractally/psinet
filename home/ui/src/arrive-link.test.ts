@@ -159,7 +159,8 @@ describe("where the new account was going (the arrival's `next`)", () => {
         expect(arrivalWelcome({ at: 0 }, true)).toEqual({ at: 0, later: true });
         expect(arrivalWelcome({ at: 0 }, false)).toEqual({ at: 0 });
         // (The address is cleaned of it either way: what `next` said is not left in the bar.)
-        expect(main.indexOf("const next = asked && !wanted")).toBeLessThan(main.indexOf('if (asked) history.replaceState(null, "", "/");'));
+        const arrival = main.slice(main.indexOf("const next = asked && !wanted"));
+        expect(arrival).toMatch(/if \(asked\) \{[^}]*history\.replaceState\(null, "", "\/"\);/);
     });
     it("a welcome that waits is kept with the desk, is not ended by where the person goes, and starts at the dock's own page", () => {
         expect(welcomeLater({ at: 0 })).toEqual({ at: 0, later: true });

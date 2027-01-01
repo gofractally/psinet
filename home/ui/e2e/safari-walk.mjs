@@ -57,9 +57,8 @@
 //      alone, naming nobody (no Contacts step, no Favor step).
 //   6. (INVITE_LINKS) A PERSON'S INVITE: its page names who invites and the favor that comes of it; the person who
 //      takes it is in Home as themselves, and the welcome is Profile's page alone here too, naming nobody.
-//      A sign-up that STARTS AT THE INVITE'S LINK never passed a page of Home before the account was made: the
-//      person presses nothing after making the passkey, the passkey is asked for once, and the only thing the node
-//      is asked that it has not got is whether a request of Home's waits (one 404, the question itself).
+//      A sign-up that STARTS AT THE INVITE'S LINK has Home prepare its Vault frame in the new tab before the passkey. The
+//      person presses nothing after making the passkey. The passkey is asked for once and no handoff is missing.
 //   5. signing out ends in Home as nobody; signing in again ends in Home as the person (a passkey, where the vault
 //      asks for one, is asked AT THE VAULT'S PAGE and nowhere else); the wallet shows the balance again and a
 //      second Send is taken.
@@ -290,6 +289,12 @@ const walk = async (view) => {
 
     /** Home's welcome, as its dock says it (`window.__home.welcome`), waited for `ms`; undefined when there is none. */
     const welcomeOf = async (p, ms = 20000) => {
+        if (ms) {
+            const optional = p.locator('[data-do="setup-start"]');
+            await optional.waitFor({ state: "visible", timeout: ms });
+            check(!p.frames().some((frame) => frame.url().startsWith(originOf("profiles"))), "Profile opened before it was requested");
+            await optional.click();
+        }
         if (ms) await p.waitForFunction(() => !!window.__home?.welcome?.step && window.__home.frames.length > 0, null, { timeout: ms }).catch(() => undefined);
         return (await p.evaluate(() => JSON.parse(JSON.stringify(window.__home?.welcome ?? null))).catch(() => null)) ?? undefined;
     };
@@ -357,7 +362,7 @@ const walk = async (view) => {
     const through = async (who) => {
         const did = [];
         const end = Date.now() + 120000;
-        let started, approved, created, how, named, kept, closing, invitation, pressedAt;
+        let started, approved, created, how, named, kept, invitation, pressedAt;
         while (!(named && (await atHomeAs(page, who)))) {
             if (Date.now() > end) throw new Error(`the sign-up did not end in Home as ${who} (did: ${did.join(", ") || "nothing"})`);
             const h = hostOf(page);
@@ -378,18 +383,18 @@ const walk = async (view) => {
             } else if (!how && signup && (await visible(page, "#providers button"))) {
                 await press(page.locator("#providers button").first());
                 how = true;
-            } else if (!named && h.startsWith("invite.") && (await visible(page, "form #handle:not([disabled])"))) {
-                // (What the invitation's page says before it is answered, and its tab's title: held by the steps after.)
-            invitation = { title: await page.title(), words: (await page.locator("#invite").innerText()).replace(/\s+/g, " ").trim() };
-            await page.fill("#handle", who);
-                await page.waitForFunction((want) => document.getElementById("handle-says")?.textContent?.includes(`${want} is free`), who, { timeout: T });
-                const invite = page;
-                const [vault] = await Promise.all([context.waitForEvent("page", { timeout: T }), press(page.locator('form button[type="submit"]'))]);
-                page = vault;
+            } else if (!named && h === `home.${root}` && new URL(page.url()).pathname.startsWith("/@invite/i/")) {
+                const form = page.frameLocator('iframe[title="Accept invitation"]');
+                await form.locator("#handle:not([disabled])").waitFor({ timeout: T });
+                const frame = page.frames().find((f) => hostOf(f) === `invite.${root}` && new URL(f.url()).pathname === "/join.html");
+                if (!frame) throw new Error("No invitation under Home");
+                invitation = { title: await frame.title(), words: (await form.locator("#invite").innerText()).replace(/\s+/g, " ").trim() };
+                await form.locator("#handle").fill(who);
+                await form.locator("#handle-says").filter({ hasText: `${who} is free` }).waitFor({ timeout: T });
+                await press(form.locator('form button[type="submit"]'));
                 named = true;
-                did.push("named the account on the invitation; its button opened the vault's window");
+                did.push("named the account under Home and continued to Vault in the same tab");
                 pressedAt = Date.now();
-                closing = invite;
             } else if (named && h.startsWith("vault.") && (await visible(page, "#act:not([hidden])"))) {
                 // The vault's page asks for the press a passkey needs: the one press of the passkey itself.
                 const words = (await page.locator("#act").innerText()).trim();
@@ -414,7 +419,6 @@ const walk = async (view) => {
             await page.waitForTimeout(250);
         }
         // The invitation's window says the account is made and that it can be closed: it is closed.
-        await closing?.close().catch(() => {});
         // (`took`: from the person's last press to Home as them; where that press made the passkey, its making and the account's are in it.)
         return { did, invitation, took: Date.now() - pressedAt };
     };
@@ -423,7 +427,7 @@ const walk = async (view) => {
 
     const limit = setTimeout(async () => {
         console.log(`FAIL [${view}] THE WALK'S TIME LIMIT (${LIMIT} ms) at: ${where}`);
-        for (const p of context.pages()) console.log(`     window at ${p.url().slice(0, 140)}`);
+        for (const p of context.pages()) console.log(`     window at ${new URL(p.url()).origin}`);
         await browser.close().catch(() => {});
         process.exit(2);
     }, LIMIT);
@@ -770,10 +774,9 @@ const walk = async (view) => {
                         await page.waitForTimeout(1500);
                         const after = await welcomeOf(page, 0);
                         check(!after && !page.frames().some((f) => ["contacts", "favor"].some((app) => f.url().startsWith(originOf(app)))), `after Profile's page the welcome goes on: ${JSON.stringify(after)}`);
-                        // WHAT THE NODE WAS ASKED THAT IT HAD NOT GOT, of what the vault's documents hand each other: only
-                        // whether a request of Home's waited (none does: no page of Home was passed before the account).
+                        // Both entry routes let Home prepare its own Vault before the passkey.
                         const empty = said.slice(heard).filter((line) => /^404 POST vault\/common\/transit\//.test(line));
-                        check(empty.every((line) => line === "404 POST vault/common/transit/otk/home/peek") && empty.length <= 1, `the vault asked the node for what could not be there: ${empty.join(", ")}`);
+                        check(empty.length === 0, `the vault asked the node for what could not be there: ${empty.join(", ")}`);
                         // HOME MADE NO ROUND BY ITSELF ON THE WAY IN (gofractally/psibase#3208). The supervisor's frame
                         // under Home cannot say at first who the dock is entered as (on WebKit the key of its record is
                         // not in this browser yet: nothing of the supervisor's had needed it before this page), and says

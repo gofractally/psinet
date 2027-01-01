@@ -298,7 +298,7 @@ index 057ee60..25258b5 100644
 +
 +export { supervisorPeer, type LiveKind, type LivePeer, type PeerEvent, type PeerRoute } from "./supervisor-peer";
 diff --git a/packages/user/CommonApi/common/packages/common-lib/src/messaging/client-plugin.ts b/packages/user/CommonApi/common/packages/common-lib/src/messaging/client-plugin.ts
-index b4f4a72..696fa74 100644
+index aa5af2b..69819ec 100644
 --- a/packages/user/CommonApi/common/packages/common-lib/src/messaging/client-plugin.ts
 +++ b/packages/user/CommonApi/common/packages/common-lib/src/messaging/client-plugin.ts
 @@ -127,7 +127,7 @@ export const CLIENT_HOST_PAGE = "/host.html" as const;
@@ -378,7 +378,7 @@ index b4f4a72..696fa74 100644
      | { kind: "intro-ticket"; id: number; ok: true; ticket: string; socket: string }
      | { kind: "intro-ticket"; id: number; ok: false; code: ClientPluginErrorCode; message: string }
      /** The answer to `key-rows`: the account's published keys, an app each (`kind` 1: a plain key; 2: an extended one), or why they could not be read or the row removed. */
-@@ -445,7 +450,7 @@ export const isClientPluginRequest = (data: any): data is ClientPluginRequest =>
+@@ -446,7 +451,7 @@ export const isClientPluginRequest = (data: any): data is ClientPluginRequest =>
      data.type === CLIENT_PLUGIN_REQUEST &&
      typeof data.channel === "string" &&
      // (An `open` that says `terminal` is an `open` here: the frame refuses it whole. Dropped here, it would be passed over in silence.)
@@ -387,7 +387,7 @@ index b4f4a72..696fa74 100644
          data.action === "close" ||
          ((data.action === "session" ||
              data.action === "network-name" ||
-@@ -462,6 +467,7 @@ export const isClientPluginRequest = (data: any): data is ClientPluginRequest =>
+@@ -463,6 +468,7 @@ export const isClientPluginRequest = (data: any): data is ClientPluginRequest =>
              (data.at === undefined || typeof data.at === "number") &&
              (data.name === undefined || typeof data.name === "string") &&
              (data.ask === undefined || data.ask === true)) ||
@@ -395,7 +395,7 @@ index b4f4a72..696fa74 100644
          (data.action === "intro-ticket" && typeof data.id === "number" && typeof data.as === "string" && (data.provider === undefined || typeof data.provider === "string")) ||
          (data.action === "key-rows" && typeof data.id === "number" && typeof data.as === "string" && typeof data.press === "boolean" && (data.marked === undefined || data.marked === true) && (data.remove === undefined || typeof data.remove === "string") && (data.shown === undefined || typeof data.shown === "number") && (data.other === undefined || data.other === true)) ||
          (data.action === "roles-use" && typeof data.id === "number" && typeof data.as === "string" && (data.account === undefined || typeof data.account === "string")) ||
-@@ -471,11 +477,12 @@ export const isClientPluginRequest = (data: any): data is ClientPluginRequest =>
+@@ -472,11 +478,12 @@ export const isClientPluginRequest = (data: any): data is ClientPluginRequest =>
          (data.action === "proceed" && typeof data.hop === "string" && data.hop.length <= 64) ||
          (data.action === "live" && typeof data.id === "number" && isBytes(data.query, LIVE_QUERY_MAX_BYTES)) ||
          (data.action === "live-stop" && typeof data.id === "number") ||
@@ -2209,7 +2209,7 @@ index c97a757..7b0a32e 100644
 +    expect(page.got.at(-1)?.transfer).toEqual([bytes.buffer]);
 +});
 diff --git a/packages/user/Supervisor/ui/src/host/frame.ts b/packages/user/Supervisor/ui/src/host/frame.ts
-index f62d958..633073d 100644
+index 81275a6..d133cad 100644
 --- a/packages/user/Supervisor/ui/src/host/frame.ts
 +++ b/packages/user/Supervisor/ui/src/host/frame.ts
 @@ -49,7 +49,6 @@ import {
@@ -2427,7 +2427,7 @@ index f62d958..633073d 100644
              pages.delete(key);
              entering.delete(key);
              asks.closed(key);
-@@ -842,7 +973,9 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
+@@ -843,7 +974,9 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
                  }
              }
              // (Refused: no role is in use here, whatever was before.)
@@ -2437,7 +2437,7 @@ index f62d958..633073d 100644
              await Promise.all([...pages.values()].filter((p) => p !== page && !p.closed).map((p) => (p.changing = p.changing.then(() => changed(p)).catch(() => undefined))));
              if (page.closed || page.user !== user) return;
              if (why) return post({ kind: "roles", id: request.id, ok: false, code: why.code, message: why.message });
-@@ -890,6 +1023,13 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
+@@ -891,6 +1024,13 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
              if (page.closed || page.user !== user) return;
              return post(found ? { kind: "user-preferences", id: request.id, ok: true, preferences: found } : { kind: "user-preferences", id: request.id, ok: false });
          }
@@ -2451,7 +2451,7 @@ index f62d958..633073d 100644
          if (request.action === "live") {
              // A LIVE QUERY ON THE PAGE'S OWN APP'S PLUGIN: which app is this frame's word (the channel it made from
              // the origin that posted), as for a call; the message names none. The query is bytes, passed as they are.
-@@ -1149,6 +1289,7 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
+@@ -1150,6 +1290,7 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
          // (The account in front changed: the page is on no host until it is entered as the new one, and the host of
          // the account before ends if this was its last page.)
          hosts.leave(page);
@@ -3769,7 +3769,7 @@ index cb97eec..a5772a6 100644
      /** A connection that is open and that the node said is subscribed. */
      const live = (socket: Fake) => {
 diff --git a/packages/user/Supervisor/ui/src/host/host.ts b/packages/user/Supervisor/ui/src/host/host.ts
-index 495370c..8666f45 100644
+index 1f6197c..5b7cbd2 100644
 --- a/packages/user/Supervisor/ui/src/host/host.ts
 +++ b/packages/user/Supervisor/ui/src/host/host.ts
 @@ -1,3 +1,5 @@

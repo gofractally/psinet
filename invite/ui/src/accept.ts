@@ -1,36 +1,18 @@
-// THE ACCEPT PAGE: what a person who was sent an invite's link sees, at
-// `invite.<network>/i/<id>#<secret>`, signed in to nothing.
-//
-// The document is written by the invite service for the invite (its
-// query service, packages/user/Invite/query-service/src/page.rs): the
-// title and the picture a chat shows, and the invite's record as data.
-// This script draws the page from that record and does the one thing the
-// page is for: it creates the account.
-//
-//   - The link's SECRET is in the fragment. It opens the invite's own
-//     signing key, which the record carries sealed. It stays in this page.
-//   - The account's PASSKEY AND KEYS are made by the vault, on the vault's
-//     own page, exactly as in any sign-up (the same code:
-//     packages/user/Vault/ui/src/passkey/page.ts `signUp`, invite.ts),
-//     in a window this page opens on the person's press. The vault tells
-//     this page the name and two PUBLIC keys; this page signs the creating
-//     transaction with the invite's key and sends it. That transaction is
-//     made only THEN, after the passkey's prompt, from the chain's head at
-//     that moment, and packed by this page itself (create.ts): nothing
-//     signed waits on a person.
-//   - The new account's first transaction (it takes the gift that waits
-//     for it) is signed by the vault with the account's own key and sent
-//     from here. Then the vault's window goes on to Home as the account.
-//
-// Every request is to this page's own host, but one: the node's sign-up
-// service is asked what the arrival carries for an invite IT made (where
-// the person was going before they signed up: arrival.ts). Nothing of
-// that is read from this page's own address. Nothing here is markup made
-// of the record: every word of it is set as text.
-import { arrivalPath, askNext, vaultWindow, wayWords } from "./arrival";
+import { offer, type Price, type Budget } from "./quote";
+import { picture } from "./guest-picture";
+import { loadPrepared, type PqlPrepared } from "../../../../../external/psio/js/src/pql-prepared";
+import nameArtifact from "./queries/name.graphql";
+import giftArtifact from "./queries/gift.graphql";
+import creationArtifact from "./queries/creation.graphql";
+import { accountNumberFromString } from "../../../../shared-ui/lib/account-codec.ts";
+// A link's public preview stays at Invite. Its bearer fragment is handed to the
+// public Home route, which strips it immediately and hosts this app at /join.html.
+// Invite checks and signs here under Home. Only public keys and an opaque
+// round reference pass through the Home relay. Vault never holds the invitation.
+import { arrivalPath, askNext, vaultWindow } from "./arrival";
+import { consume, prepare, restore } from "./prepare";
 import { drawFailure } from "./failure";
-import { type After, INVITE_KEY_CHECKER, type Node, OUT_OF_FUEL, type Sent, askCheckers, askHead, detailFor, failedReply, failureOf, formOf, pushReader, refusalOf, sendFresh, standingNow } from "./create";
-import { identiconElement } from "./identicon";
+import { reviewedPurchase, type After, INVITE_KEY_CHECKER, type Node, type Sent, askCheckers, askHead, failedReply, failureOf, formOf, pushReader, refusalOf, sendFresh, standingNow } from "./create";
 import { LABEL, RULE, WORDS, asTyped, leaveField, nameField } from "./name-field";
 import { fromB64url, open, sign, toHex } from "./link";
 import { giveRows, headOf, hostGives, hostNameOf } from "./rows";
@@ -50,7 +32,7 @@ type Record = {
     secret: string;
 };
 
-const record: Record = JSON.parse(document.getElementById("invite-record")?.textContent ?? "{}");
+let record: Record;
 const main = document.getElementById("invite")!;
 const root = location.host.split(".").slice(1).join(".");
 const hostOf = (app: string) => `${location.protocol}//${app}.${root}`;
@@ -65,16 +47,24 @@ const day = (seconds: number) => new Date(seconds * 1000).toLocaleDateString(und
 
 // ---------------------------------------------------------- the node
 
-/** One query of the invite service, as text, at this host. */
-const ask = async <T>(query: string): Promise<T> => {
-    const reply = await fetch("/graphql", { method: "POST", headers: { "Content-Type": "application/graphql" }, body: query, cache: "no-store" });
+type Creation = { sender: string; service: string; method: string; data: string };
+type CreateArgs = { maximum: bigint; id: number; account: string; owner: string; ownerSeq: string; active: string; activeSeq: string };
+const checkName = loadPrepared<{ name: string }, { nameCheck: Standing }>(nameArtifact);
+const checkGift = loadPrepared<{ id: number }, { giftInvite: Budget & { state: string; fromHost: boolean } | null }>(giftArtifact);
+const buildAction = loadPrepared<CreateArgs, { creation: Creation | null }>(creationArtifact);
+
+async function ask<V extends object, T>(operation: PqlPrepared<V, T>, variables: V): Promise<T> {
+    const reply = await fetch("/pql", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-pql" },
+        body: operation.request(variables).slice(),
+        cache: "no-store",
+    });
     if (!reply.ok) throw new Error(`the network answered ${reply.status}`);
-    const said = (await reply.json()) as { data?: T; errors?: { message?: string }[] };
+    const said = operation.read(new Uint8Array(await reply.arrayBuffer()));
     if (said.errors?.length || !said.data) throw new Error(said.errors?.[0]?.message ?? "the network answered nothing");
     return said.data;
-};
-/** Text inside a query's quotes: only what a name or a key is made of gets there. */
-const plain = (text: string) => (/^[A-Za-z0-9-]*$/.test(text) ? text : "");
+}
 
 /** Sends a packed signed transaction and waits for the block it is in. What the chain said, if it refused. */
 const send = async (transaction: Uint8Array<ArrayBuffer>): Promise<Sent> => {
@@ -122,12 +112,22 @@ const head = (title: string) => {
     leaveField();
     main.replaceChildren();
     const { account, words } = headOf(fromHost || !kindKnown, record.inviter, record.state, title, record.network);
-    if (account) main.append(identiconElement(account, 72));
+    if (account) {
+        const icon = el("img");
+        icon.alt = "";
+        icon.width = icon.height = 72;
+        icon.className = "identicon";
+        main.append(icon);
+        void picture(account, hostOf).then((src) => {
+            if (src) icon.src = src;
+            else icon.remove();
+        }).catch(() => icon.remove());
+    }
     const line = el("h1");
     if (account) line.append(el("b", `@${account}`), ` ${words}`);
     else line.textContent = words;
     main.append(line);
-    if (fromHost) document.title = words;
+    document.title = account ? `@${account} ${words}` : words;
 };
 
 /** A state in which there is nothing to do here: what it is, and one way on. */
@@ -136,6 +136,7 @@ const over = (title: string, says: string) => {
     main.append(el("p", says, "lede"));
     const home = el("a", `Go to ${record.network}`, "button ghost");
     home.href = hostOf("home");
+    home.target = "_top";
     main.append(home);
 };
 
@@ -150,11 +151,10 @@ const rows = () => {
     return list;
 };
 
-type Standing = { ok: boolean; problem: string; taken: boolean };
-const nameCheck = async (name: string): Promise<Standing> =>
-    (await ask<{ nameCheck: Standing }>(`{ nameCheck(name: "${plain(name)}") { ok problem taken } }`)).nameCheck;
-const stateNow = async (): Promise<string> =>
-    (await ask<{ giftInvite: { state: string } | null }>(`{ giftInvite(id: ${parseInt(record.id, 36)}) { state } }`)).giftInvite?.state ?? "unknown";
+type Standing = Price & { ok: boolean; problem: string; taken: boolean };
+const nameCheck = async (name: string): Promise<Standing> => (await ask(checkName, { name })).nameCheck;
+const giftNow = async () => (await ask(checkGift, { id: parseInt(record.id, 36) })).giftInvite;
+const stateNow = async (): Promise<string> => (await giftNow())?.state ?? "unknown";
 
 const OVER: { [state: string]: [string, string] } = {
     used: ["invited you", "This invitation has already been used. An invitation makes one account."],
@@ -162,17 +162,14 @@ const OVER: { [state: string]: [string, string] } = {
     cancelled: ["invited you", "This invitation was cancelled. Ask for a new one."],
 };
 
-/** Where the person was going, as the sign-up service gave it for this invite; nothing until it has answered, or if it gave none. */
-let next: string | undefined;
-
-const start = async () => {
+const start = async (secret: string, request: string, error?: string, name = "") => {
     if (record.state === "unknown" || !record.state) return over("No such invitation", "This link does not lead to an invitation. Check that you have all of it.");
-    fromHost = (await ask<{ giftInvite: { fromHost: boolean } | null }>(`{ giftInvite(id: ${parseInt(record.id, 36)}) { fromHost } }`)).giftInvite?.fromHost === true;
+    const gift = await giftNow();
+    fromHost = gift?.fromHost === true;
     kindKnown = true;
     if (record.state !== "open") return over(...OVER[record.state] ?? ["invited you", "This invitation cannot be used."]);
 
     // The link's secret: all of it, and the one that opens this invite's key.
-    const secret = location.hash.slice(1);
     linkSecret = secret;
     if (!secret) return over("invited you", "This link is incomplete: the part after # is missing. Open the whole link you were sent, or ask for it again.");
     const key = fromB64url(secret)?.length === 16 ? await open(record.secret, secret) : undefined;
@@ -184,7 +181,7 @@ const start = async () => {
         if (given) main.append(el("p", given, "lede host-gives"));
     } else main.append(rows());
     // (Asked while the person chooses a name; the page does not wait for it.)
-    void askNext(hostOf("x-signup"), record.id).then((told) => (next = told));
+    const destination = fromHost ? askNext(hostOf("x-signup"), record.id) : undefined;
 
     const form = el("form");
     form.noValidate = true;
@@ -193,14 +190,19 @@ const start = async () => {
     const field = el("div", undefined, "field");
     const input = nameField(el("input"));
     input.setAttribute("aria-describedby", "handle-says");
-    field.append(el("span", "@"), input);
+    const face = el("img");
+    face.alt = "";
+    face.className = "handle-picture";
+    face.hidden = true;
+    field.append(el("span", "@"), input, face);
+    let maximum = 0n;
     const says = el("p", RULE, "says");
     says.id = "handle-says";
     says.setAttribute("role", "status");
     const go = el("button", "Create passkey", "button primary");
     go.type = "submit";
     go.disabled = true;
-    const note = el("p", `Your passkey is secured by your password manager or hardware key, so you never have to remember a password. This invitation can be used once, until ${day(record.expires)}.`, "note");
+    const note = el("p", `Save your passkey on this device. This invitation is valid once, until ${day(record.expires)}.`, "note");
     const alert = el("p", "", "alert");
     alert.setAttribute("role", "alert");
     alert.hidden = true;
@@ -214,6 +216,12 @@ const start = async () => {
     form.append(label, says, alert, field, go, other, note);
     main.append(form);
 
+    if (typeof window.SharedWorker === "undefined" || !navigator.locks?.request) {
+        input.disabled = true;
+        alert.textContent = "This browser can’t keep your apps signed in. Open the invitation in an up-to-date browser outside the messaging app.";
+        alert.hidden = false;
+        return;
+    }
     if (!window.PublicKeyCredential || !navigator.credentials) {
         input.disabled = true;
         alert.textContent = "This browser has no passkeys, and an account here is opened with one. Open the link in a current Safari, Chrome, Edge or Firefox, on a device with a screen lock.";
@@ -242,17 +250,28 @@ const start = async () => {
         free = false;
         checked = "";
         draw();
+        maximum = 0n;
+        face.hidden = true;
+        face.removeAttribute("src");
+        says.textContent = "";
         says.className = "says";
         if (!name) return void (says.textContent = RULE);
         await new Promise((r) => setTimeout(r, 180));
         if (mine !== turn) return;
         try {
+            void picture(name, hostOf).then((src) => {
+                if (!src || mine !== turn) return;
+                face.src = src;
+                face.hidden = false;
+            }).catch(() => { /* A picture outage must not bar registration. */ });
             const standing = await nameCheck(name);
             if (mine !== turn) return;
             checked = name;
-            free = standing.ok;
-            says.textContent = standing.ok ? `✓ ${name} is free` : standing.problem;
-            says.className = standing.ok ? "says ok" : "says bad";
+            const amount = offer(standing, gift);
+            free = standing.ok && amount.ok;
+            if (free) maximum = BigInt(standing.priceUnits);
+            says.textContent = standing.ok ? amount.text : standing.problem;
+            says.className = free ? "says ok" : "says bad";
         } catch {
             if (mine !== turn) return;
             says.textContent = "The name could not be checked. Check your connection.";
@@ -283,55 +302,72 @@ const start = async () => {
     };
 
     /** `otherWay`: the press was of "Other options" (arrival.ts `vaultWindow`). */
-    const begin = (otherWay: boolean) => {
+    const begin = async (otherWay: boolean) => {
         if (go.disabled) return;
         byKey = otherWay;
         const name = input.value;
-        // THE VAULT'S WINDOW, opened in this press (a browser opens none later). It learns the name and where
-        // the account goes afterwards: Home, with the welcome its inviter's invite starts.
-        const vault = vaultWindow(hostOf("vault"), name, arrivalPath(record.inviter, record.id, next), `${location.origin}${location.pathname}`, otherWay);
-        const opened = window.open(vault, "_blank");
-        if (!opened) return fail("noWindow");
         busy = true;
         alert.hidden = true;
-        // (The person goes on in the other window: the field is left, and a list a browser drew over it goes with the focus.)
         leaveField();
         input.disabled = true;
-        go.textContent = "Continue in the other window…";
+        go.textContent = "Opening Vault…";
         draw();
-        void withVault(opened, name, key, fail);
+        try {
+            // Check again before leaving for Vault. Never raise a signed limit
+            // automatically, even when the gift would cover the new price.
+            const fresh = await nameCheck(name);
+            if (fresh.ok && BigInt(fresh.priceUnits) > maximum) {
+                busy = false;
+                go.textContent = "Create passkey";
+                alert.textContent = "The price went up. Review the new amount before continuing.";
+                alert.hidden = false;
+                return await check();
+            }
+            const standing = await standingNow({ state: stateNow, checkers: askCheckers, name: async () => fresh }, INVITE_KEY_CHECKER);
+            if (standing.code !== "not-confirmed") return fail(standing.code, standing.detail);
+            const next = await destination;
+            const vault = vaultWindow(hostOf("vault"), name, arrivalPath(record.inviter, record.id, next), `${location.origin}/i/${record.id}`, otherWay);
+            const address = await prepare(vault, secret, maximum);
+            onFailure = () => fail("no-answer");
+            relay(request, "begin", address);
+        } catch {
+            fail("no-answer");
+        }
     };
     form.addEventListener("submit", (event) => {
         event.preventDefault();
-        begin(false);
+        void begin(false);
     });
-    other.addEventListener("click", () => begin(true));
-    input.focus();
+    other.addEventListener("click", () => void begin(true));
+    if (name) {
+        input.value = name;
+        await check();
+    }
+    if (error) fail(error);
+
 };
 
 /** The person's last press was "Other options": what is said after it speaks of the secret key (arrival.ts `wayWords`). */
 let byKey = false;
 
-/** `fail`: the form's own (above), told WHICH failure by its code; the sentence and what a press can still do are create.ts `failureOf`'s. */
-const withVault = async (vault: Window, name: string, key: { sign: CryptoKey; publicKey: Uint8Array<ArrayBuffer> }, fail: (code: string, detail?: string) => void) => {
-    const origin = hostOf("vault");
-    let created = false;
-    let finished = false;
-    // The chain refused twice for the invitation's prepaid fuel. (The vault's window knows the codes of any
-    // sign-up and tells this one back as `refused`: this page keeps what it was.)
-    let fuelShort = false;
-    // What this page's last creation ended in, with the words kept for it (create.ts `failedReply`): the chain's for a
-    // refusal with no code, the library's for a list of checkers that could not be had. Shown with the sentence.
-    let last: ReturnType<typeof failedReply> | undefined;
-
+// Only Home relays the Vault reply to this frame. The single-use
+// envelope has already bound the account, invite, options and full destination.
+// The server authenticates this transaction as the invitation credential.
+// The account's new public keys are arguments, never the signing credential.
+const redeem = async (name: string, key: { sign: CryptoKey; publicKey: Uint8Array<ArrayBuffer> }, pair: { owner: unknown; active: unknown }, maximum: bigint) => {
     const create = async (said: { owner?: { key?: unknown; seq?: unknown }; active?: { key?: unknown; seq?: unknown } }) => {
         const part = (spec?: { key?: unknown; seq?: unknown }) => (typeof spec?.key === "string" && /^[0-9a-f]+$/i.test(spec.key) && /^\d+$/.test(String(spec.seq)) ? { key: spec.key.toLowerCase(), seq: String(spec.seq) } : undefined);
         const [owner, active] = [part(said.owner), part(said.active)];
         if (!owner || !active) return { created: false, code: "refused" };
-        const { creation } = await ask<{ creation: { sender: string; service: string; method: string; data: string } | null }>(
-            `{ creation(account: "${plain(name)}", owner: "${owner.key}", ownerSeq: "${owner.seq}", active: "${active.key}", activeSeq: "${active.seq}") { sender service method data } }`,
-        );
+        const { creation } = await ask(buildAction, {
+            maximum, id: parseInt(record.id, 36), account: name, owner: owner.key, ownerSeq: owner.seq, active: active.key, activeSeq: active.seq,
+        });
         if (!creation) return { created: false, code: "name-invalid" };
+        if (maximum !== 0n && (creation.method !== "joinNamed" ||
+            !reviewedPurchase(creation.data, name, maximum, owner, active))) return { created: false, code: "refused" };
+        if (maximum === 0n && creation.method === "joinNamed") return { created: false, code: "refused" };
+        const inviter = accountNumberFromString(record.inviter);
+        if (!inviter || (accountNumberFromString(creation.sender) & ~255n) !== inviter) return { created: false, code: "refused" };
         // THE CREATING TRANSACTION, made only now: the vault's window has made the passkey (however long the person
         // took over it) and told the keys. Its header is counted from the head read at this moment, and it is signed
         // and sent at once; if the chain refuses the header's time, once more from a new head (create.ts).
@@ -340,90 +376,91 @@ const withVault = async (vault: Window, name: string, key: { sign: CryptoKey; pu
             { sender: creation.sender, service: creation.service, method: creation.method, rawData: creation.data },
             { account: INVITE_KEY_CHECKER, rawData: toHex(key.publicKey) },
         );
-        if (sent.ok) {
-            created = true;
-            return { created: true };
-        }
-        // (The answer was lost, or the chain refused: what the chain says of the name now decides.)
-        if (sent.why === "unreachable" && (await stateNow().catch(() => "")) === "used") {
-            created = true;
-            return { created: true };
-        }
-        fuelShort = sent.why === OUT_OF_FUEL;
-        last = failedReply(sent);
-        return last;
+        if (sent.ok) return { created: true };
+        // A consumed invitation alone does not identify which device redeemed it.
+        // Never confirm the provisional Vault on another device's success.
+        if (sent.why === "unreachable") return { created: false, code: "not-confirmed" };
+        return failedReply(sent);
     };
-
-    const answer = async (said: { ask?: unknown; n?: unknown; [more: string]: unknown }): Promise<object | undefined> => {
-        switch (said.ask) {
-            case "standing": {
-                // Is this invite still one that can be used, can this network check the invite's key at all, and is
-                // the name still free? Asked BEFORE the vault's window makes a passkey: it goes on only for
-                // `not-confirmed`, and a reading that could not be made is never that (create.ts `standingNow`). The
-                // list is read as a check only: the creating transaction reads it again when it is signed.
-                // (The answer's words, if it has any: shown behind "Details" when the window tells the code back.)
-                last = await standingNow({ state: stateNow, checkers: askCheckers, name: () => nameCheck(name) }, INVITE_KEY_CHECKER);
-                return last;
-            }
-            case "create":
-                if (said.name !== name) return { created: false, code: "refused" };
-                return create(said as Parameters<typeof create>[0]).catch(() => ({ created: false, code: "not-confirmed" }));
-            case "claim": {
-                if (!created) return {};
-                const { claim } = await ask<{ claim: { accept: string; take: string } | null }>(`{ claim(id: ${parseInt(record.id, 36)}, account: "${plain(name)}") { accept take } }`);
-                return claim ? { actions: [{ method: "accept", rawData: claim.accept }, { method: "transfer", rawData: claim.take }] } : {};
-            }
-            case "send": {
-                const bytes = created && typeof said.transaction === "string" ? fromB64url(said.transaction) : undefined;
-                return bytes ? await send(bytes) : { ok: false };
-            }
-            case "failed":
-                finished = true;
-                if (created) return void arrived(name, false);
-                fail(fuelShort ? OUT_OF_FUEL : String(said.code), detailFor(said.code, last));
-                return undefined;
-            case "done":
-                finished = true;
-                arrived(name, true);
-                return undefined;
-        }
-        return undefined;
-    };
-
-    window.addEventListener("message", (event) => {
-        if (event.origin !== origin || event.source !== vault) return;
-        const said = event.data as { invite?: unknown; n?: unknown; ask?: unknown } | null;
-        if (!said || said.invite !== 1 || typeof said.n !== "number") return;
-        const n = said.n;
-        void answer(said)
-            .catch(() => ({ created: false, code: "not-confirmed" }))
-            .then((reply) => {
-                if (reply && n) vault.postMessage({ ...reply, invite: 1, n }, origin);
-            });
-    });
-    // The window closed with nothing said: the person closed it.
-    const watch = setInterval(() => {
-        if (!vault.closed) return;
-        clearInterval(watch);
-        if (finished) return;
-        if (created) arrived(name, false);
-        else fail("cancelled");
-    }, 500);
+    return create(pair as Parameters<typeof create>[0]);
 };
 
-/** The account exists. The vault's window has gone on to Home as the account (`there`), or was closed before it did. */
-const arrived = (name: string, there: boolean) => {
-    leaveField();
-    main.replaceChildren(identiconElement(name, 72));
-    const line = el("h1");
-    line.append("Welcome, ", el("b", `@${name}`));
-    main.append(line, el("p", there ? `Your account is made. ${record.network} is open in the other window; this one can be closed.` : wayWords(byKey).signIn, "lede"));
-    const home = el("a", `Go to ${record.network}`, "button primary");
-    home.href = `${hostOf("home")}${arrivalPath(record.inviter, record.id, next)}`;
-    main.append(home);
-};
+let onFailure: (() => void) | undefined;
+function relay(request: string, stage: "begin" | "keys" | "complete", address: string, created = false) {
+    window.parent.postMessage({ v: 1, type: "join/relay", request, stage, address, created }, hostOf("home"));
+}
 
-void start().catch((e) => {
-    console.error(e);
-    over("invited you", "This page could not be shown. Check your connection and open the link again.");
-});
+// Fetch the same public record as the social preview. Parse only its data
+// element; no server-provided markup is put into the live document.
+async function load(id: string) {
+    if (!/^[0-9a-z]{1,7}$/.test(id)) throw new Error();
+    const reply = await fetch("/i/" + id, { cache: "no-store", redirect: "error" });
+    if (!reply.ok) throw new Error();
+    const page = new DOMParser().parseFromString(await reply.text(), "text/html");
+    const found: Record = JSON.parse(page.getElementById("invite-record")?.textContent ?? "{}");
+    if (found.id !== id) throw new Error();
+    record = found;
+}
+
+function run() {
+    if (window === top) {
+        // The HTTP response still contains the title, image and description for
+        // preview crawlers. Browsers only navigate to the fixed Home origin.
+        const hit = /^\/i\/([a-z0-9]{1,7})$/.exec(location.pathname);
+        if (hit) location.replace(`${hostOf("home")}/@invite/i/${hit[1]}${location.hash}`);
+        return;
+    }
+    if (window.parent !== top) return;
+    if (location.pathname !== "/join.html") return;
+    const origin = hostOf("home");
+    let request = "";
+    let keys: ((pair: { owner: unknown; active: unknown }) => Promise<void>) | undefined;
+    const interrupt = () => {
+        leaveField();
+        main.textContent = "This invitation could not be opened. Check your connection and reopen the original link.";
+    };
+    const receive = async (e: MessageEvent) => {
+        const m = e.data;
+        if (e.source !== window.parent || e.origin !== origin || m?.v !== 1 || typeof m.request !== "string") return;
+        try {
+            if (request && m.request === request) {
+                if (m.type === "join/failed") (onFailure ?? interrupt)();
+                if (m.type === "join/keys" && keys) {
+                    const perform = keys;
+                    keys = undefined;
+                    await perform(m);
+                }
+                return;
+            }
+            if (request || m.type !== "join/show") return;
+            request = m.request;
+            const returning = /^(finish|retry)=(i[0-9a-f]{20}\.[A-Za-z0-9_-]{22})(?:\.([a-z-]{1,32}))?$/.exec(m.secret);
+            if (returning) main.textContent = "Creating account…";
+            await load(m.id);
+            if (!returning) return await start(m.secret || "", request);
+            const [, step, ticket, reason] = returning;
+            const saved = await consume(ticket);
+            if (!saved) return interrupt();
+            const to = new URL(saved.destination);
+            if (to.origin !== hostOf("vault") || to.searchParams.get("return") !== `${location.origin}/i/${record.id}`) return interrupt();
+            const name = to.searchParams.get("account") ?? "";
+            if (step === "retry") return await start(saved.secret, request, reason ?? "cancelled", name);
+            const key = await open(record.secret, saved.secret);
+            if (!key) return interrupt();
+            linkSecret = saved.secret;
+            const address = saved.destination + "#join=" + ticket;
+            keys = async (pair) => {
+                const outcome = await redeem(name, key, pair, saved.maximum).catch(() => ({ created: false }));
+                if (!outcome.created) restore(saved, ticket);
+                main.textContent = outcome.created ? "Opening Home…" : "Returning to your invitation…";
+                relay(request, "complete", address, outcome.created);
+            };
+            relay(request, "keys", address);
+        } catch {
+            interrupt();
+        }
+    };
+    window.addEventListener("message", receive);
+    window.parent.postMessage({ v: 1, type: "join/ready" }, origin);
+}
+run();

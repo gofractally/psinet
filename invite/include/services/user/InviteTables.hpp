@@ -113,5 +113,19 @@ namespace UserService
       using GiftTable = psibase::Table<GiftRecord, &GiftRecord::id, GiftRecord::ByInviter{}>;
       PSIO_REFLECT_TYPENAME(GiftTable)
 
+      /// A label can move between siblings. Pin the actual sender and the
+      /// generation of its authority at issue time, independent of its label.
+      struct RedemptionKey
+      {
+         uint32_t                cid;
+         psibase::Checksum256     fingerprint;
+         psibase::AccountNumber   sender;
+         uint64_t                generation;
+      };
+      PSIO_REFLECT(RedemptionKey, cid, fingerprint, sender, generation)
+      using RedemptionTable =
+          psibase::Table<RedemptionKey, &RedemptionKey::cid, &RedemptionKey::fingerprint>;
+      PSIO_REFLECT_TYPENAME(RedemptionTable)
+
    }  // namespace InviteNs
 }  // namespace UserService

@@ -23,6 +23,7 @@ SCRIPTS = ("postinstall.json", "postboot.json")
 def inputs():
     """The receipts track the Git tree and pin separately from build logic."""
     h = hashlib.sha256()
+    h.update((ROOT/"supervisor/host.patch").read_bytes())
     for p in [Path(__file__), *sorted(HERE.glob("invite-*.sh")), HERE/"invite-client-check.mjs"]:
         h.update(p.read_bytes())
     return h.hexdigest()
@@ -69,7 +70,8 @@ def app(source, packer, root, dest):
             shutil.copytree(src, site/path)
         else:
             shutil.copyfile(src, site/path)
-    shutil.copyfile(INVITE/"site-settings/_csp", site/"_csp")
+    for setting in ("_csp", "_csp-paths"):
+        shutil.copyfile(INVITE/"site-settings"/setting, site/setting)
     (root/"script").mkdir()
     for name in SCRIPTS:
         shutil.copyfile(INVITE/name, root/"script"/name)
@@ -118,13 +120,14 @@ def verify(folder):
             require(data, "empty site member " + path)
             return data
 
-        for path in ("index.html", "accept.js", "accept.css", "_immutable.txt"):
+        for path in ("index.html", "join.html", "accept.js", "accept.css", "_immutable.txt"):
             read(path)
         for path in ("client/client-plugin.wasm", "cli/cli.wasm"):
             run("node", "--experimental-strip-types", HERE/"invite-client-check.mjs", path,
                 input=read(path))
         require(read("plugin.wasm").startswith(b"\0asm\x0d\0\x01\0"), "expected a Wasm component")
-        require(read("_csp") == (INVITE/"site-settings/_csp").read_bytes(), "wrong page policy")
+        for setting in ("_csp", "_csp-paths"):
+            require(read(setting) == (INVITE/"site-settings"/setting).read_bytes(), "wrong page policy")
         for p in (INVITE/"listing").rglob("*"):
             if p.is_file():
                 require(read(p.relative_to(INVITE/"listing").as_posix()) == p.read_bytes(),

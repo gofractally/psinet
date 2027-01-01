@@ -744,6 +744,21 @@ def make(source_given, tool):
                    "in %s)" % (short(to), short(work)))
     augmented = {}
     listings = base_listings()
+    # Before sign-in, a page may fetch the broker from Supervisor but
+    # cannot fetch another app's executable via /proxy. Give the public
+    # broker a path to the installed Accounts plugin. Both links point to
+    # the same Files object, with exactly the same Brotli stream.
+    with zipfile.ZipFile(os.path.join(folder, "Accounts.psi")) as accounts:
+        guest = accounts.read("site/accounts/client/client-plugin.wasm.br")
+    with zipfile.ZipFile(os.path.join(folder, "Supervisor.psi"), "a") as supervisor:
+        alias = "site/supervisor/guest/accounts.wasm.br"
+        if alias in supervisor.namelist():
+            refuse("the pinned Supervisor already has an Accounts guest plugin")
+        supervisor.writestr(zipfile.ZipInfo(alias), guest)
+    i = next(i for i, row in enumerate(placed) if row[0] == "Supervisor")
+    name, account, path, _, meta, tree = placed[i]
+    digest = sha256_of(os.path.join(folder, "Supervisor.psi"))
+    placed[i] = placed_names[name] = name, account, path, digest, meta, tree
     for name in [*SITE_ASSETS, "Tokens", "AppStore", "Accounts", *listings]:
         if name not in taken:
             refuse(f"cannot attach assets to absent base package {name}")

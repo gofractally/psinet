@@ -10,13 +10,12 @@
 // on it.
 import { appInHome, homeAddress } from "./account-part";
 import { landingPage } from "./landing";
-import { signInForHome } from "./sign-in-home";
+import { signInForHome, signUpForHome } from "./sign-in-home";
 
 const ROOT = location.host.slice(location.host.indexOf(".") + 1);
 
-// Sign in and sign up are one page: a name, then a passkey. It is the sign-in page FOR HOME: the person is in
-// Home as their account afterwards (sign-in-home.ts). A plain link: this page starts no round of its own.
 for (const a of document.querySelectorAll<HTMLAnchorElement>("[data-sign-in]")) a.href = signInForHome(location);
+for (const a of document.querySelectorAll<HTMLAnchorElement>("[data-sign-up]")) a.href = signUpForHome(location);
 for (const a of document.querySelectorAll<HTMLAnchorElement>("[data-open-home]")) a.href = homeAddress(location);
 // (A featured app: its place in Home. No link of this page leads to an app's own address.)
 for (const a of document.querySelectorAll<HTMLAnchorElement>("[data-app-link]")) a.href = appInHome(location, a.dataset.appLink) ?? a.href;

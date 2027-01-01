@@ -16,6 +16,7 @@
 #include <services/user/Tokens.hpp>
 
 #include <psibase/Actor.hpp>
+#include <psibase/checker.hpp>
 #include "psibase/crypto.hpp"
 #include "psibase/db.hpp"
 #include "psibase/nativeTables.hpp"
@@ -37,9 +38,8 @@ namespace
 {
    constexpr seconds ONE_WEEK = duration_cast<Seconds>(weeks(1));
 
-   // Use the same authorization boundary for the sender check and both
-   // kinds of invite credentials.
-   constexpr std::array redemptionMethods{"createAccount"_m, "newAccount"_m, "newNamed"_m};
+   // All issuing paths share these account-creation methods.
+   constexpr std::array redemptionMethods{"createAccount"_m, "newAccount"_m, "newNamed"_m, "joinNamed"_m};
 
    // What this service calls of `favor`, ON A NETWORK THAT HAS ONE. The base
    // system has no favor service: a network installs its own at that
@@ -172,15 +172,103 @@ Invite::Invite(psio::shared_pssz<Action> action)
       auto initRecord = Tables(getReceiver(), KvMode::read).open<InitTable>().get({});
       check(initRecord.has_value(), UserService::Errors::uninitialized);
    }
+}
 
-   if (getSender() != Credentials::CREDENTIAL_SENDER &&
-       std::ranges::contains(redemptionMethods, m))
+namespace
+{
+   // Only the Rust form of Accounts on this train exposes getSub.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wundefined-internal"
+   struct NameQuote
    {
-      auto method = m == "createAccount"_m ? "createAccount"
-                    : m == "newAccount"_m ? "newAccount"
-                                          : "newNamed";
-      abortMessage("Only " + Credentials::CREDENTIAL_SENDER.str() + " can call " + method);
+      uint32_t token;
+      uint64_t price, leastGift, base, until;
+   };
+   PSIO_REFLECT(NameQuote, token, price, leastGift, base, until)
+   struct Labels
+   {
+      NameQuote nameQuote(std::string name);
+      uint64_t  giftMinimum();
+      uint64_t  buyName(std::string name, uint64_t most);
+      std::optional<AccountNumber> getSub(AccountNumber parent, std::string label);
+   };
+#pragma clang diagnostic pop
+   PSIO_REFLECT(Labels, method(nameQuote, attr(name, utf8)), method(giftMinimum),
+                method(buyName, attr(name, utf8), most), method(getSub, parent, attr(label, utf8)))
+
+   SystemService::Account redemptionAccount(AccountNumber primary)
+   {
+      check(!primary.subaccount(), "An inviter must be a primary account");
+      auto child = Actor<Labels>{Invite::service, Accounts::service}.getSub(primary, "invites");
+      check(child && child->subaccount() && child->base() == primary, "Set up the invites subaccount first");
+      auto row = to<Accounts>().getAccount(*child);
+      check(row && row->authService == Invite::service && row->state == 0,
+            "The invites subaccount must use Invite directly");
+      return *row;
    }
+
+   RedemptionKey bindKey(AccountNumber inviter, const Checksum256& fingerprint)
+   {
+      auto child = redemptionAccount(inviter);
+      // Credentials still provides the proof lookup, expiry and unique id.
+      // An empty allow-list grants no actions through its shared sender.
+      auto cid = to<Credentials>().issue(fingerprint, ONE_WEEK.count(), std::vector<MethodNumber>{});
+      RedemptionKey key{cid, fingerprint, child.accountNum, child.authSequence};
+      Invite::Tables().open<RedemptionTable>().put(key);
+      return key;
+   }
+
+   AccountNumber boundSender(const InviteRecord& invite, const RedemptionKey& key)
+   {
+      auto child = redemptionAccount(invite.inviter);
+      check(key.cid == invite.cid && key.sender == child.accountNum &&
+                key.generation == child.authSequence, "Invitation authority changed");
+      check(invite.numAccounts != 0, outOfNewAccounts.data());
+      auto expiry = to<Credentials>().get_expiry_date(invite.cid);
+      check(expiry && *expiry > currentTime(), "Invitation expired");
+      return key.sender;
+   }
+}
+
+void Invite::canAuthUserSys(AccountNumber user)
+{
+   check(user.subaccount() != 0, "Invite only authenticates subaccounts");
+}
+
+bool Invite::checkAuthSys(uint32_t flags, AccountNumber sender, ServiceMethod action,
+                          std::vector<Claim> claims, std::optional<AccountNumber> signedIn)
+{
+   // Transact also asks on HTTP intake. A gateway session confers no authority.
+   (void)signedIn;
+   check(getSender() == Transact::service,
+         "Only direct invitation redemption is authorized");
+   check(action.service == service && std::ranges::contains(redemptionMethods, action.method),
+         "Invitation only authorizes redemption");
+   check(claims.size() == 1, "Expected one invitation claim");
+   auto& claim = claims.front();
+   check(isCurrentChecker(claim.verifier, claim.rawData), "Wrong invitation checker");
+   auto key = open<RedemptionTable>(KvMode::read).getIndex<1>().get(
+       sha256(claim.rawData.data(), claim.rawData.size()));
+   check(key.has_value(), noActiveCredential.data());
+   auto invite = open<InviteTable>(KvMode::read).getIndex<2>().get(key->cid);
+   check(invite && boundSender(*invite, *key) == sender, "Wrong invitation sender");
+   if ((flags & AuthInterface::firstAuthFlag) && !(flags & AuthInterface::readOnlyFlag))
+   {
+      auto billing = Billing::now();
+      if (billing.enabled())
+         to<Transact>().runAs(transactor<VirtualServer>(sender, billing.account)
+                                 .bill_to_sub(std::to_string(key->cid)), std::vector<ServiceMethod>{});
+   }
+   return true;
+}
+
+AccountNumber Invite::redemption(uint32_t id)
+{
+   auto invite = open<InviteTable>(KvMode::read).get(id);
+   check(invite.has_value(), inviteDNE.data());
+   auto key = open<RedemptionTable>(KvMode::read).get(invite->cid);
+   check(key.has_value(), noActiveCredential.data());
+   return boundSender(*invite, *key);
 }
 
 void Invite::init()
@@ -315,10 +403,8 @@ uint32_t Invite::createInvite(uint32_t             inviteId,
    Checksum256 fingerprint_checksum;
    std::memcpy(fingerprint_checksum.data(), fingerprint.data(), 32);
 
-   auto cid = to<Credentials>().issue(fingerprint_checksum,  //
-                                      ONE_WEEK.count(),      //
-                                      std::vector<MethodNumber>(redemptionMethods.begin(),
-                                                                redemptionMethods.end()));
+   auto binding = bindKey(sender, fingerprint_checksum);
+   auto cid = binding.cid;
 
    if (isBilling)
    {
@@ -353,7 +439,7 @@ uint32_t Invite::createInvite(uint32_t             inviteId,
          // with the account that bills.
          auto credential_resources = resources - resource_buffers_reserve;
          moveFunds(token, deposit,
-              billing.fuelOf(Credentials::CREDENTIAL_SENDER, std::to_string(cid)),
+              billing.fuelOf(binding.sender, std::to_string(cid)),
               credential_resources, "");
       }
    }
@@ -500,6 +586,8 @@ namespace
       else
          check(fuel.value == 0 && gift.value == 0, nothingToGiveIn.data());
       check(fuel.value <= Invite::favorMax && gift.value <= Invite::favorMax, giftTooLarge.data());
+      auto minimum = Actor<Labels>{Invite::service, Accounts::service}.giftMinimum();
+      check(gift.value >= minimum, "Gift below the current minimum for a new name");
       uint64_t total = fuel.value + gift.value;
       // The favor as `favor` will record it: reckoned now, and an amount it
       // cannot record is refused now, not when the invite is used.
@@ -517,10 +605,8 @@ namespace
       auto inviteTable = self.open<InviteTable>(KvMode::readWrite);
       check(!inviteTable.get(inviteId).has_value(), inviteIdTaken.data());
 
-      auto cid = to<Credentials>().issue(fingerprint_checksum,  //
-                                         ONE_WEEK.count(),      //
-                                         std::vector<MethodNumber>(redemptionMethods.begin(),
-                                                                redemptionMethods.end()));
+      auto binding = bindKey(sender, fingerprint_checksum);
+      auto cid = binding.cid;
       auto expires = to<Credentials>().get_expiry_date(cid);
       check(expires.has_value(), inviteCorrupted.data());
 
@@ -537,7 +623,7 @@ namespace
          // The credential's fuel pays for the transaction that creates the
          // account: its reserve with the account that bills.
          moveFunds(token, deposit,
-                   billing.fuelOf(Credentials::CREDENTIAL_SENDER, std::to_string(cid)), reserve,
+                   billing.fuelOf(binding.sender, std::to_string(cid)), reserve,
                    "");
       }
 
@@ -587,8 +673,16 @@ void Invite::newNamed(std::string name, AuthSig::KeySpec owner, AuthSig::KeySpec
    redeem(id, std::move(name), std::move(owner), std::move(active));
 }
 
+void Invite::joinNamed(uint64_t maximum, std::string name, AuthSig::KeySpec owner, AuthSig::KeySpec active)
+{
+   check(isAccountName(name), "Invalid account name");
+   auto id = AccountNumber{name};
+   redeem(id, id.isHashed() ? optional<string>{name} : std::nullopt,
+          std::move(owner), std::move(active), maximum);
+}
+
 void Invite::redeem(AccountNumber newAccount, optional<string> spelling,
-                    AuthSig::KeySpec owner, AuthSig::KeySpec active)
+                    AuthSig::KeySpec owner, AuthSig::KeySpec active, uint64_t maximum)
 {
    auto cid_opt = to<Credentials>().get_active();
    check(cid_opt.has_value(), noActiveCredential.data());
@@ -597,13 +691,34 @@ void Invite::redeem(AccountNumber newAccount, optional<string> spelling,
    auto inviteTable = Tables().open<InviteTable>();
    auto invite      = inviteTable.getIndex<2>().get(cid);
    check(invite.has_value(), inviteDNE.data());
-   check(invite->numAccounts > 0, outOfNewAccounts.data());
+   // Also check at execution. An action sent inline cannot rely on a
+   // previous top-level authentication or on the primary's authority.
+   auto key = open<RedemptionTable>(KvMode::read).get(cid);
+   check(key && boundSender(*invite, *key) == getSender(), "Wrong invitation sender");
    invite->numAccounts -= 1;
    inviteTable.put(*invite);
 
    auto credential_key = to<Credentials>().getFingerprint(cid);
    check(credential_key != keyFingerprint(owner.key) && credential_key != keyFingerprint(active.key),
          needUniquePubkey.data());
+   auto giftTable = Tables().open<GiftTable>();
+   auto gift      = giftTable.get(invite->id);
+   // Requote atomically. A lower price leaves more for the recipient.
+   // If any subsequent action fails the purchase and the credential roll back.
+   auto names = Actor<Labels>{Invite::service, Accounts::service};
+   auto name  = spelling.value_or(newAccount.str());
+   auto quote = names.nameQuote(name);
+   if (quote.token)
+   {
+      check(quote.price <= maximum, "Name price increased. Review the new price.");
+      check(gift && gift->state == GiftState::open && gift->token == quote.token &&
+                gift->gift.value >= quote.price, "This gift cannot cover that name");
+      moveFunds(quote.token, heldFor(invite->inviter, invite->id),
+                TokensAddress::held(Accounts::service, Invite::service, TokensKind::own(0)),
+                Quantity{quote.price}, "");
+      check(names.buyName(name, maximum) == quote.price, "Name price changed");
+      gift->gift.value -= quote.price;
+   }
    // `auth-sig` refuses a name that exists: the account below is new, made here.
    // Its recovery partner is the account that made the invite: this service's
    // own record of it, and nothing whoever holds the invite's key sends could
@@ -624,8 +739,6 @@ void Invite::redeem(AccountNumber newAccount, optional<string> spelling,
    if (billing.named())
       billing.service().set_inviter(newAccount, invite->inviter);
 
-   auto giftTable = Tables().open<GiftTable>();
-   auto gift      = giftTable.get(invite->id);
    if (gift.has_value() && gift->state == GiftState::open)
    {
       auto held = heldFor(invite->inviter, invite->id);
@@ -750,6 +863,19 @@ namespace
       }
 
       self.open<InviteTable>(KvMode::readWrite).remove(invite);
+      auto keys = self.open<RedemptionTable>(KvMode::readWrite);
+      auto key = keys.get(invite.cid);
+      check(key.has_value(), inviteCorrupted.data());
+      auto billing = Billing::now();
+      if (billing.named())
+      {
+         auto row = to<Accounts>().getAccount(key->sender);
+         // A former auth service cannot move the child's remaining reserve.
+         if (row && row->authService == Invite::service && row->state == 0)
+            to<Transact>().runAs(transactor<VirtualServer>(key->sender, billing.account)
+                                    .del_res_sub(std::to_string(invite.cid)), std::vector<ServiceMethod>{});
+      }
+      keys.remove(*key);
       to<Credentials>().consume(invite.cid);
       self.emit().history().updated(invite.id, getSender(), event);
       return refund;

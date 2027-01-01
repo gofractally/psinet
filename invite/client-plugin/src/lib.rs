@@ -54,6 +54,11 @@ table!(Label, persistent, u32, |row| row.id);
 mod others {
     use psibase_client_plugin::interface;
     interface! {
+        pub trait Accounts = "accounts" {
+            fn propose_child(slot: u8, label: String);
+        }
+    }
+    interface! {
         /// The Contacts app's plugin: the one thing another app may ask
         /// that adds to the list, and the person does the adding there.
         pub trait Contacts = "contacts" {
@@ -246,25 +251,31 @@ fn done(text: &str, applied: host::Applied) -> Done {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct QuoteRow {
-    billing: bool,
-    token: u32,
-    precision: u8,
-    label: String,
-    cost: String,
-    cost_units: String,
-    deposit: String,
-    deposit_units: String,
+psio_pql_macros::pql_query! {
+    mod funding,
+    schema = "service-api/query.bin",
+    scalars(AccountNumber = u64),
+    query = "query ($user: AccountNumber!) { quote(inviter: $user) {
+        invite_slot: inviteSlot billing token precision label cost cost_units: costUnits
+        deposit deposit_units: depositUnits minimum
+    } }",
 }
 
-async fn quote_of(user: &str) -> Result<QuoteRow> {
-    #[derive(Deserialize)]
-    struct Data {
-        quote: QuoteRow,
+async fn quote_of(user: &str) -> Result<funding::Data> {
+    use psio::graphql::prepared::{read, Answer};
+    let user = psibase::AccountNumber::from_text(user)
+        .ok_or_else(|| Error::new("Invalid inviter"))?
+        .value;
+    let request = funding::Variables { user }.request().map_err(Error::new)?;
+    let bytes = host::query_as(host::PQL, request).await?;
+    match read::<funding::Data>(&bytes).map_err(Error::new)? {
+        Answer::Data {
+            data: Some(data),
+            errors,
+        } if errors.is_empty() => Ok(data),
+        Answer::Refused(why) => Err(Error::new(why)),
+        _ => Err(Error::new("Unable to read invitation terms")),
     }
-    Ok(ask::<Data>(format!("query {{ quote(inviter: \"{user}\") {{ billing token precision label cost costUnits deposit depositUnits }} }}")).await?.quote)
 }
 
 fn unhex(text: &str) -> Option<Vec<u8>> {
@@ -292,9 +303,10 @@ impl ApiHandler for Plugin {
 
     async fn quote(&self) -> Result<Quote> {
         own_view()?;
-        let row = quote_of(&signed_in()?).await?;
+        let row = quote_of(&signed_in()?).await?.quote;
         Ok(Quote {
             available: row.billing,
+            minimum_units: row.minimum.to_string(),
             label: row.label,
             precision: row.precision,
             cost: plain_decimal(&row.cost),
@@ -444,12 +456,19 @@ impl ApiHandler for Plugin {
         if id == 0 || !url_text(&sealed, 1024) || !url_text(&secret, 64) {
             return Err(Error::new("not an invite's key"));
         }
-        let quote = quote_of(&user).await?;
+        let quote = quote_of(&user).await?.quote;
         if !quote.billing {
             return Err(Error::new(words::NO_BILLING));
         }
         let fuel = words::units(&fuel, quote.precision, "The fuel").map_err(Error::new)?;
         let gift = words::units(&gift, quote.precision, "The gift").map_err(Error::new)?;
+        if gift < quote.minimum {
+            return Err(Error::new(format!(
+                "Give at least {} {} for the account name.",
+                words::decimal(quote.minimum, quote.precision),
+                quote.label
+            )));
+        }
         if fuel == 0 && gift == 0 {
             return Err(Error::new(words::NOTHING));
         }
@@ -464,6 +483,15 @@ impl ApiHandler for Plugin {
             .ok_or_else(|| Error::new("The amounts are too large."))?;
 
         let tx = host::open_transaction().await?;
+        if quote.invite_slot != 0 {
+            if let Err(error) = others::accounts::Proxy(Remote::new("accounts"))
+                .propose_child(quote.invite_slot, "invites".into())
+                .await
+            {
+                tx.drop().await?;
+                return Err(error);
+            }
+        }
         // The deposit's place exists before anything is paid into it.
         let open = Service::pack().openDeposits();
         tx.add(open.method, open.rawData.to_vec()).await?;

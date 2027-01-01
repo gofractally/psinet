@@ -292,6 +292,27 @@ else
     fail "psibase's script did not open sign-up (out/chain/psinet-first/signup/open.log)"
 fi
 
+# The sign-up service's own accounts must exist before prices apply.
+# Account creation, including short names, is paid for from this point on.
+# A positive gift floor distinguishes an active schedule on repeat runs.
+if [ "$billing_only" = 0 ]; then
+    sent floor "[$(act "$producer" accounts giftMinimum '{}')]" ||
+        fail "Accounts did not answer giftMinimum: $(said)"
+    floor=$(answer giftMinimum) || fail "missing minimum name gift"
+    if [ "$floor" = 0 ]; then
+        # Psinet launch policy in atomic PSI units. Price computation, rounding,
+        # demand corrections and the gift floor all belong to Accounts.
+        prices=$(printf '{"token":%s,"base":10000,"starts":[10000000000,1389500000,193070000,26830000,3730000,518000,72000,10000],"targets":[4,4,7,14,168,2030,25200,577374],"periods":[10368000,2419200,604800,604800,604800,604800,604800,604800]}' "$token")
+        sent market "[$(act accounts accounts openNames "$prices")]" ||
+            fail "could not enable name pricing: $(said)"
+        sent floor "[$(act "$producer" accounts giftMinimum '{}')]" ||
+            fail "could not confirm name pricing: $(said)"
+        floor=$(answer giftMinimum) || fail "missing minimum name gift"
+    fi
+    [ "$floor" -gt 0 ] || fail "name pricing was not enabled"
+    say "Name prices active. Minimum spendable gift is $floor units."
+fi
+
 # ---- 5. the token's number beside the chain ----------------------------------
 
 echo "$token" > "$chain/psi-token" || fail "could not write the file psi-token"

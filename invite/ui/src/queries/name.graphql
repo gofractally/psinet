@@ -1,0 +1,1 @@
+query ($name: String!) { nameCheck(name: $name) { ok problem taken token priceUnits } }

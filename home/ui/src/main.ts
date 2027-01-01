@@ -238,6 +238,8 @@ let roleSaid = "";
  * own page paints its plain ground and not the landing page (`draw`, desk.ts `ownPagePaints`).
  */
 let welcomeKnown: WelcomeKnown = "decided";
+let profileOffer = false;
+let openingHome = !!welcomeAsked(location.pathname, location.search);
 /** "<A> opened <B>": the dock's notice under the bar while an app another app's page brought forward is in front (opened.ts). */
 let openedBy: Opened | undefined;
 /**
@@ -1533,6 +1535,9 @@ const draw = () => {
     $("desktop").hidden = !!active || !who || apart !== undefined || waitsPlain({ pending: !!pending && stray?.app !== pending.app, appsRead, listRead: listRead() }) || ownPagePaints({ welcome: welcomeKnown }) === "ground" || settingsPage.up;
     // (Of the landing page: the home screen, or the store's list behind its icon. And the launcher is told whether it is what the stage shows.)
     $("launcher-root").hidden = !launcherUp();
+    if (openingHome && answered && (!who || welcomeKnown === "decided" || !!apart || !!active)) openingHome = false;
+    $("opening-home").hidden = !openingHome;
+    $("setup-offer").hidden = !profileOffer || !launcherUp() || !welcomeSteps(apps.map((a) => a.app)).length;
     $("store-screen").hidden = !who || !!stray || !storeUp;
     drawLauncher();
     // ("Add an app", the row under the home screen: shown with it, and as this device now knows things.)
@@ -3017,6 +3022,7 @@ const fillTop = () => {
     if (picture && welcomeLogo.getAttribute("src") !== picture) welcomeLogo.src = picture;
     if (!picture) welcomeLogo.removeAttribute("src");
     $("welcome-title").textContent = `Welcome to ${net}`;
+    $("setup-title").textContent = `Welcome to ${net}`;
     const logo = picture ? el("img", { class: "mark net icon", id: "net-logo", alt: "", "aria-hidden": "true", src: picture }) : mark(`network ${NETWORK}`, net, "mark net");
     // Keep a renamed network's own text and artwork. The native button and
     // its accessible name stay the same with or without the wordmark.
@@ -4636,6 +4642,15 @@ document.addEventListener("click", (event) => {
         case "sign-in":
             if (!answered) return;
             return void account.signIn({ path: placeForRound() });
+        case "setup-start":
+        case "setup-skip": {
+            if (!profileOffer || !who || !launcherUp()) return;
+            profileOffer = false;
+            if (t.dataset.do === "setup-skip") return draw();
+            desk.welcome = { at: 0 };
+            save();
+            return stepWelcome();
+        }
         case "welcome-store":
             // (The welcome's way to the apps: the store's page, framed as any app's is. `showVisitor`.)
             return show(STORE_APP, "/", true);
@@ -6108,6 +6123,7 @@ let begun = false;
 const start = (account_: string | null) => {
     if (begun && account_ === who) return;
     begun = true;
+    profileOffer = false;
     // Another account (or nobody): nothing of the last one stays loaded, and nothing of its figures stays in the bar.
     unloadAll();
     closePanel();
@@ -6419,11 +6435,15 @@ const start = (account_: string | null) => {
         // visitor away to sign in.)
         const next = asked && !wanted ? (nextAsked(location.search) ?? nextKept(keptPlaceOf(tabKeeper(), Date.now()))) : undefined;
         const nextPath = next ? `${next.path}${next.key === undefined ? "" : takeFragment(tabKeeper(), next.key, Date.now())}` : "";
-        if (asked) history.replaceState(null, "", "/");
+        if (asked) {
+            profileOffer = !next && !wanted && new URLSearchParams(location.search).has("invite");
+            history.replaceState(null, "", "/");
+        }
         // (Which welcome is kept, waiting or not: desk.ts `arrivalWelcome`. The address names nobody to the dock, so
         // there is no record to read and nothing to wait for.)
         if (asked) {
-            desk.welcome = arrivalWelcome(asked, !!next);
+            if (profileOffer) delete desk.welcome;
+            else desk.welcome = arrivalWelcome(asked, !!next);
             save();
         }
         // (Where it was going first. Else a welcome under way goes on where it was; and one that WAITS is offered at
@@ -6722,6 +6742,10 @@ askUntilAnswered(
             if (answer === null && who === null) account.enterQuietly();
         },
         late: (is) => {
+            if (is) {
+                openingHome = false;
+                $("opening-home").hidden = true;
+            }
             $("unreached").hidden = !is;
             $("unreached").textContent = is ? unreachedWords(networkLabel()) : "";
         },

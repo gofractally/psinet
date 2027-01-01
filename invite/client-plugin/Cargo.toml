@@ -12,6 +12,7 @@ doctest = false
 
 [dependencies]
 psio.workspace = true
+psio-pql-macros = { path = "../../psibase/external/psio/rust/psio-pql-macros" }
 psibase.workspace = true
 invite-service-api = { path = "service-api" }
 psibase_client_plugin.workspace = true

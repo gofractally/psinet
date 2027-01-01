@@ -256,6 +256,12 @@ mod service {
         unimplemented!()
     }
 
+    /// The signed upper bound is denominated in the gift token's smallest units.
+    #[action]
+    fn joinNamed(maximum: u64, name: String, owner: KeySpec, active: KeySpec) {
+        unimplemented!()
+    }
+
     /// The sender accepts an invite.
     /// Calling this action also requires that the sender authorizes the transaction with the
     /// proof for the credential associated with the invite.
@@ -309,6 +315,28 @@ mod service {
     /// Called synchronously by other services to retrieve the specified invite record
     #[action]
     fn getInvite(inviteId: u32) -> Option<crate::InviteRecord> {
+        unimplemented!()
+    }
+
+    /// Numeric sender fixed at issuance, checked against the current child.
+    #[action]
+    fn redemption(id: u32) -> AccountNumber {
+        unimplemented!()
+    }
+
+    #[action]
+    fn canAuthUserSys(user: AccountNumber) {
+        unimplemented!()
+    }
+
+    #[action]
+    fn checkAuthSys(
+        flags: u32,
+        sender: AccountNumber,
+        action: psibase::ServiceMethod,
+        claims: Vec<psibase::Claim>,
+        signedIn: Option<AccountNumber>,
+    ) -> bool {
         unimplemented!()
     }
 

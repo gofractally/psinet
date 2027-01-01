@@ -1,4 +1,6 @@
 import path from "path";
+import fs from "node:fs";
+import { loadSchema, prepareArtifact } from "../../../../external/psio/js/src/index";
 import { defineConfig } from "vite";
 
 import {
@@ -18,6 +20,18 @@ verifyViteCache(appDirectory);
 // public/accept.css, copied as it is; the script: `accept-entry` below).
 export default defineConfig((config) => ({
     plugins: [
+        {
+            name: "invite-pql",
+            enforce: "pre",
+            load(id) {
+                const file = id.split("?")[0];
+                if (!file.endsWith(".graphql")) return null;
+                const bin = path.resolve(__dirname, "../client-plugin/service-api/query.bin");
+                this.addWatchFile(bin);
+                const artifact = prepareArtifact(loadSchema(new Uint8Array(fs.readFileSync(bin))), fs.readFileSync(file, "utf8"));
+                return `export default ${JSON.stringify(artifact)};`;
+            },
+        },
         createSharedViteConfig({ manualChunks: {} }),
         createPsibaseConfig(config, { appDirectory }),
         {

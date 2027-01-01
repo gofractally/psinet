@@ -54,7 +54,7 @@ network wants its dock to show of its own apps is the network's to hold.
   three Supervisor patches touch: the three were made again on this
   pin, and `supervisor/upstream.trees` and `supervisor/broker.trees` name
   the trees they now apply to.
-- **The pin now:** `2e8418d0f8bdb51256d812856be14fe6941314d1` (31 Dec
+- **The pin of 31 Dec, evening:** `2e8418d0f8bdb51256d812856be14fe6941314d1` (31 Dec
   2026, evening): psibase's eleventh set, which holds the plugin
   library's step to contracts 5 and 6.
   (It is `098b91cb3b`, the set as it was tested, joined with the head of
@@ -84,6 +84,22 @@ network wants its dock to show of its own apps is the network's to hold.
   `supervisor/broker.trees`): the plugin library is the pin's but for
   one line, and psinet's reader for the older table layout is gone,
   because the pin's table store empties that layout when it opens.
+- **The pin now:** `3f0691345a70c0dfea9d2e252b7057494af45a6a` (31 Dec
+  2026, night): psibase's sixteenth set, the one by which an account's
+  owner can be changed (the accounts service and the service library
+  changed; no contract of the plugin library moved). Between
+  `2e8418d0f8` and it `packages/user/Home` differs in four files (`git
+  -C psibase diff --stat 2e8418d0f8 3f0691345a -- packages/user/Home`):
+  `ui/src/arrive.ts`, `ui/src/carry.ts` and their two tests, which say
+  in a sentence of its own that a key's Remove was refused and its row
+  could not be read. All four carry psinet's changes, and the pin's
+  change was joined to each with no line in conflict. CommonApi changed
+  in one file (the page library's `messaging/client-plugin.ts`: that
+  answer's new word) and Supervisor in eight (the same work, in its
+  host). Two of the three Supervisor patches were made again on this
+  pin (`sites.patch`, `host.patch`; `supervisor/upstream.trees` names
+  the trees); `broker.patch` is the same bytes, because nothing it
+  applies to changed.
 - **Not copied:** nothing of that folder.
 - **psinet's own file here:** this one.
 - **Why here:** psibase gives the base's dock, and a network may put its

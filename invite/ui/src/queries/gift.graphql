@@ -1,0 +1,1 @@
+query ($id: Int!) { giftInvite(id: $id) { state fromHost token precision label giftUnits } }

@@ -16,6 +16,7 @@
         <meta name="color-scheme" content="dark light" />
         <!-- THE PERSON'S SCHEME BEFORE THE FIRST PICTURE (common-lib `preferences.ts`): a script here is read before the page is drawn. -->
         <script src="/common/preferences.js"></script>
+        <link rel="stylesheet" href="/src/opening.css" />
         <link rel="icon" href="/psinet.png" />
         <!--
             INSTALLED AS AN APP (src/pwa.ts; README, "Installed as an app"). The manifest names the dock's whole origin
@@ -33,6 +34,7 @@
         <title>__NETWORK_TITLE__</title>
     </head>
     <body>
+        <div id="opening-home" role="status" hidden>Opening Home…</div>
         <!-- THE ONE BAR. Only what the dock and the supervisor know is in it: no app puts anything here. -->
         <header id="top">
             <div class="l">
@@ -86,6 +88,11 @@
                 <!-- (The App Store could not say the account's apps, and there is nothing to show: the reason and its one press.) -->
                 <div id="tiles"></div>
                 <!-- THE ACCOUNT'S APPS AS A HOME SCREEN: icons on screens that are swiped, folders, a mode in which they are moved (src/launcher.tsx, put here by main.ts `drawLauncher`). -->
+                <section id="setup-offer" aria-label="Account setup" hidden>
+                    <span id="setup-title">Welcome</span>
+                    <button class="link" type="button" data-do="setup-start">Set up profile</button>
+                    <button class="link" type="button" data-do="setup-skip">Not now</button>
+                </section>
                 <div id="launcher-root"></div>
                 <!-- "ADD AN APP": the dock's own row under the home screen (src/add-field.ts, bound by main.ts). She types an account's name and presses "Add". Top to bottom: the label, the one line (it keeps its place when empty), then the field with "Add" beside it. Nothing but her typing fills the field. -->
                 <form id="add-app" novalidate hidden>
@@ -148,8 +155,8 @@
         <!-- A TRANSACTION WENT OUT AS THE ACCOUNT IN USE: the account button's pulse, said for a person who cannot see the bar. Spoken, NOT DRAWN (dock.css): it holds its words while the pulse runs and is empty otherwise (src/sent-pulse.ts). Outside the bar: nothing is added to the bar for a send. -->
         <p id="sent-said" role="status"></p>
         <!-- The frame of the dock's own that opens that window (src/opener.ts). -->
-        <iframe id="opener" src="/opener.html" title="" hidden></iframe>
+        <iframe id="opener" title="" hidden></iframe>
         <noscript>The desktop needs scripts to run.</noscript>
-        <script type="module" src="/src/main.ts"></script>
+        <script type="module" src="/src/entry.ts"></script>
     </body>
 </html>

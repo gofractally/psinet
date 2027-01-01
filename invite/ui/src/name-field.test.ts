@@ -31,7 +31,7 @@ describe("the field where a new account's name is chosen", () => {
     });
 
     it("states the rule the service has: eight or more, and no upper end it does not have", () => {
-        expect(RULE).toBe("8 or more lowercase letters, digits or hyphens, starting with a letter.");
+        expect(RULE).toBe("Start with a letter. Use lowercase letters, digits or hyphens.");
         expect(RULE).not.toMatch(/8 to 10/);
         expect(LONGEST).toBe(24);
     });
@@ -70,11 +70,11 @@ describe("the page the field is on (accept.ts, read as it is written)", () => {
         expect(source).not.toMatch(/credentials\s*\.\s*(get|create)\s*\(|mediation/);
     });
 
-    it("leaves the field as the person goes on in the other window, and as the page turns to what is over", () => {
+    it("leaves the field as this tab goes to Vault, and as the page turns to what is over", () => {
         expect(source).toMatch(/busy = true;\s*alert\.hidden = true;[^;]*\s*leaveField\(\);\s*input\.disabled = true;/);
         // (Every place the page's content is replaced leaves the field first.)
         const replaced = [...source.matchAll(/main\.replaceChildren\(/g)];
-        expect(replaced).toHaveLength(2);
+        expect(replaced).toHaveLength(1);
         for (const at of replaced) expect(source.slice(at.index! - 40, at.index!)).toMatch(/leaveField\(\);\s*$/);
     });
 

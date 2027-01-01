@@ -1,0 +1,37 @@
+# Signup and returning to Home
+
+Use a disposable chain and its test provider. Each run creates an account. Supply a fresh friend link on standard input. The walk never needs a real user's passkey.
+
+```sh
+export PSIBASE_HOST=journey.lvh.me
+export PLAYWRIGHT_CORE=/path/to/directory/containing/node_modules
+ENGINE=webkit node signup-reopen.mjs 8976 www
+ENGINE=chromium node signup-reopen.mjs 8976 friend < fresh-invite.txt
+```
+
+Both engines support both paths. Use a chain with the Psinet price schedule active. The disposable fixture assumes `q` is available and too expensive, `accounts` is taken, and the gift covers a seven-letter handle. Use fresh links for each run. The test waits for the actual price and a decodable image, checks affordability and changes the handle to catch stale pictures.
+
+The sign-up view uses the published Invite PQL schema. Before leaving for Vault it seals the approved maximum in the same one-use envelope as the invitation secret. The view checks the packed purchase against the handle, maximum and both keys before it signs. The market can settle for less. A higher price requires a new decision.
+
+The default smoke test reopens Home immediately after closing every tab. It checks the signed-in launcher, the host account in `/common/whoami`, the device account in Supervisor, the login and guest requests, and that the embedded Invite frame submitted the transaction. A second login, second tab or unexpected passkey prompt fails the test.
+
+## Slow check
+
+Run this explicitly in the exhaustive suite. The two-minute guest proof previously masked a missing Supervisor session on partitioned storage. Changing only the browser clock cannot expire proof held by the node. This case waits 130 seconds with all tabs closed and checks the same account on return.
+
+```sh
+ENGINE=webkit node signup-reopen.mjs 8976 www --after-expiry
+ENGINE=chromium node signup-reopen.mjs 8976 friend --after-expiry < another-invite.txt
+```
+
+Use `TEST_BROWSER` for a Playwright executable. A local lab can set `TEST_CONNECT_PORT` to a loopback CONNECT proxy restricted to the test suffix and port. The browser context accepts the disposable lab certificate. Chromium uses a virtual authenticator. In WebKit the software authenticator runs only at the test Vault origin. This covers tab closure in a single browser context. Browser process restarts, device biometrics and third-party identity providers require separate checks.
+
+## Why the order matters
+
+1. A friend's `invite.<host>/i/…` serves the preview. The browser replaces that page with `home.<host>/@invite/i/…` in the same tab. From www, Sign up goes straight to the host provider, which issues a link and joins the same path.
+2. Home removes the fragment before starting the frames. The embedded Invite page at `/join.html` receives `join/show`, checks the name and keeps the sealed choice. Home relays `join/relay` to Vault's `/enter.html` as `enter/invite`. The Vault frame prepares the one-time return in Home's partition.
+3. Vault requests the passkey at its own top-level origin. Home's return route restores the frames and relays the public keys to Invite with `join/keys`. Invite signs and posts account creation from its frame. The invitation key remains with Invite.
+4. A second automatic visit to Vault confirms the result and finalizes the account. The user approves the passkey once. Home collects the grant and Supervisor uses `arrive/finish` for the host cookie, guest session and plugin host.
+5. WebKit can give the embedded Supervisor a separate store. The top-level Supervisor visit redeems the guest proof while it is valid and receives the signing grant in its own context. It needs no visible login form.
+
+In the WebKit lab subdomains of `.localhost` did not carry the strict Vault transit cookie under Home. Use locally mapped names under one shared site for that case. Keep the cookie policy unchanged.

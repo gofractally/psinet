@@ -9,7 +9,7 @@ import { type Bytes, LIMIT_TOO_SMALL, NETWORK_CANNOT, NOT_IN_TIME, NO_ANSWER, ty
 import { make, open, sign } from "./link";
 import { FILE_HEAD, FILE_HEADS, HOST_CHECKERS, type Read, fromHex, hashOfCode, headOfCase, packCheckers, preimageOf, readSigned, toHex, wireOf } from "./new-form.testkit";
 
-const ACTION = { sender: "cred-sys", service: "invite", method: "newAccount", rawData: "0401000000ff" };
+const ACTION = { sender: "alice+3", service: "invite", method: "newAccount", rawData: "0401000000ff" };
 const TOO_EARLY = "transaction was submitted too early: it may expire at most 10 seconds after the block's time";
 const EXPIRED = "transaction has expired";
 /** What a chain says of a transaction that names a block it does not hold: the node and Transact say it in the same words. */
@@ -82,6 +82,13 @@ afterEach(() => {
 // THE CREATING TRANSACTION, as doc/consensus/claims.md has it (sections 2, 3 and 8): packed by the page itself,
 // with the 13-byte header, a budget counted in the head's pair, and signed for the whole id of the block it names.
 describe("the creating transaction", () => {
+    it("refuses a primary, the shared sender and unrelated methods before signing", async () => {
+        for (const action of [{ ...ACTION, sender: "alice" }, { ...ACTION, sender: "cred-sys" }, { ...ACTION, method: "delInvite" }]) {
+            const { node, log } = nodeOf({ seconds: S }, []);
+            await expect(sendFresh(node, action, claim())).rejects.toThrow("subaccount");
+            expect(log).toEqual([]);
+        }
+    });
     it("is hash mode: it ends 8 seconds after the HEAD's time, carries no flag, and names the block the head gives", async () => {
         const { node, sent } = nodeOf({ seconds: S, index: 7 }, [{ ok: true }]);
         await sendFresh(node, ACTION, claim());
@@ -100,7 +107,7 @@ describe("the creating transaction", () => {
         const { node, sent } = nodeOf({ seconds: S }, [{ ok: true }]);
         await sendFresh(node, ACTION, claim());
         expect(sent[0].actions.map((a) => [a.sender, a.service, a.method, toHex(a.rawData)])).toEqual([
-            [accountNumber("cred-sys"), accountNumber("invite"), methodToNumber("newAccount"), "0401000000ff"],
+            [accountNumber("alice") + 3n, accountNumber("invite"), methodToNumber("newAccount"), "0401000000ff"],
         ]);
     });
 
@@ -444,15 +451,15 @@ describe("what is not signed", () => {
 
 describe("a refusal for the invitation's prepaid fuel", () => {
     // What a node answered the first use of an invite on a chain just started (gofractally/psibase#2532).
-    const SHORT = "cred-sys.0 has insufficient resource balance";
+    const SHORT = "alice+3.0 has insufficient resource balance";
 
     it("is recognised when it is the credential's reserve that is short, and nothing else is", () => {
         expect(isFuelRefusal(SHORT)).toBe(true);
-        expect(isFuelRefusal("cred-sys.4294967295 has insufficient resource balance")).toBe(true);
+        expect(isFuelRefusal("alice+3.4294967295 has insufficient resource balance")).toBe(true);
         // Another account's fuel, the credential account's own, or other words: not this.
         expect(isFuelRefusal("alice has insufficient resource balance")).toBe(false);
-        expect(isFuelRefusal("alice.cred-sys.0 has insufficient resource balance")).toBe(false);
-        expect(isFuelRefusal("cred-sys has insufficient resource balance")).toBe(false);
+        expect(isFuelRefusal("alice.alice+3.0 has insufficient resource balance")).toBe(false);
+        expect(isFuelRefusal("alice+3 has insufficient resource balance")).toBe(false);
         expect(isFuelRefusal("account already exists")).toBe(false);
         expect(isFuelRefusal("")).toBe(false);
     });

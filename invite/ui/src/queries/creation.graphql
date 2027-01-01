@@ -1,0 +1,5 @@
+query ($id: Int!, $maximum: UInt64!, $account: String!, $owner: String!, $ownerSeq: String!, $active: String!, $activeSeq: String!) {
+  creation(id: $id, maximum: $maximum, account: $account, owner: $owner, ownerSeq: $ownerSeq, active: $active, activeSeq: $activeSeq) {
+    sender service method data
+  }
+}

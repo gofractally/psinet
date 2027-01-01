@@ -9,7 +9,7 @@ import { type Made, linkOf, make } from "./link";
 import { qrElement } from "./qr";
 import { type Invite, cleanWhom, contactAddress, gives, rowOf } from "./rows";
 
-type Quote = { available: boolean; label: string; precision: number; cost: string; cost_units: string; deposit: string; deposit_units: string };
+type Quote = { minimum_units: string; available: boolean; label: string; precision: number; cost: string; cost_units: string; deposit: string; deposit_units: string };
 type Done = { text: string; block: number };
 type Methods = {
     quote: { args: Record<string, never>; result: Quote };
@@ -112,6 +112,8 @@ const drawSums = (): boolean => {
     if (quote && !quote.available) says = "This network has no token for fuel yet, so there is nothing an invite could give.";
     if (quote?.available) {
         const [f, g] = [units(fuel.value, quote.precision), units(gift.value, quote.precision)];
+        const minimum = BigInt(quote.minimum_units);
+        $("gift-floor").textContent = minimum ? `At least ${decimal(minimum, quote.precision)} ${quote.label} to cover a name` : "Theirs to spend";
         const cost = BigInt(quote.cost_units);
         const deposit = BigInt(quote.deposit_units);
         $("cost").textContent = `${quote.cost} ${quote.label}`;
@@ -121,7 +123,10 @@ const drawSums = (): boolean => {
             $("total").textContent = "";
             $("from").textContent = "";
         } else {
-            if (f === 0n && g === 0n) {
+            if (g < minimum) {
+                ok = false;
+                says = `Give at least ${decimal(minimum, quote.precision)} ${quote.label} for a name. Fuel is separate.`;
+            } else if (f === 0n && g === 0n) {
                 ok = false;
                 says = "An invite gives fuel, a gift, or both.";
             }

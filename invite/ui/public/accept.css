@@ -1,13 +1,13 @@
 /* The accept page (invite.<network>/i/<id>): one column, dark or light as the person chose (or as the device is),
    Apple's sizes on a phone (17pt body, 44pt targets, the safe areas). */
 :root {
-    --bg: #0f1117;
-    --panel: #171a23;
-    --line: #262a36;
-    --ink: #f2f3f7;
+    --bg: #0f191b;
+    --panel: #192729;
+    --line: #314244;
+    --ink: #f4f7f6;
     --muted: #9aa1b2;
-    --accent: #7c8cff;
-    --accent-ink: #0f1117;
+    --accent: #ffac32;
+    --accent-ink: #0f191b;
     --ok: #57d28a;
     --bad: #ff8a7a;
     --alert: #3a1d1a;
@@ -15,13 +15,13 @@
 }
 @media (prefers-color-scheme: light) {
     :root {
-        --bg: #f4f5f8;
+        --bg: #fafbf9;
         --panel: #ffffff;
         --line: #d5d9e3;
-        --ink: #14171f;
-        --muted: #566074;
-        --accent: #3a4bd1;
-        --accent-ink: #ffffff;
+        --ink: #142629;
+        --muted: #506465;
+        --accent: #ffac32;
+        --accent-ink: #142629;
         --ok: #17713f;
         --bad: #b3261e;
         --alert: #fde8e5;
@@ -41,7 +41,7 @@ body {
 main {
     max-width: 26rem;
     margin: 0 auto;
-    padding: calc(env(safe-area-inset-top) + 2.5rem) calc(env(safe-area-inset-right) + 1.25rem) calc(env(safe-area-inset-bottom) + 2rem) calc(env(safe-area-inset-left) + 1.25rem);
+    padding: calc(env(safe-area-inset-top) + 1.5rem) calc(env(safe-area-inset-right) + 1.25rem) calc(env(safe-area-inset-bottom) + 2rem) calc(env(safe-area-inset-left) + 1.25rem);
     display: flex;
     flex-direction: column;
     align-items: stretch;
@@ -62,7 +62,7 @@ h1 b { color: var(--ink); font-weight: 700; }
 form { margin-top: 1.5rem; display: flex; flex-direction: column; }
 label { font-size: 0.85rem; color: var(--muted); margin: 0 0 0.2rem 0.15rem; }
 .field { display: flex; align-items: center; gap: 0.5rem; min-height: 48px; padding: 0 0.9rem; background: var(--panel); border: 1.5px solid var(--line); border-radius: 12px; }
-.field:focus-within { border-color: var(--accent); }
+.field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px #ffac3240; }
 .field span { color: var(--muted); }
 .field input { flex: 1; min-width: 0; min-height: 44px; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; }
 /* What is said of the name is ABOVE its field: a list a browser draws under the field covers none of it. */
@@ -80,7 +80,7 @@ label { font-size: 0.85rem; color: var(--muted); margin: 0 0 0.2rem 0.15rem; }
 .button.primary { background: var(--accent); color: var(--accent-ink); }
 .button.ghost { background: var(--panel); color: var(--ink); }
 .button:disabled { opacity: 0.45; cursor: default; }
-.button:focus-visible, .field input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* (The buttons Safari draws inside a field it takes for a sign-in's: this field is nobody's sign-in.) */
 .field input::-webkit-credentials-auto-fill-button, .field input::-webkit-contacts-auto-fill-button { visibility: hidden; display: none !important; pointer-events: none; position: absolute; right: 0; }
 /* "Other options" under the button: small text, with room to press it; never a second button. */
@@ -94,3 +94,28 @@ label { font-size: 0.85rem; color: var(--muted); margin: 0 0 0.2rem 0.15rem; }
 .alert details { margin-top: 8px; font-size: 13px; font-weight: 400; }
 .alert summary { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .alert details p { margin: 6px 0 0; overflow-wrap: anywhere; }
+
+@media (scripting: enabled) {
+    #invite:has(> noscript) > :is(h1, p) { display: none; }
+    #invite:has(> noscript)::after {
+        content: "";
+        position: fixed;
+        top: calc(50% - 16px);
+        left: calc(50% - 16px);
+        box-sizing: border-box;
+        width: 32px;
+        height: 32px;
+        border: 3px solid #d7dfdc;
+        border-top-color: #ffac32;
+        border-radius: 50%;
+        animation: checking .9s linear infinite;
+    }
+}
+@keyframes checking { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+    #invite:has(> noscript)::after { animation: none; }
+}
+
+.field .handle-picture { width: 48px; height: 48px; flex: none; }
+.field { min-height: 54px; padding-right: 0.35rem; }
+.says { min-height: 2.6em; font-variant-numeric: tabular-nums; }

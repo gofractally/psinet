@@ -40,6 +40,8 @@ pub struct Quote {
     /// decimal, and the whole number of the smallest unit as digits.
     pub cost: String,
     pub cost_units: String,
+    /// Required gift for the name, excluding fuel and transaction fees.
+    pub minimum_units: String,
     /// What the account has on deposit with the invite service now.
     pub deposit: String,
     pub deposit_units: String,

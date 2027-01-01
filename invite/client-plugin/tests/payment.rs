@@ -54,7 +54,15 @@ fn wallet_receives_the_shortfall_and_declining_drops_the_open_transaction() {
             }
             calls.push(msg.method.clone());
             let answer = match (msg.to.as_str(), msg.method.as_str()) {
-                (HOST, "query") => psio::to_pssz(&br#"{"data":{"quote":{"billing":true,"token":7,"precision":2,"label":"psi","cost":"0.50","costUnits":"50","deposit":"1.25","depositUnits":"125"}}}"#.to_vec()),
+                (HOST, "query") => {
+                    let query: args::query = psio::from_pssz(&msg.body).unwrap();
+                    assert_eq!(query.request.content_type, psibase_client_plugin::host::PQL);
+                    let data = psio::to_pssz(&((0u8, true, 7u32, 2u8, "psi", "0.50", "50", "1.25", "125", 100u64),));
+                    let mut reply = vec![0];
+                    reply.extend_from_slice(&(data.len() as u32).to_le_bytes());
+                    reply.extend_from_slice(&data);
+                    psio::to_pssz(&reply)
+                }
                 (HOST, "tx_open") => psio::to_pssz(&77_u64),
                 (HOST, "tx_add") => {
                     let add: args::tx_add = psio::from_pssz(&msg.body).unwrap();

@@ -146,15 +146,11 @@ pub fn asked(target: &str) -> Option<Asked> {
 }
 
 /// Why `text` cannot be the name of a new account whoever has which
-/// accounts; nothing if it can. The rules of the accounts service
-/// (`packages/system/Accounts/src/Accounts.cpp`) and of the network's
-/// sign-up (`packages/local/XSignup/src/XSignup.cpp`, `nameShapeProblem`),
-/// in the words a person choosing a name needs.
+/// accounts. Availability and pricing are separate reads from Accounts.
 pub fn name_shape_problem(text: &str) -> Option<String> {
-    const SHORTEST: usize = 8;
     if text.is_empty() {
         return Some(
-            "8 to 24 lowercase letters, digits or hyphens, starting with a letter.".into(),
+            "1 to 24 lowercase letters, digits or hyphens, starting with a letter.".into(),
         );
     }
     if !text.starts_with(|c: char| c.is_ascii_lowercase()) {
@@ -165,12 +161,6 @@ pub fn name_shape_problem(text: &str) -> Option<String> {
         .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
     {
         return Some("Use lowercase letters, digits and hyphens.".into());
-    }
-    if text.len() < SHORTEST {
-        return Some(format!(
-            "A name is 8 to 24 characters: {} more needed.",
-            SHORTEST - text.len()
-        ));
     }
     if text.ends_with('-') {
         return Some("A name cannot end with a hyphen.".into());
@@ -464,6 +454,10 @@ mod service {
     /// What making a gift invite takes, for the account that would make it.
     #[derive(psio::GraphqlObject)]
     struct Quote {
+        /// Minimum spendable gift at issuance, excluding fuel and fees.
+        minimum: u64,
+        /// First free slot for a new invites child. Zero if already provisioned.
+        invite_slot: u8,
         /// Whether the network bills resources: without that there is no
         /// token to give, and no gift invite.
         billing: bool,
@@ -482,6 +476,9 @@ mod service {
     /// Whether a new account can have a name.
     #[derive(psio::GraphqlObject)]
     struct NameCheck {
+        /// Price in atomic units. Token zero denotes a network with no market.
+        token: u32,
+        price_units: u64,
         ok: bool,
         /// Why not, for the person choosing; empty if it can.
         problem: String,
@@ -512,7 +509,7 @@ mod service {
         sender: String,
         service: String,
         method: String,
-        /// Packed arguments of `newAccount` or `newNamed`, in hex.
+        /// Packed arguments of the selected redemption method, in hex.
         data: String,
     }
 
@@ -693,6 +690,47 @@ mod service {
         height: u32,
     }
 
+    fn pack_creation(
+        sender: AccountNumber,
+        account: String,
+        owner: String,
+        owner_seq: String,
+        active: String,
+        active_seq: String,
+        maximum: u64,
+    ) -> Option<Creation> {
+        use psibase::services::auth_sig::{KeySpec, SubjectPublicKeyInfo};
+        if crate::name_shape_problem(&account).is_some() {
+            return None;
+        }
+        let key = |text: &str, seq: &str| -> Option<KeySpec> {
+            let der = crate::unhex(text)
+                .filter(|der| der.len() <= 256 && psibase::verifier_for(der).is_some())?;
+            Some(KeySpec {
+                key: SubjectPublicKeyInfo(der),
+                seq: seq.parse().ok()?,
+                verifier: None,
+            })
+        };
+        let id = AccountNumber::from_exact(&account).ok()?;
+        let owner = key(&owner, &owner_seq)?;
+        let active = key(&active, &active_seq)?;
+        let pack = invite::Wrapper::pack_from(sender);
+        let (method, action) = if maximum != 0 {
+            ("joinNamed", pack.joinNamed(maximum, account, owner, active))
+        } else if id.is_hashed() {
+            ("newNamed", pack.newNamed(account, owner, active))
+        } else {
+            ("newAccount", pack.newAccount(id, owner, active))
+        };
+        Some(Creation {
+            sender: action.sender.to_string(),
+            service: action.service.to_string(),
+            method: method.to_string(),
+            data: crate::hex(&action.rawData),
+        })
+    }
+
     #[psio::graphql_object]
     impl Query {
         /// THE INVITES OF `inviter` THAT WERE USED, each with the account
@@ -809,6 +847,8 @@ mod service {
                 .filter(|_| bills().is_billing_enabled())
             else {
                 return Quote {
+                    minimum: 0,
+                    invite_slot: 0,
                     billing: false,
                     token: 0,
                     precision: 0,
@@ -823,7 +863,20 @@ mod service {
             let precision = row.as_ref().map_or(0, |token| token.precision);
             let cost = invite::Wrapper::call().getGiftCost().value;
             let deposit = invite::Wrapper::call().getDeposit(inviter).value;
+            let accounts = accounts::Wrapper::call();
+            let invite_slot = if accounts.getSub(inviter, "invites".into()).is_some() {
+                0
+            } else {
+                (1..=u8::MAX)
+                    .find(|slot| {
+                        let child = AccountNumber::from_text(&format!("{inviter}+{slot}")).unwrap();
+                        !accounts.exists(child)
+                    })
+                    .expect("No free subaccount for invitations")
+            };
             Quote {
+                minimum: accounts.giftMinimum(),
+                invite_slot,
                 billing: true,
                 token,
                 precision,
@@ -844,16 +897,24 @@ mod service {
                     account.value != 0 && accounts::Wrapper::call().exists(account)
                 });
                 return NameCheck {
+                    token: 0,
+                    price_units: 0,
                     ok: false,
                     problem,
                     taken,
                 };
             }
             let taken = accounts::Wrapper::call().exists(AccountNumber::from_exact(&name).unwrap());
+            let quote = accounts::Wrapper::call().nameQuote(name.clone());
+            let reserved = quote.token == 0 && name.len() < 8;
             NameCheck {
-                ok: !taken,
+                token: quote.token,
+                price_units: quote.price,
+                ok: !taken && !reserved,
                 problem: if taken {
                     "That name is taken.".into()
+                } else if reserved {
+                    "This network has not opened short names.".into()
                 } else {
                     String::new()
                 },
@@ -865,44 +926,21 @@ mod service {
         /// `active` are the account's two public keys (DER
         /// SubjectPublicKeyInfo, in hex) and the sequence values they
         /// were derived with. Null where the name or a key is none.
-        /// Nothing is looked up: the same arguments, the same bytes.
+        /// Resolve the authority from the invitation. No caller selects a sender.
         fn creation(
             &self,
+            id: u32,
             account: String,
             owner: String,
             owner_seq: String,
             active: String,
             active_seq: String,
+            maximum: u64,
         ) -> Option<Creation> {
-            use psibase::services::auth_sig::{KeySpec, SubjectPublicKeyInfo};
-            if crate::name_shape_problem(&account).is_some() {
-                return None;
-            }
-            let key = |text: &str, seq: &str| -> Option<KeySpec> {
-                let der = crate::unhex(text)
-                    .filter(|der| der.len() <= 256 && psibase::verifier_for(der).is_some())?;
-                Some(KeySpec {
-                    key: SubjectPublicKeyInfo(der),
-                    seq: seq.parse().ok()?,
-                    verifier: None,
-                })
-            };
-            let id = AccountNumber::from_exact(&account).ok()?;
-            let owner = key(&owner, &owner_seq)?;
-            let active = key(&active, &active_seq)?;
-            let pack =
-                invite::Wrapper::pack_from(psibase::services::credentials::CREDENTIAL_SENDER);
-            let (method, action) = if id.is_hashed() {
-                ("newNamed", pack.newNamed(account, owner, active))
-            } else {
-                ("newAccount", pack.newAccount(id, owner, active))
-            };
-            Some(Creation {
-                sender: action.sender.to_string(),
-                service: action.service.to_string(),
-                method: method.to_string(),
-                data: crate::hex(&action.rawData),
-            })
+            let sender = invite::Wrapper::call().redemption(id);
+            pack_creation(
+                sender, account, owner, owner_seq, active, active_seq, maximum,
+            )
         }
 
         /// The actions by which `account`, the account that the gift
@@ -963,23 +1001,63 @@ mod service {
         }
     }
 
+    /// One schema for the prepared page and plugin operations.
+    #[test]
+    fn published_queries_match_the_service() {
+        let (bytes, _) = psio::graphql::service::published_schema::<Query>().unwrap();
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../client-plugin/service-api/query.bin"
+        );
+        if std::env::var_os("PSIO_WRITE_FIXTURES").is_some() {
+            std::fs::write(path, &bytes).unwrap();
+        }
+        assert_eq!(
+            std::fs::read(path).unwrap(),
+            bytes,
+            "regenerate the published Invite query schema"
+        );
+    }
+
     #[test]
     fn signup_preserves_the_spelling_only_for_a_hashed_name() {
-        let query = Query {
-            user: None,
-            host: "invite.chain.example".to_string(),
-        };
         let key =
             "3059301306072a8648ce3d020106082a8648ce3d03010703420004".to_owned() + &"11".repeat(64);
         let creation = |name: &str| {
-            query.creation(
+            pack_creation(
+                "alice+3".parse().unwrap(),
                 name.to_owned(),
                 key.clone(),
                 "1".into(),
                 key.clone(),
                 "2".into(),
+                0,
             )
         };
+
+        // Paid registrations always sign the spelling and the full
+        // maximum, even above the exact integer range of JavaScript Number.
+        let maximum = 9_007_199_254_740_993;
+        for spelling in ["q", "newcomer", "abcdefghijklmnopqrstuvwx"] {
+            let paid = pack_creation(
+                "alice+3".parse().unwrap(),
+                spelling.to_owned(),
+                key.clone(),
+                "1".into(),
+                key.clone(),
+                "2".into(),
+                maximum,
+            )
+            .unwrap();
+            assert_eq!(paid.method, "joinNamed");
+            let args = psio::from_pssz::<invite::action_structs::joinNamed>(
+                &crate::unhex(&paid.data).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(args.maximum, maximum);
+            assert_eq!(args.name, spelling);
+            assert_eq!((args.owner.seq, args.active.seq), (1, 2));
+        }
 
         let direct = creation("newcomer").unwrap();
         assert_eq!(direct.method, "newAccount");
@@ -992,7 +1070,7 @@ mod service {
         let name = "abcdefghijklmnopqrstuvwx";
         let named = creation(name).unwrap();
         assert_eq!(named.method, "newNamed");
-        assert_eq!(named.sender, "cred-sys");
+        assert_eq!(named.sender, "alice+3");
         assert_eq!(named.service, "invite");
         let args = psio::from_pssz::<invite::action_structs::newNamed>(
             &crate::unhex(&named.data).unwrap(),
@@ -1329,11 +1407,9 @@ mod tests {
         ] {
             assert_eq!(name_shape_problem(name), None, "{name}");
         }
-        assert!(name_shape_problem("").unwrap().starts_with("8 to 24"));
-        assert_eq!(
-            name_shape_problem("short").unwrap(),
-            "A name is 8 to 24 characters: 3 more needed."
-        );
+        assert!(name_shape_problem("").unwrap().starts_with("1 to 24"));
+        assert_eq!(name_shape_problem("short"), None);
+        assert_eq!(name_shape_problem("a"), None);
         assert_eq!(
             name_shape_problem("1satstack").unwrap(),
             "A name starts with a letter."

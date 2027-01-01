@@ -110,7 +110,7 @@ export default defineConfig((config) => ({
     build: {
         minify: true,
         sourcemap: false,
-        // Three documents: the dock, its small frame that opens a window of another network (src/opener.ts), and
+        // The dock, its small frame that opens a window of another network (src/opener.ts), and
         // "Ways to use <network>" (src/ways.ts). And the dock's service worker (`homeWorker`, above).
         rollupOptions: { input: { index: path.resolve(appDirectory, "index.html"), opener: path.resolve(appDirectory, "opener.html"), ways: path.resolve(appDirectory, "ways.html"), sw: path.resolve(appDirectory, "src/sw.ts") } },
     },

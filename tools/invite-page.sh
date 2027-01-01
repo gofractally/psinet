@@ -45,6 +45,13 @@ with tempfile.TemporaryDirectory(dir=pages.parent, prefix="invite-page-") as tmp
         subprocess.run(["cp", "-cR", pages, tree], check=True)
     else:
         shutil.copytree(pages, tree, symlinks=True)
+    # Psinet adds typed page calls to the broker. Apply exactly its own
+    # adapter when Invite is built before the Supervisor site package.
+    broker = Path("packages/user/Supervisor/ui/src/host/broker.ts")
+    if "pageCall(" not in (tree / broker).read_text():
+        subprocess.run(["git", "apply", "--no-index", "--whitespace=error",
+                        "--include=" + str(broker), top / "supervisor/host.patch"],
+                       cwd=tree, check=True)
     place = "packages/user/Invite/ui"
     ui = tree / place
     # Ignore any former platform copy, including its generated dist files.
@@ -52,6 +59,10 @@ with tempfile.TemporaryDirectory(dir=pages.parent, prefix="invite-page-") as tmp
         ui.rename(Path(tmp) / "former-ui")
     shutil.copytree(top / "invite/ui", ui, ignore=shutil.ignore_patterns(
         ".tmp", ".vite-cache", "node_modules", "dist", "*.tsbuildinfo"))
+
+    schema = Path("client-plugin/service-api/query.bin")
+    (ui.parent / schema).parent.mkdir(exist_ok=True, parents=True)
+    shutil.copyfile(top / "invite" / schema, ui.parent / schema)
 
     # On newer pins Invite is no longer a member of Psibase's Yarn project.
     # Add the workspace offline, with install scripts disabled. Compare the
@@ -73,7 +84,7 @@ with tempfile.TemporaryDirectory(dir=pages.parent, prefix="invite-page-") as tmp
     subprocess.run([*yarn, "build"], cwd=ui, check=True)
     subprocess.run([*yarn, "test"], cwd=ui, check=True)
     dist = ui / "dist"
-    for name in ("index.html", "_immutable.txt", "accept.js", "accept.css"):
+    for name in ("index.html", "join.html", "_immutable.txt", "accept.js", "accept.css"):
         if not (dist / name).is_file() or not (dist / name).stat().st_size:
             sys.exit(f"invite-page: missing {name}")
     shutil.copytree(dist, out)
