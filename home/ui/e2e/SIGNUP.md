@@ -49,10 +49,10 @@ In the WebKit lab subdomains of `.localhost` did not carry the strict Vault tran
 
 ## Running alongside an interactive demo
 
-Use the reserved hostname `journey.test` for a second, disposable checkout.
-Set `PSINET_HOST=journey.test`, `PSIBASE_CA="$PWD/out/test-ca"` and a free
+Use the dedicated development hostname `journey-ci.lvh.me` for a second, disposable checkout.
+Set `PSINET_HOST=journey-ci.lvh.me`, `PSIBASE_CA="$PWD/out/test-ca"` and a free
 `PSINET_PORT` for the local signup boot. Use a test CA with no system trust.
-Set `PSIBASE_HOST=journey.test` when running the browser walk. Both engines
+Set `PSIBASE_HOST=journey-ci.lvh.me` when running the browser walk. Both engines
 connect directly to loopback through the test's CONNECT proxy. No public
 DNS or system hosts entry is needed. This exercises separate origins on
 one site. It does not test cross-site cookies on `.localhost`.
