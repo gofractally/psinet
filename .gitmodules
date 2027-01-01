@@ -29,7 +29,7 @@
 [submodule "apps/chat"]
 	path = apps/chat
 	url = https://github.com/gofractally/chat.git
-	branch = main
+	branch = codex/pit-sdk-integration
 [submodule "apps/coinopoly"]
 	path = apps/coinopoly
 	url = https://github.com/gofractally/coinopoly.git
