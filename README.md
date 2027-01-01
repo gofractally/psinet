@@ -297,12 +297,12 @@ many files of the cache are the official ones, and refuses the others only with 
 | `[[base]]` | Add Relay with its platform verifier and a pinned app listing. |
 | `[[site]]` | Build Psinet Home, the Supervisor site listener and the typed browser broker. Keep the base package metadata. |
 | `[[page]]` | Build the public [Www site](www/FROM.md) from Psinet sources and the pinned page kit. |
-| `[[account]]` | Build Fuel and the sixteen SDK applications, including their provider dependencies. |
+| `[[account]]` | Build Fuel and the seventeen SDK applications, including their provider dependencies. |
 | `[store]` | Select featured apps among the accounts listed at boot. |
 | `[[catalog.account]]` | Allow explicit trial builds outside the boot set. |
 
 The SDK apps are Dev Store, AI, Civility, Veil, Contacts, Chat, Coinopoly,
-Exchange (`@ex`), Forum, Teams (`@teams`), Git, GitHub, PsiDE, Activity,
+Exchange (`@ex`), [Pit](PIT.md) (`@pit`), Forum, Teams (`@teams`), Git, GitHub, PsiDE, Activity,
 Bitcoin Relay and Ethereum Relay. The `[store]` entry
 selects Chat and PsiDE as featured apps from the listings installed at boot.
 Home ships the Psinet mark for first paint. The same mark and the network

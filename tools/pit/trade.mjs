@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { generateKeyPairSync, randomBytes, sign } from 'node:crypto'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -10,8 +10,16 @@ import http from 'node:http'
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright')
 const WebSocket = require('ws')
-const [out, ...paths] = process.argv.slice(2)
+// Use only with disposable Unix-socket fixtures. A non-producing follower
+// doesn't forward submitted transactions on this Psibase pin.
+const useTakerSite = process.argv[2] === '--submit-at-taker'
+const [out, ...paths] = process.argv.slice(useTakerSite ? 3 : 2)
 assert.equal(paths.length, 3)
+assert.equal(
+  realpathSync(paths[0]),
+  realpathSync('out/chain/psinet-first/socket'),
+  'expected the local Playground',
+)
 const hosts = ['pitnet', 'pithub', 'pitwest'].map((h) => h + '.localhost')
 assert.equal(
   new Set(
@@ -46,8 +54,9 @@ function cli(i, args, input, negative) {
   const r = spawnSync(
     'psibase',
     [...args, '-a', 'http://' + hosts[i] + '/', '--proxy', 'unix:' + paths[i]],
-    { encoding: 'utf8', input, maxBuffer: 16 * 1024 * 1024 },
+    { encoding: 'utf8', input, timeout: 40000, maxBuffer: 16 * 1024 * 1024 },
   )
+  if (r.error) throw Error(args[0] + ' at ' + hosts[i] + ': ' + r.error.code)
   const text = (r.stdout || '') + (r.stderr || '')
   if (negative) {
     assert(r.status !== 0 && negative.test(text), 'expected ' + negative)
@@ -89,7 +98,7 @@ function local(i, service, path, authorization, query) {
     req.end(query)
   })
 }
-function push(user, actions, negative) {
+function push(user, actions, negative, site = 0) {
   const input = JSON.stringify(
     actions.map(([service, method, data]) => ({
       sender: user.name,
@@ -100,7 +109,7 @@ function push(user, actions, negative) {
     (_, n) => (typeof n === 'bigint' ? String(n) : n),
   )
   const out = cli(
-    0,
+    site,
     ['push', '--trace', 'json', ...(user.file ? ['-s', user.file] : []), '-'],
     input,
     negative,
@@ -355,7 +364,8 @@ async function trade(i, j, amount, payment) {
   assert.equal(trade.amount, amount)
   assert.equal(trade.payment, payment)
   const actions = [['pit', 'fill', trade]]
-  const calls = push(taker, actions)
+  const site = useTakerSite ? j : 0
+  const calls = push(taker, actions, undefined, site)
   const transfers = calls.filter(
     (x) => x.service === 'tokens' && x.method === 'transfer',
   )
@@ -374,11 +384,12 @@ async function trade(i, j, amount, payment) {
       ).every((v) => v.chain === m.chain && v.used === 1),
     'state replication',
   )
-  push(taker, actions, /already filled/)
+  push(taker, actions, /already filled/, site)
   console.log(
     JSON.stringify({
       maker: hosts[i],
       taker: hosts[j],
+      submittedAt: hosts[site],
       deliveryMs: ms,
       transfers: transfers.length,
       deltas: deltas.map(Number),

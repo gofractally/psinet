@@ -108,3 +108,37 @@ The driver makes two more psinodes in separate directories with separate Unix so
 The browser test uses the actual Pit and Chat client modules. The driver supplies the Home stream adapter over authenticated local WebSockets and signs and submits the taker transactions with the Psibase CLI at the producer. This exercises three sites on one computer. It does not test WAN traversal, the interactive wallet approval screens, confidential payments or external chains.
 
 See [the Git-pinned tester input](https://github.com/gofractally/psinet/tree/codex/pit-sdk-inputs) for the temporary build recipe. Psinet checks the downloaded bytes, the package set and the SDK tester handle. A change to the Psibase pin needs its matching tester and a regenerated tester.lock.
+
+## Where can the taker submit?
+
+One local socket supports discovery even when the connected node only follows blocks. Submission is a separate question. On the [pinned Psibase implementation](https://github.com/gofractally/psibase/blob/01a90c36638a649d3a5fac7a952c163dee682baa/rust/node/psinode/NOTES.md#L4728-L4743), a follower queues a submitted transaction locally. It can expire there without reaching a producer. A non-leader producer can forward to the leader.
+
+| Taker's connection | Order book | Submission |
+| --- | --- | --- |
+| A, producing | Direct browser gossip | Local producer |
+| B or C, following | Same market and binary offers | The test submits the signed fill at A. Direct submission to B expired in a separate trial. |
+| B or C, producing | Same market and binary offers | The optional test submits to the taker's own producer. |
+
+For a wallet on a follower, the missing integration is a producer submission route. The wallet should choose an approved endpoint on the same chain, submit the same signed bytes, and check the receipt against its own node. A timeout is not a rejection. Reconcile the family marker before signing a replacement. Keep wallet authority and this routing decision out of Chat.
+
+The three-node driver prints separate maker, taker and submission hosts for each fill. On a separately configured, disposable three-producer fixture, run the following after building the driver. The first socket must be the local Playground. The other two must serve pithub.localhost and pitwest.localhost, be synced, and have the local RoomLink packages and policy enabled. This command does not reconfigure producers.
+
+```sh
+export PATH="$PWD/out/cache/$(git rev-parse HEAD:psibase)/rust/release:$PATH"
+export PIT_TEST_FUEL="$(cat out/chain/psinet-first/psi-token)"
+node tools/pit/trade.mjs --submit-at-taker out/pit-test \
+  "$PWD/out/chain/psinet-first/socket" "$HUB_SOCKET" "$WEST_SOCKET"
+```
+
+## Review map
+
+| Repository | Change |
+| --- | --- |
+| [Psinet](https://github.com/gofractally/psinet/tree/codex/pit-sdk-integration) | Formula, locks, Home service streams, test-only local node activation, and browser and chain tests |
+| [Psibase](https://github.com/gofractally/psibase/tree/codex/pit-sdk-integration) | XPeers, XIntro, XTimer and Accounts child approval. The Psinet pin is `01a90c3663`. The later commit on this branch adds broker tests. |
+| [Chat](https://github.com/gofractally/chat/tree/codex/pit-sdk-integration) | Local RoomLink package, generic binary side channels and SDK-compatible verifier |
+| [Pit app](https://github.com/gofractally/exchange/tree/codex/pit-app-sdk) | Standalone app tree mounted at `apps/pit`, pinned independently from Exchange |
+| [Exchange sources](https://github.com/gofractally/exchange/tree/codex/pit-sdk-platform/psibase-pit) | The same Pit sources inside the development repository |
+| [Tester input](https://github.com/gofractally/psinet/tree/codex/pit-sdk-inputs) | Temporary browser tester build for the Psibase pin and its rebuild recipe |
+
+Review the operator policy, app-controlled child authority and producer routing before enabling this outside a local test network. On a platform update, rebuild the browser tester for that exact revision or use an equivalent published build. Refresh the lock and rerun the three-node test.

@@ -47,12 +47,13 @@ existing chain. `sh tools/boot.sh stop` **removes that test chain and its data**
 
 Playground boots **the same psinet `ProdDefault`** used for a new network and test
 images. It uses the committed psinet Home, Invite, the Fuel billing service and all
-sixteen SDK apps. [Invite](invite/FROM.md) builds from this repository. Its two
+seventeen SDK apps. [Invite](invite/FROM.md) builds from this repository. Its two
 packages use the pinned platform SDK and Rust tester. Accounts can sign up with the development provider and receive
 test fuel. Transact bills their actions through `@fuel`. Guest browsing is enabled.
-Playground installs the pinned XIntro package on its local node so signed-in
-Home sessions can request introductions for apps such as Chat. Other hosts
-decide independently whether to offer introductions.
+Playground installs XTimer, XPeers, XIntro and ChatRoomLink locally. It enables
+RoomLink on the node’s XIntro streams and XPeers channels so Chat and Pit
+can discover peers. Other operators choose whether to enable this service.
+See [Pit network diagrams and test instructions](PIT.md).
 The first boot builds a small client with the pinned Rust toolchain. PsiDE
 includes its offline compilers, so a full boot can take several minutes.
 Follow progress in `out/chain/psinet-first/boot.log`.
@@ -68,7 +69,7 @@ billing and enrollment policy.
 
 | Command | Work |
 |---|---|
-| `python3 -I tools/playground.py build` | Fetch only required gitlinks and locked SDK inputs, check the base cache, build packages, compare dependency locks with the target services, run all sixteen SDK app suites and assemble the package set. |
+| `python3 -I tools/playground.py build` | Fetch only required gitlinks and locked SDK inputs, check the base cache, build packages, compare dependency locks with the target services, run all seventeen SDK app suites and assemble the package set. |
 | `python3 -I tools/playground.py build --rebuild` | Rebuild application outputs from their pinned source archives. Preserve the base cache. |
 | `python3 -I tools/playground.py start` | Verify the tested artifacts, boot a new local chain with all apps, initialize test billing, open development sign-up and verify. |
 | `python3 -I tools/playground.py verify` | Read back the published files, code hashes, App Store listings, Home, Fuel, sign-up, query endpoints and network identity without altering the node. |
@@ -241,12 +242,13 @@ psibase install --reinstall -z 11 -a "$PSINET_URL" "$package"
 
 ## Coverage
 
-The sixteen SDK apps are Dev Store, AI, Civility, Veil, Contacts, Chat, Coinopoly,
-Exchange (`@ex`), Forum, Teams (`@teams`), Git, GitHub, PsiDE, Activity,
+The seventeen SDK apps are Dev Store, AI, Civility, Veil, Contacts, Chat, Coinopoly,
+Exchange (`@ex`), [Pit](PIT.md) (`@pit`), Forum, Teams (`@teams`), Git, GitHub, PsiDE, Activity,
 Bitcoin Relay and Ethereum Relay. The Store features
 Chat and PsiDE. Exchange installs its transaction, query and index services.
 A new chain has no markets. Verification reads the public configuration and
-the market and index queries without placing orders. The catalog smoke test checks startup and artwork, without
+the market and index queries without placing orders. For Pit, verification
+also checks the binary desk response against the running chain ID. The catalog smoke test checks startup and artwork, without
 using GitHub credentials or signing Git commits. Activity reads the signed-in
 browser's transaction log after consent. The browser test declines, retries
 and grants access. Relays start without peers, external feeds or checkpoints.
@@ -263,7 +265,7 @@ The browser can play a local game. The separate [signed room probe](tools/test-s
 creates a disposable account and buys fuel for it from the local producer's test balance.
 The probe is outside the package verification suite. See the [Coinopoly tests](apps/coinopoly/README.md).
 
-`formula.toml` includes sixteen SDK accounts and Fuel. The pinned base already
+`formula.toml` includes seventeen SDK accounts and Fuel. The pinned base already
 supplies BrotliSvc. Home replaces the base package of the same name. Eleven
 more app projects from the trial are explicit build candidates only. Use
 `sh tools/accounts.sh <account>` to build one of them. The default network
