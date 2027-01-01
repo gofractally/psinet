@@ -40,6 +40,13 @@ fn window(bytes: u64) -> i64 {
     (180 + 4 * bytes.div_ceil(1 << 20)).min(24 * 60 * 60) as i64
 }
 
+// The mobile signup walk uses the Rust test node's supported sibling
+// origins. This is an HTTP Host value only. All requests use the test
+// node's Unix socket and redirects are disabled.
+fn test_host(host: &str) -> bool {
+    host.ends_with(".localhost") || host == "journey.lvh.me"
+}
+
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
     let args = Args::parse();
@@ -48,11 +55,7 @@ async fn main() -> Result<()> {
         .strip_prefix("unix:")
         .context("expected the test node's Unix socket")?;
     ensure!(
-        args.api.scheme() == "http"
-            && args
-                .api
-                .host_str()
-                .is_some_and(|s| s.ends_with(".localhost")),
+        args.api.scheme() == "http" && args.api.host_str().is_some_and(test_host),
         "local test chains only"
     );
     ensure!(
@@ -132,7 +135,21 @@ async fn main() -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::window;
+    use super::{test_host, window};
+
+    #[test]
+    fn local_signup_hosts() {
+        assert!(test_host("devchain.localhost"));
+        assert!(test_host("journey.lvh.me"));
+        for name in [
+            "journey.test",
+            "other.lvh.me",
+            "journey.lvh.me.example",
+            "example.net",
+        ] {
+            assert!(!test_host(name));
+        }
+    }
 
     #[test]
     fn cover_a_large_set_and_cap_the_window() {

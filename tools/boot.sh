@@ -223,14 +223,13 @@ esac
 case $host in
     *[!a-z0-9.-]*) refuse "invalid local host" ;;
     ?*.localhost) ;;
-    ?*.lvh.me)
+    journey.lvh.me)
         # Safari treats sibling .localhost origins as separate sites. A local
         # test name, a disposable CA and the walk's loopback-only CONNECT proxy
         # exercise production cookie boundaries without any public DNS.
-        [ "$open_signup" = 1 ] && [ "$ca" = "$top/out/test-ca" ] &&
-            printf '%s\n' "$host" | grep -Eq '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.lvh\.me$' ||
-            refuse ".lvh.me requires --signup, one label and the checkout's disposable out/test-ca" ;;
-    *) refuse "test chain host must end in .localhost or use the isolated signup host under .lvh.me" ;;
+        [ "$open_signup" = 1 ] && [ "$ca" = "$top/out/test-ca" ] ||
+            refuse "journey.lvh.me requires --signup and the checkout's disposable out/test-ca" ;;
+    *) refuse "test chain host must end in .localhost or use the isolated signup host journey.lvh.me" ;;
 esac
 
 lock=$top/psibase.lock
