@@ -35,7 +35,7 @@
 //   `psibase files upload <folder> -S key-roots --to /site`), and the package is installed again afterwards
 //   (`psibase install --reinstall KeyRoots`). A scratch chain only.>
 //   node roles-x.mjs <port>
-// (ROLES_BUILD and ROLES_CHAIN are what tools/apps-demo/fuel.sh takes: the team needs fuel to be an account in use,
+// (ROLES_FUEL is psinet's tools/fuel.sh, and ROLES_BUILD and ROLES_CHAIN are what it takes: the team needs fuel to be an account in use,
 // and the account that makes it pays for what it sends.)
 // (IT IS RUN IN THE TREE: the names' coder and the way an invitation is accepted are other packages' (Tokens
 // ui/e2e/names.mjs, MultiAuth ui/e2e/accept-invite.mjs), taken from where they are. lib.mjs asks for `playwright-core`
@@ -50,12 +50,11 @@ import { HOME, person, signUpAtWww, rand, T, browser, frameOf } from "./lib.mjs"
 import { walkLimit } from "./walk-limit.mjs";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { kindOf, readableName } from "../../../Tokens/ui/e2e/names.mjs";
 import { acceptInvitation } from "../../../../system/MultiAuth/ui/e2e/accept-invite.mjs";
 const need = (name) => process.env[name] || (console.error(`roles-x: ${name} is not set (see the top of this file)`), process.exit(2));
 const A = ["-a", `http://${process.env.PSIBASE_HOST}/`, "--proxy", `unix:${need("ROLES_SOCKET")}`];
-const FUEL = process.env.ROLES_FUEL || fileURLToPath(new URL("../../../../../tools/apps-demo/fuel.sh", import.meta.url));
+const FUEL = need("ROLES_FUEL");
 const cli = (args, input) => execFileSync(process.env.PSIBASE, [...args, ...A], { input, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
 /**
  * THE TREASURY (the first producer's balance of the network's token, which every account this walk makes is given

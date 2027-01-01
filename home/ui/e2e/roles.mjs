@@ -61,7 +61,7 @@
 //   PSIBASE=<the psibase binary> PSICL=<the psicl binary: of a tree that has `psicl checkers`> PSIBASE_HOST=<root host>
 //   PSIBASE_SCHEME=https PLAYWRIGHT_CORE=<dir with playwright-core>
 //   NODE_EXTRA_CA_CERTS=<the scratch CA> SHOTS=<folder for the pictures> ROLES_SOCKET=<the node's unix socket>
-//   ROLES_BUILD=<tool set dir> ROLES_CHAIN=<chain dir> [ROLES_FUEL=<this tree>/tools/apps-demo/fuel.sh]
+//   ROLES_BUILD=<tool set dir> ROLES_CHAIN=<chain dir> ROLES_FUEL=<psinet's tree>/tools/fuel.sh
 //   [WALK_BROWSER=webkit] [VIEW=1280x800 | 390x844]
 //   [ROLES_FUEL_AMOUNT=<ten-thousandths of psi given to each account made, default 10000 = 1 psi: the least that was seen to do; the treasury is read first and the walk refuses to start where it is too low>]
 //   node roles.mjs <port>
@@ -94,7 +94,6 @@ import { execFileSync } from "node:child_process";
 import { createPublicKey } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { HOME, person, signUpAtWww, rand, shots, T, browser, frameOf, root } from "./lib.mjs";
 import { filed } from "./filed.mjs";
 import { walkLimit } from "./walk-limit.mjs";
@@ -103,7 +102,7 @@ import { kindOf, readableName } from "../../../Tokens/ui/e2e/names.mjs";
 import { acceptInvitation } from "../../../../system/MultiAuth/ui/e2e/accept-invite.mjs";
 const need = (name) => process.env[name] || (console.error(`roles: ${name} is not set (see the top of this file)`), process.exit(2));
 const A = ["-a", `http://${process.env.PSIBASE_HOST}/`, "--proxy", `unix:${need("ROLES_SOCKET")}`];
-const FUEL = process.env.ROLES_FUEL || fileURLToPath(new URL("../../../../../tools/apps-demo/fuel.sh", import.meta.url));
+const FUEL = need("ROLES_FUEL");
 const cli = (args, input) => execFileSync(process.env.PSIBASE, [...args, ...A], { input, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
 /**
  * THE TREASURY (the first producer's balance of the network's token, which every account this walk makes is given

@@ -85,6 +85,7 @@ and which `sh tools/test-safe-remove.sh` tries on made-up folders.
 | `tools/site-package.sh` | Build the Home page or the Supervisor page and browser broker against the platform pin. |
 | `tools/test-fuel-package.py` | holds the package `Fuel` to what a chain needs of it, without a chain: the listing action, the page, the modules |
 | `tools/demo-fuel.sh` | checks billing on a fresh unsigned test chain (stage C) |
+| `tools/fuel.sh` | gives an account fuel on a test chain, from the first producer's treasury |
 | `tools/test-safe-remove.sh` | tries the one removal the scripts have, on made-up folders |
 | `out/` | not tracked: the caches, copies, build folders, accounts, images and the chain |
 

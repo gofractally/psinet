@@ -301,6 +301,29 @@ now the menu's foot (`position: sticky`): the rows above scroll under it.
 
 The base's dock has the same panel rule and no such foot at the pin.
 
+### 6. The roles walks take psinet's fuel script
+
+psibase's two walks of roles (`ui/e2e/roles.mjs`, `ui/e2e/roles-x.mjs`)
+give each account they make fuel with a script, and took psibase's own
+where none was named (`tools/apps-demo/fuel.sh`). That script gives under
+psibase's billing account. A psinet chain is billed by the account `fuel`,
+and on one psibase's script is refused (`no such escrow, and the trustee
+does not offer one`; tried on 1 Jan 2027 at the pin `0f5315366f`): the
+account stays without fuel. Here the two walks name no script of their
+own: `ROLES_FUEL` is required, and on psinet it is `tools/fuel.sh` of this
+tree, which takes the same arguments and gives under `fuel`. Nothing of
+`home/` names psibase's script after this.
+
+2 files, both under `ui/`; lines added and removed:
+
+| file | + | - |
+|---|---|---|
+| `e2e/roles.mjs` | 2 | 3 |
+| `e2e/roles-x.mjs` | 2 | 3 |
+
+Neither walk has been run on a psinet chain yet: they are run inside
+psibase's tree, where the other packages' walk helpers they import are.
+
 ## Its tests
 
 The dock's own unit suite (`ui/src/**/*.test.ts`, vitest; the source's
