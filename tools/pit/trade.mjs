@@ -13,8 +13,9 @@ const { chromium } = require('playwright')
 const WebSocket = require('ws')
 // Use only with disposable Unix-socket fixtures. A non-producing follower
 // doesn't forward submitted transactions on this Psibase pin.
+const defaults = process.argv[2] === '--defaults'
 const useTakerSite = process.argv[2] === '--submit-at-taker'
-const [out, ...paths] = process.argv.slice(useTakerSite ? 3 : 2)
+const [out, ...paths] = process.argv.slice(useTakerSite || defaults ? 3 : 2)
 assert.equal(paths.length, 3)
 assert.equal(
   realpathSync(paths[0]),
@@ -160,6 +161,7 @@ function provision(actor) {
   // Ordinary long names let the development producer sponsor account
   // creation without the root action that needs a producer quorum.
   cli(0, ['create', actor.name, '-S', 'prod', '-k', actor.file])
+  if (defaults) return
   if (process.env.PIT_TEST_FUEL) {
     push({ name: 'prod' }, [
       [
@@ -404,8 +406,17 @@ async function trade(i, j, amount, payment) {
     }),
   )
 }
-try {
+async function prepareMarket() {
   for (const actor of actors) provision(actor)
+  if (defaults) {
+    // Transport-only fixture. No trading contract or market exists here.
+    await until(async () => {
+      try {
+        return actors.every((a, i) => /^bearer /i.test(cli(i, ['login', a.name, '-s', a.file])))
+      } catch { return false }
+    }, 'replication of the test accounts')
+    return { chain: '01'.repeat(32), base: 1, quote: 2 }
+  }
   for (const actor of actors) finance(actor)
   const [a, b, c] = actors
   push(b, [
@@ -435,6 +446,10 @@ try {
     'three configured accounts',
   )
   console.log('Sites synced, market', a.asset, b.asset)
+  return { chain, base: a.asset, quote: b.asset }
+}
+try {
+  const market = await prepareMarket()
   browser = await chromium.launch({ channel: 'chrome' })
   const chats = []
   for (const [i, actor] of actors.entries()) {
@@ -449,7 +464,7 @@ try {
     for (const [name, url] of [['pit', app], ['chat', chat]]) {
       await p.route(url, r => r.fulfill({ contentType: 'text/html',
         body: '<!doctype html><title>' + name + ' test</title>' }))
-      const sdk = await local(i, name, '/common/common-lib.js')
+      const sdk = await local(i, defaults ? 'accounts' : name, '/common/common-lib.js')
       assert(sdk.includes('openRoom'), 'SDK export missing from ' + name + '.' + hosts[i])
       await p.route(url + 'common/common-lib.js', r => r.fulfill({
         contentType: 'text/javascript', body: sdk,
@@ -472,7 +487,7 @@ try {
     })
     await frame.addScriptTag({ path: join(out, 'browser.js') })
     await room.addScriptTag({ path: join(out, 'chat.js') })
-    send = await socket(i, actor, frame, { chain, base: a.asset, quote: b.asset })
+    send = await socket(i, actor, frame, market)
   }
   await until(
     async () =>
@@ -496,20 +511,25 @@ try {
     p.evaluate(() => window.tips[0])))).every(id => id === postId), 'Chat refresh hint')
   for (const p of pages) assert.deepEqual(await p.evaluate(() => window.market.seen), [])
   console.log('PASS Chat refresh hint from West to both peers with no Pit deliveries')
-  await trade(0, 1, 500n, 751n)
-  await trade(1, 2, 200n, 250n)
-  await trade(2, 0, 100n, 176n)
-  const stats = await Promise.all(
-    pages.map((p) => p.evaluate(() => window.market.stats)),
-  )
-  assert(stats.every((s) => s.sent > 0 && !s.errors.length))
-  for (const p of chats.slice(0, 2)) assert.deepEqual(await p.evaluate(() => window.tips), [postId])
-  assert.deepEqual(await chats[2].evaluate(() => window.tips), [])
-  assert.equal(faults.length, 0)
-  console.log(
-    'PASS 3 makers, 3 takers, 6 transfers, 3 replay rejections',
-    JSON.stringify(stats),
-  )
+  if (defaults) {
+    assert.equal(faults.length, 0)
+    console.log('PASS three current nodes using XDefault and two app rooms')
+  } else {
+    await trade(0, 1, 500n, 751n)
+    await trade(1, 2, 200n, 250n)
+    await trade(2, 0, 100n, 176n)
+    const stats = await Promise.all(
+      pages.map((p) => p.evaluate(() => window.market.stats)),
+    )
+    assert(stats.every((s) => s.sent > 0 && !s.errors.length))
+    for (const p of chats.slice(0, 2)) assert.deepEqual(await p.evaluate(() => window.tips), [postId])
+    assert.deepEqual(await chats[2].evaluate(() => window.tips), [])
+    assert.equal(faults.length, 0)
+    console.log(
+      'PASS 3 makers, 3 takers, 6 transfers, 3 replay rejections',
+      JSON.stringify(stats),
+    )
+  }
 } finally {
   closing = true
   for (const ws of sockets) ws.close()

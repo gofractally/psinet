@@ -17,7 +17,9 @@ esbuild tools/pit/browser.ts --platform=browser --bundle --outfile="$out/browser
     --metafile="$out/browser.inputs.json"
 # Mirror the SDK's relative PSIO mount without writing inside Chat.
 mkdir -p "$out/chat/src/lib" "$out/chat/psio"
-cp apps/chat/ui/src/lib/portrait.ts apps/chat/ui/src/lib/public-room.ts "$out/chat/src/lib/"
+for file in portrait public-room view-wire view-schema; do
+    cp "apps/chat/ui/src/lib/$file.ts" "$out/chat/src/lib/"
+done
 cp "$src"/external/psio/js/src/*.ts "$out/chat/psio/"
 esbuild tools/pit/chat.ts --platform=browser --bundle --outfile="$out/chat.js" \
     --alias:chat-room="$out/chat/src/lib/public-room.ts"
