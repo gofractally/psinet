@@ -296,7 +296,7 @@ new = "yes"
 [[catalog.account]]
 account = "pwp"
 source = "apps/powerplay"
-pin = "84f4fcb8c9ad5cabfab3917981ba2be35598e9b9"
+pin = "21052dbd1b0e3ff8d95df739937039debe6dfb2e"
 new = "accounts"
 
 [[catalog.account]]
