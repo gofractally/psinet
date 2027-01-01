@@ -1,0 +1,467 @@
+import { strict as assert } from 'node:assert'
+import { generateKeyPairSync, randomBytes, sign } from 'node:crypto'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { resolve, join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { setTimeout as wait } from 'node:timers/promises'
+import http from 'node:http'
+const require = createRequire(import.meta.url)
+const { chromium } = require('playwright')
+const WebSocket = require('ws')
+const [out, ...paths] = process.argv.slice(2)
+assert.equal(paths.length, 3)
+const hosts = ['pitnet', 'pithub', 'pitwest'].map((h) => h + '.localhost')
+assert.equal(
+  new Set(
+    paths.map((p) => {
+      const s = statSync(p)
+      assert(s.isSocket())
+      return s.ino
+    }),
+  ).size,
+  3,
+)
+const {
+  codecs: { introCodec },
+} = require(resolve(out, 'codec.cjs'))
+const fs = mkdtempSync(join(tmpdir(), 'pit-roundtrip-'))
+const sockets = [],
+  pages = [],
+  faults = []
+let browser,
+  closing = false
+async function until(fn, why, ms = 20000) {
+  const end = Date.now() + ms
+  while (Date.now() < end) {
+    if (faults.length) throw Error(faults[0])
+    if (await fn()) return
+    await wait(100)
+  }
+  console.log(
+    await Promise.all(pages.map((p) => p.evaluate(() => window.market?.stats))),
+  )
+  throw Error('Timeout waiting for ' + why)
+}
+function cli(i, args, input, negative) {
+  const r = spawnSync(
+    'psibase',
+    [...args, '-a', 'http://' + hosts[i] + '/', '--proxy', 'unix:' + paths[i]],
+    { encoding: 'utf8', input, maxBuffer: 16 * 1024 * 1024 },
+  )
+  const text = (r.stdout || '') + (r.stderr || '')
+  if (negative) {
+    assert(r.status !== 0 && negative.test(text), 'expected ' + negative)
+    return
+  }
+  if (r.status !== 0)
+    throw Error(
+      args[0] +
+        ' failed at ' +
+        hosts[i] +
+        ': ' +
+        (args[0] === 'login' ? 'login refused' : text.slice(-400)),
+    )
+  return r.stdout.trim()
+}
+function local(i, service, path, authorization) {
+  return new Promise((ok, fail) => {
+    const headers = { Host: service + '.' + hosts[i] }
+    if (authorization) headers.Authorization = authorization
+    const req = http.request(
+      {
+        socketPath: paths[i],
+        headers,
+        path,
+        method: authorization ? 'POST' : 'GET',
+      },
+      (r) => {
+        const parts = []
+        r.on('data', (d) => parts.push(d))
+        r.on('end', () =>
+          r.statusCode === 200
+            ? ok(Buffer.concat(parts))
+            : fail(Error(service + ' returned ' + r.statusCode)),
+        )
+      },
+    )
+    req.on('error', fail)
+    req.end()
+  })
+}
+function push(user, actions, negative) {
+  const input = JSON.stringify(
+    actions.map(([service, method, data]) => ({
+      sender: user.name,
+      service,
+      method,
+      data,
+    })),
+    (_, n) => (typeof n === 'bigint' ? String(n) : n),
+  )
+  const out = cli(
+    0,
+    ['push', '--trace', 'json', ...(user.file ? ['-s', user.file] : []), '-'],
+    input,
+    negative,
+  )
+  if (negative) return
+  const calls = []
+  function collect(n) {
+    if (
+      !n ||
+      typeof n !== 'object' ||
+      (Array.isArray(n) && typeof n[0] === 'number')
+    )
+      return
+    if (n.action && 'retval' in n) calls.push({ ...n.action, result: n.retval })
+    for (const x of Object.values(n)) collect(x)
+  }
+  collect(JSON.parse(out.replace(/\s*Ok$/, '')))
+  return calls
+}
+const addr = (name) => ({ trustee: name, beneficiary: name, kind: 0, tag: '0' })
+async function desk(i, who, family = 0, end = 0) {
+  const d = await local(
+    i,
+    'pit',
+    '/desk/' + who.child + '/' + family + '/' + end,
+  )
+  assert.equal(d.length, 55)
+  return {
+    chain: d.subarray(1, 33).toString('hex'),
+    now: d.readUInt32LE(33),
+    id: d.readBigUInt64LE(37),
+    auth: d.readBigUInt64LE(45),
+    mode: d[53],
+    used: d[54],
+  }
+}
+const actors = hosts.map((_, i) => {
+  const name = 'p' + i + randomBytes(4).toString('hex')
+  const keys = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
+  return { name, child: name + '+2', file: join(fs, name + '.pem'), ...keys }
+})
+function provision(actor) {
+  execFileSync('psibase', ['key', 'generate', '-o', actor.file])
+  cli(0, ['create', actor.name, '-k', actor.file])
+  if (process.env.PIT_TEST_FUEL) {
+    push({ name: 'prod' }, [
+      [
+        'tokens',
+        'transfer',
+        {
+          token_id: Number(process.env.PIT_TEST_FUEL),
+          amount: { value: '10000000' },
+          from: addr('prod'),
+          to: { trustee: 'fuel', beneficiary: actor.name, kind: 31, tag: '0' },
+          flags: 0,
+          terms: 0,
+          data: '',
+          memo: 'development test fuel',
+        },
+      ],
+    ])
+  }
+  const made = push(actor, [
+    [
+      'accounts',
+      'newAccount',
+      { name: actor.child, authService: 'pit', mode: 'requireNew' },
+    ],
+    ['tokens', 'create', { precision: 4, max_issued: { value: '10000000' } }],
+  ])
+  actor.asset = made.find(
+    (c) => c.service === 'tokens' && c.method === 'create',
+  ).result
+  assert(actor.asset > 0)
+}
+function finance(a) {
+  const token_id = a.asset
+  push(a, [
+    [
+      'pit',
+      'configure',
+      {
+        child: a.child,
+        key: a.publicKey
+          .export({ type: 'spki', format: 'der' })
+          .toString('hex'),
+        assets: actors.map((x) => x.asset),
+      },
+    ],
+    ['tokens', 'mint', { token_id, amount: { value: '3000000' }, memo: '' }],
+    [
+      'tokens',
+      'transfer',
+      {
+        token_id,
+        from: addr(a.name),
+        to: addr(a.child),
+        amount: { value: '1000000' },
+        flags: 0,
+        terms: 0,
+        data: '',
+        memo: '',
+      },
+    ],
+  ])
+}
+async function socket(i, actor, page, market) {
+  const login = cli(i, ['login', actor.name, '-s', actor.file])
+  assert(/^bearer /i.test(login))
+  const { ticket } = JSON.parse(
+    await local(i, 'x-intro', '/ticket', login.replace(/^bearer /i, 'Bearer ')),
+  )
+  const ws = new WebSocket(
+    'ws+unix:' + paths[i] + ':/socket?ticket=' + encodeURIComponent(ticket),
+    { headers: { Host: 'x-intro.' + hosts[i] } },
+  )
+  sockets.push(ws)
+  let seq = 0,
+    queue = Promise.resolve()
+  const fail = (e) => {
+    if (!closing) faults.push('site ' + i + ' ' + e)
+  }
+  ws.on('error', () => fail('WebSocket error'))
+  ws.on('close', () => fail('unexpected close'))
+  ws.on('message', (raw) => {
+    queue = queue
+      .then(async () => {
+        const m = introCodec.unpack(new Uint8Array(raw))
+        if (m.type === 'hello') {
+          assert.equal(m.account, actor.name)
+          await page.evaluate((s) => window.market.open(s), market)
+        } else if (m.type === 'result') {
+          assert.equal(m.status, 'accepted')
+        } else {
+          assert(m.kind === 243 && m.app === 'pit' && m.from === 'roomlink')
+          await page.evaluate(
+            (h) => window.market.deliver(h),
+            Buffer.from(m.data).toString('hex'),
+          )
+        }
+      })
+      .catch((e) => fail(e.message))
+  })
+  return (kind, data) =>
+    ws.send(
+      introCodec.pack({
+        send: {
+          id: ++seq,
+          to: 'roomlink',
+          app: 'pit',
+          instance: '0000000000000001',
+          kind,
+          data: Uint8Array.from(Buffer.from(data, 'hex')),
+        },
+      }),
+    )
+}
+const le = (n) => {
+  const d = Buffer.alloc(4)
+  d.writeUInt32LE(n)
+  return d
+}
+const pair = (a, b) => Buffer.concat([le(8), le(8), le(8 + a.length), a, b])
+function make(actor, m, give, want) {
+  const d = Buffer.alloc(109)
+  d[0] = 108
+  Buffer.from(m.chain, 'hex').copy(d, 1)
+  const family = randomBytes(8).readBigUInt64LE() || 1n
+  let pos = 33
+  for (const x of [m.id, m.auth, 0n, family]) pos = d.writeBigUInt64LE(x, pos)
+  for (const x of [
+    m.now + 90,
+    m.now - 1,
+    m.now + 24,
+    actors[0].asset,
+    actors[1].asset,
+  ])
+    pos = d.writeUInt32LE(x, pos)
+  for (const x of [give, want, give]) pos = d.writeBigUInt64LE(x, pos)
+  let proof
+  do {
+    proof = sign(
+      'sha256',
+      Buffer.concat([Buffer.from('psibase/pit/offer/v1\0'), d]),
+      { key: actor.privateKey, dsaEncoding: 'ieee-p1363' },
+    )
+  } while (proof[32] >= 127)
+  return Buffer.concat([
+    le(4),
+    pair(Buffer.from(actor.name), pair(d, proof)),
+  ]).toString('hex')
+}
+function decode(packet, actor, taker, m) {
+  const b = Buffer.from(packet, 'hex')
+  assert.equal(b.readUInt32LE(0), 4)
+  const pos = 8 + b.readUInt32LE(12)
+  assert.equal(b.subarray(16, pos).toString(), actor.name)
+  const p = pos + 12
+  assert.equal(b[p], 108)
+  assert.equal(b.length, p + 109 + 64)
+  assert.equal(b.readBigUInt64LE(p + 33), m.id)
+  assert.equal(b.readBigUInt64LE(p + 49), 0n)
+  const offer = {
+    chain: b.subarray(p + 1, p + 33).toString('hex'),
+    maker: actor.child,
+    auth: b.readBigUInt64LE(p + 41),
+    taker: '',
+    family: b.readBigUInt64LE(p + 57),
+    end: b.readUInt32LE(p + 65),
+    issued: b.readUInt32LE(p + 69),
+    until: b.readUInt32LE(p + 73),
+    sell: b.readUInt32LE(p + 77),
+    buy: b.readUInt32LE(p + 81),
+    give: b.readBigUInt64LE(p + 85),
+    want: b.readBigUInt64LE(p + 93),
+    minimum: b.readBigUInt64LE(p + 101),
+  }
+  return {
+    offer,
+    signature: b.subarray(p + 109).toString('hex'),
+    child: taker.child,
+    amount: offer.give,
+    payment: offer.want,
+  }
+}
+async function trade(i, j, amount, payment) {
+  const maker = actors[i],
+    taker = actors[j],
+    m = await desk(i, maker)
+  const payload = make(maker, m, amount, payment)
+  const started = Date.now()
+  assert(await pages[i].evaluate((h) => window.market.publish(h), payload))
+  const read = async (page) => page.evaluate(() => window.market.seen)
+  await until(
+    async () =>
+      (
+        await Promise.all(
+          pages.map(
+            async (p, k) => k === i || (await read(p)).includes(payload),
+          ),
+        )
+      ).every(Boolean),
+    'order delivery',
+    12000,
+  )
+  const ms = Date.now() - started
+  const trade = decode((await read(pages[j])).at(-1), maker, taker, m)
+  assert.equal(trade.amount, amount)
+  assert.equal(trade.payment, payment)
+  const actions = [['pit', 'fill', trade]]
+  const calls = push(taker, actions)
+  const transfers = calls.filter(
+    (x) => x.service === 'tokens' && x.method === 'transfer',
+  )
+  assert.equal(transfers.length, 2)
+  const balances = calls
+    .filter((x) => x.service === 'tokens' && x.method === 'getBalance')
+    .map((x) => BigInt(x.result.value))
+  assert.equal(balances.length, 8)
+  const deltas = balances.slice(4).map((v, k) => v - balances[k])
+  assert.deepEqual(deltas, [-payment, -amount, payment, amount])
+  const { family, end } = trade.offer
+  await until(
+    async () =>
+      (
+        await Promise.all(hosts.map((_, k) => desk(k, maker, family, end)))
+      ).every((v) => v.chain === m.chain && v.used === 1),
+    'state replication',
+  )
+  push(taker, actions, /already filled/)
+  console.log(
+    JSON.stringify({
+      maker: hosts[i],
+      taker: hosts[j],
+      deliveryMs: ms,
+      transfers: transfers.length,
+      deltas: deltas.map(Number),
+      replicas: 3,
+      replay: 'rejected',
+    }),
+  )
+}
+try {
+  for (const actor of actors) provision(actor)
+  for (const actor of actors) finance(actor)
+  const [a, b, c] = actors
+  push(b, [
+    [
+      'tokens',
+      'transfer',
+      {
+        token_id: b.asset,
+        amount: { value: '10000' },
+        from: addr(b.name),
+        to: addr(c.child),
+        flags: 0,
+        terms: 0,
+        data: '',
+        memo: 'test quote liquidity',
+      },
+    ],
+  ])
+  const { chain } = await desk(0, a)
+  await until(
+    async () =>
+      (
+        await Promise.all(
+          actors.map((actor, i) => desk(i, actor).catch(() => null)),
+        )
+      ).every((x) => x && x.chain === chain && x.mode === 4),
+    'three configured accounts',
+  )
+  console.log('Sites synced, market', a.asset, b.asset)
+  browser = await chromium.launch({ channel: 'chrome' })
+  for (const [i, actor] of actors.entries()) {
+    const p = await browser.newPage()
+    pages.push(p)
+    p.on('pageerror', (e) => faults.push(e.message))
+    await p.route('http://localhost:16980/', (r) =>
+      r.fulfill({
+        contentType: 'text/html',
+        body: '<!doctype html><title>Pit test</title>',
+      }),
+    )
+    await p.goto('http://localhost:16980/')
+    await p.addScriptTag({ path: join(out, 'browser.js') })
+    let send
+    await p.exposeFunction('toIntro', (kind, data) => send(kind, data))
+    await p.exposeFunction('trader', async (name) => {
+      assert(/^[a-z0-9-]+\+[0-9]+$/.test(name))
+      return (await local(i, 'pit', '/trader/' + name)).toString('hex')
+    })
+    send = await socket(i, actor, p, { chain, base: a.asset, quote: b.asset })
+  }
+  await until(
+    async () =>
+      (
+        await Promise.all(
+          pages.map((p) => p.evaluate(() => window.market.stats.links)),
+        )
+      ).every((x) => x === 2),
+    'automatic WebRTC discovery',
+    30000,
+  )
+  console.log('Three direct WebRTC connections ready')
+  await trade(0, 1, 500n, 751n)
+  await trade(1, 2, 200n, 250n)
+  await trade(2, 0, 100n, 176n)
+  const stats = await Promise.all(
+    pages.map((p) => p.evaluate(() => window.market.stats)),
+  )
+  assert(stats.every((s) => s.sent > 0 && !s.errors.length))
+  assert.equal(faults.length, 0)
+  console.log(
+    'PASS 3 makers, 3 takers, 6 transfers, 3 replay rejections',
+    JSON.stringify(stats),
+  )
+} finally {
+  closing = true
+  for (const ws of sockets) ws.close()
+  await browser?.close()
+  rmSync(fs, { recursive: true, force: true })
+}
