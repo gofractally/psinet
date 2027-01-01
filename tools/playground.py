@@ -921,6 +921,10 @@ def check_network(pin, packages):
 
 def local_chain(pin):
     run("sh", "tools/boot.sh", "--signup")
+    # Only this disposable chain uses the older XIntro and XPeers pin,
+    # whose initial service lists are empty. Current Psibase has defaults.
+    for service, endpoint in (("x-intro", "/streams"), ("x-peers", "/channels")):
+        request(service, endpoint, b'{"services":["x-rooms"]}', "application/json", "PUT")
     # A playground lets a visitor in without signing in. The checks that follow
     # are a visitor's reads and need it so; where the caller asks for the node's
     # own rule (PSINET_SIGN_IN=required) it is put back after them (main).

@@ -15,7 +15,9 @@ def inputs():
     cache = (build/"CMakeCache.txt").read_text().splitlines()
     source, = [Path(line.split("=", 1)[1]) for line in cache if line.startswith("CMAKE_HOME_DIRECTORY:INTERNAL=")]
     packages = build/"share/psibase/packages"
-    names = ("XDefault", "XIntro", "XPeers", "XTimer", "XRooms")
+    # Keep the chain pin's XIntro and XPeers. The head builds call
+    # Accounts.recoveryOf, which does not exist on this Playground pin.
+    names = ("XDefault", "XRooms")
     return {**{n: packages/(n+".psi") for n in names},
             "CommonApi": source/"packages/user/CommonApi/common/packages/common-lib/dist/common-lib.js"}
 

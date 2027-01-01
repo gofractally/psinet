@@ -347,8 +347,11 @@ class TestNetwork(unittest.TestCase):
             self.assertEqual(start.__globals__["run"].call_args_list, [
                 call("sh", "tools/boot.sh", "--signup"),
             ])
-            start.__globals__["request"].assert_called_once_with(
-                "x-http", "/identity_gate", b'{"required":false}', "application/json", "PUT")
+            self.assertEqual(start.__globals__["request"].call_args_list, [
+                call("x-intro", "/streams", b'{"services":["x-rooms"]}', "application/json", "PUT"),
+                call("x-peers", "/channels", b'{"services":["x-rooms"]}', "application/json", "PUT"),
+                call("x-http", "/identity_gate", b'{"required":false}', "application/json", "PUT"),
+            ])
 
     def test_review_requires_unprivileged_local_rooms(self):
         install = runpy.run_path(str(TOOLS/"pit/rooms.py"))["install"]

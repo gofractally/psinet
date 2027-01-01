@@ -57,6 +57,9 @@ def follow(folder, i):
                                 cwd=cache.parent, env=env, stdout=log, stderr=sp.STDOUT))
     wait_for(paths[i].is_socket, "local socket")
     request(i, "x-http", "identity_gate", "PUT", required=False)
+    # Like the producer, these fresh test followers use the older Psinet pin.
+    for service, endpoint in (("x-intro", "streams"), ("x-peers", "channels")):
+        request(i, service, endpoint, "PUT", services=["x-rooms"])
 
 
 def synced():
