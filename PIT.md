@@ -1,5 +1,7 @@
 # Pit on Psinet
 
+See the [XRooms handoff](XROOMS.md) for the published inputs, planned SDK move and three-node comparison. The diagrams below describe the working RoomLink baseline.
+
 This review starts at `claude/sdk-platform` commit `f9d01576`. The formula lists two independent apps. Exchange keeps `@ex` 0.1.8 and its original commit `3cb230e3`. Pit uses `@pit` 0.1.1, a separate account, service, client plugin, UI and Store listing. No migration of Exchange balances or orders is involved.
 
 ## Which network carries what?

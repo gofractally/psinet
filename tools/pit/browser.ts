@@ -1,5 +1,5 @@
-import { publicRoom } from '../../apps/pit/ui/chat/public'
-import { hex, bytes } from '../../apps/pit/ui/chat/codec'
+import { publicRoom } from 'pit-room-public'
+import { hex, bytes } from 'pit-room-codec'
 import { orderAdmission } from '../../apps/pit/ui/admission'
 import { batchPriority, orderPolicy } from '../../apps/pit/ui/batch'
 import { marketPriority } from '../../apps/pit/ui/priority'
