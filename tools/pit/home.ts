@@ -16,7 +16,7 @@ const streams = serviceStreams(tell, () => ({
 window.addEventListener('message', e => {
   if (e.origin !== origin || e.source !== frame || e.data?.dock !== 1) return
   if (e.data.type === 'ask-word') tell(1, {dock:1, type:'word', word:'fixture'})
-  if (e.data.type === 'hello') tell(1, {dock:1, type:'hello', account: page.actor, supervisor: true})
+  if (e.data.type === 'hello') tell(1, {dock:1, type:'hello', account: page.actor, supervisor: true, carries: ['peer']})
   if (e.data.type === 'service-stream') streams.from(1, 'pit', e.data, true)
 })
 page.deliver = (m: any) => streams.arrive({...m, data: new Uint8Array(m.data)})
