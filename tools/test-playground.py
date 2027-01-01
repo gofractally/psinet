@@ -346,40 +346,27 @@ class TestNetwork(unittest.TestCase):
             start("pin")
             self.assertEqual(start.__globals__["run"].call_args_list, [
                 call("sh", "tools/boot.sh", "--signup"),
-                call(playground["binary"]("pin"), "install", "-a", f"http://{playground['HOST']}/",
-                     "--package-source", playground["OUT"]/"set/share/psibase/packages",
-                     "--package-source", playground["OUT"]/"roomlink",
-                     "--local", "-y", "XTimer", "XPeers", "XIntro", "ChatRoomLink",
-                     "--proxy", "unix:" + str(playground["SOCKET"])),
             ])
-            self.assertEqual(start.__globals__["request"].call_args_list, [
-                call("x-peers", "/channels", b'{"services":["roomlink"]}', "application/json", "PUT"),
-                call("x-intro", "/streams", b'{"services":["roomlink"]}', "application/json", "PUT"),
-                call("x-http", "/identity_gate", b'{"required":false}', "application/json", "PUT"),
-            ])
+            start.__globals__["request"].assert_called_once_with(
+                "x-http", "/identity_gate", b'{"required":false}', "application/json", "PUT")
 
-    def test_roomlink_verifies_service_identity_and_source(self):
-        verify = playground["room_package"]
-        with tempfile.TemporaryDirectory() as t, patch.dict(
-                verify.__globals__, OUT=Path(t), git=lambda *args: "revision"):
-            repo = Path(t)/"roomlink"
-            repo.mkdir()
-            (repo/"chat.ref").write_text("revision")
-            package = repo/"ChatRoomLink.psi"
-            package.write_bytes(b"test")
-            meta = {"name": "ChatRoomLink", "scope": "local", "accounts": ["roomlink"],
-                    "file": package.name, "sha256": playground["digest"](package.read_bytes())}
-            (repo/"index.json").write_text(json.dumps([meta]))
-            self.assertEqual(verify(False)["package"], meta["sha256"])
-            for field, value in (("scope", "chain"), ("name", "Other"), ("accounts", ["other"]),
-                                 ("file", "../RoomLink.psi"), ("sha256", "abcd")):
-                (repo/"index.json").write_text(json.dumps([{**meta, field: value}]))
-                with self.assertRaises(SystemExit):
-                    verify(False)
-            (repo/"index.json").write_text(json.dumps([meta]))
-            (repo/"chat.ref").write_text("changed")
-            with self.assertRaises(SystemExit):
-                verify(False)
+    def test_review_requires_unprivileged_local_rooms(self):
+        install = runpy.run_path(str(TOOLS/"pit/rooms.py"))["install"]
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp)/"out"
+            out.mkdir()
+            src = Path(temp)/"XRooms.psi"
+            for account, flags, scope in (("roomlink", [], "local"), ("x-rooms", ["isPrivileged"], "local"),
+                                           ("x-rooms", [], "network"), ("x-rooms", [], "local")):
+                with ZipFile(src, "w") as z:
+                    z.writestr("meta.json", json.dumps(dict(accounts=[account], scope=scope, name="XRooms")))
+                    z.writestr("service/x-rooms.json", json.dumps(dict(flags=flags)))
+                if account == "x-rooms" and not flags and scope == "local":
+                    install(out, {"XRooms":src})
+                    self.assertEqual((out/src.name).read_bytes(), src.read_bytes())
+                else:
+                    with self.assertRaises(ValueError):
+                        install(out, {"XRooms":src})
 
     def test_no_ad_hoc_sets_and_no_keyed_dev_signup(self):
         for arguments in (["DevDefault"], ["--with", "extra.psi"], ["--signup"]):

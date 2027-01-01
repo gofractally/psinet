@@ -250,23 +250,23 @@ async function socket(i, actor, page, market) {
         } else if (m.type === 'result') {
           assert.equal(m.status, 'accepted')
         } else {
-          assert(m.kind === 243 && m.app === 'pit' && m.from === 'roomlink')
-          await page.evaluate(
-            (h) => window.market.deliver(h),
-            Buffer.from(m.data).toString('hex'),
+          assert(m.kind === 243 && m.app === 'pit' && m.from === 'x-rooms')
+          await page.page().evaluate(
+            (msg) => window.deliver(msg),
+            {instance: m.instance, from: m.from, app: m.app, kind: m.kind, data: Array.from(m.data)},
           )
         }
       })
       .catch((e) => fail(e.message))
   })
-  return (kind, data) =>
+  return (kind, data, instance) =>
     ws.send(
       introCodec.pack({
         send: {
           id: ++seq,
-          to: 'roomlink',
+          to: 'x-rooms',
           app: 'pit',
-          instance: '0000000000000001',
+          instance,
           kind,
           data: Uint8Array.from(Buffer.from(data, 'hex')),
         },
@@ -434,23 +434,27 @@ try {
   browser = await chromium.launch({ channel: 'chrome' })
   for (const [i, actor] of actors.entries()) {
     const p = await browser.newPage()
-    pages.push(p)
     p.on('pageerror', (e) => faults.push(e.message))
-    await p.route('http://localhost:16980/', (r) =>
-      r.fulfill({
-        contentType: 'text/html',
-        body: '<!doctype html><title>Pit test</title>',
-      }),
-    )
-    await p.goto('http://localhost:16980/')
-    await p.addScriptTag({ path: join(out, 'browser.js') })
+    const home = 'http://home.' + hosts[i] + ':16980/'
+    const app = 'http://pit.' + hosts[i] + ':16980/'
+    await p.route(home, r => r.fulfill({ contentType: 'text/html',
+      body: '<!doctype html><iframe src="' + app + '"></iframe>' }))
+    await p.route(app, r => r.fulfill({ contentType: 'text/html',
+      body: '<!doctype html><title>Pit test</title>' }))
+    await p.goto(home)
+    const frame = p.frame({ url: app })
+    assert(frame)
+    pages.push(frame)
+    await p.evaluate(name => { window.actor = name }, actor.name)
+    await p.addScriptTag({ path: join(out, 'home.js') })
     let send
-    await p.exposeFunction('toIntro', (kind, data) => send(kind, data))
+    await p.exposeFunction('toIntro', (...args) => send(...args))
     await p.exposeFunction('trader', async (name) => {
       assert(/^[a-z0-9-]+\+[0-9]+$/.test(name))
       return (await local(i, 'pit', '/trader/' + name)).toString('hex')
     })
-    send = await socket(i, actor, p, { chain, base: a.asset, quote: b.asset })
+    await frame.addScriptTag({ path: join(out, 'browser.js') })
+    send = await socket(i, actor, frame, { chain, base: a.asset, quote: b.asset })
   }
   await until(
     async () =>

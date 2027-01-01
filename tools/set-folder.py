@@ -494,11 +494,16 @@ def network_archive(meta, store, home, featured=()):
     return result.getvalue()
 
 
+def rooms():
+    return runpy.run_path(os.path.join(HERE, "pit", "rooms.py"))
+
+
 def fingerprint(source):
     """Ignore unrelated source commits. Bind the set to its actual inputs."""
     parts = [os.path.join(TOP, file) for file in ("formula.toml", "psibase.lock", "tools/set-folder.py", APP_NAMES)]
     parts += [os.path.join(source, "index.json"), os.path.join(HERE, "client-sites.py"),
               os.path.join(OUT, "client-sites", "receipt.json")]
+    parts += [os.path.join(HERE, "pit", "rooms.py"), *rooms()["inputs"]().values()]
     parts.extend(os.path.join(TOP, row["source"], leaf)
                  for row in base_listings().values() for leaf in LISTING_FILES)
     parts.extend(os.path.join(TOP, path) for group in SITE_ASSETS.values() for path in group.values())
@@ -756,6 +761,18 @@ def make(source_given, tool):
             tokens_metadata(path, name)
         meta, _ = meta_text(path)
         augmented[name] = entry_text(meta, name + ".psi", sha256_of(path), handles(tool, [path])[path])
+    review = rooms()["inputs"]()
+    extra = []
+    if review:
+        say("LOCAL REVIEW: staging XRooms and its browser SDK from PSINET_XROOMS_BUILD")
+        rooms()["install"](folder, review)
+        for name in review:
+            path = os.path.join(folder, name + ".psi")
+            text = entry_text(meta_text(path)[0], name + ".psi", sha256_of(path), handles(tool, [path])[path])
+            if name in taken:
+                augmented[name] = text
+            else:
+                extra.append(text)
     set_file = os.path.join(folder, SET + ".psi")
     with open(set_file, "wb") as f:
         f.write(set_bytes)
@@ -778,8 +795,9 @@ def make(source_given, tool):
             texts.append(by_name[e["name"]]["_text"])
     for (name, _, _, digest, own_meta, _), path in zip(own, new_paths[1:]):
         texts.append(entry_text(own_meta, name + ".psi", digest, handle[path]))
+    texts.extend(extra)
     index = "[" + ",".join(texts) + "]"
-    if len(json.loads(index)) != len(taken) + len(own) + len(placed) + 1:
+    if len(json.loads(index)) != len(taken) + len(own) + len(placed) + len(extra) + 1:
         refuse("the index written does not read back as it was written")
     with open(os.path.join(folder, "index.json"), "w", encoding="utf-8") as f:
         f.write(index)

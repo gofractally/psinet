@@ -56,12 +56,7 @@ def follow(folder, i):
                                  "--service-threads", "4", "--insecure-test-mode"],
                                 cwd=cache.parent, env=env, stdout=log, stderr=sp.STDOUT))
     wait_for(paths[i].is_socket, "local socket")
-    sp.run([cli, "install", "--local", "-y", "--package-source", out/"set/share/psibase/packages",
-            "--package-source", out/"roomlink", "XTimer", "XPeers", "XIntro", "ChatRoomLink",
-            "-a", "http://" + hosts[i] + "/", "--proxy", "unix:" + str(paths[i])], check=True)
     request(i, "x-http", "identity_gate", "PUT", required=False)
-    for service, endpoint in (("x-peers", "channels"), ("x-intro", "streams")):
-        request(i, service, endpoint, "PUT", services=["roomlink"])
 
 
 def synced():
@@ -77,7 +72,7 @@ def synced():
 def connected():
     rows = [peers(i,"channels") for i in range(3)]
     return [len(r) for r in rows] == [1,2,1] and all(
-        "roomlink" in link["services"] for r in rows for link in r)
+        "x-rooms" in link["services"] for r in rows for link in r)
 
 
 if os.environ.get("PSINET_HOST") != hosts[0] or not paths[0].is_socket():
@@ -95,9 +90,9 @@ try:
     follow(tmp/"west", 2)
     for i in [1, 0]:
         request(i, "x-peers", "connect", "POST", url=str(paths[i+1]))
-    wait_for(connected, "two RoomLink hops")
+    wait_for(connected, "two XRooms hops")
     wait_for(synced, "replication from the producer", 120)
-    print("RoomLink peers [1,2,1], Pit installed at all sites", flush=True)
+    print("XRooms peers [1,2,1], Pit installed at all sites", flush=True)
     env = dict(os.environ, PIT_TEST_FUEL=str(fuel), PIT_TEST_SOCKET=str(paths[0]),
                PATH=str(cli.parent)+os.pathsep+os.environ["PATH"])
     sp.run(["node", "tools/pit/trade.mjs", out/"pit-test", *paths], cwd=root, env=env, check=True)
