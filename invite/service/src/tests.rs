@@ -1,5 +1,6 @@
 //! The tests of the ground: a campaign's record, its money, its end, and the voiding of its
-//! links. Each test has a chain of its own with this crate's package on it.
+//! links. The use of a link has a file of its own (tests/redeem.rs). Each test has a chain
+//! of its own with this crate's package on it.
 //!
 //! What is read of the chain is read without a transaction (`ask!`, or the chain's rows),
 //! so that a reading never moves what it reads.
@@ -53,6 +54,10 @@ macro_rules! ask {
     }};
 }
 
+// The use of a link, through both doors: the question before a transaction is taken, and
+// the transaction itself. (Declared here, below `ask!`, which it uses.)
+mod redeem;
+
 /// The time of the block being made, in seconds: what the service reads as now.
 fn now(chain: &Chain) -> u64 {
     let status = chain
@@ -69,6 +74,32 @@ fn campaign(chain: &Chain, child: AccountNumber) -> Option<Campaign> {
 fn account_row(chain: &Chain, name: AccountNumber) -> Account {
     ask!(chain, Accounts::pack_from(ALICE).getAccount(name), Option<Account>)
         .expect("the account exists")
+}
+
+/// Writes `row` over the row the accounts service keeps for the account, from outside the
+/// chain: for a row that no action of the chain is known to the tests to give. The row is
+/// found by what it holds.
+fn write_account_row(chain: &mut Chain, row: &Account) {
+    let wanted = psio::to_pssz(&account_row(chain, row.accountNum));
+    let keys: Vec<Vec<u8>> = chain
+        .database_rows(DbId::Service)
+        .into_iter()
+        .filter(|(_, size)| *size == wanted.len())
+        .map(|(key, _)| key)
+        .filter(|key| chain.kv_get_bytes(DbId::Service, key).as_deref() == Some(&wanted[..]))
+        .collect();
+    assert_eq!(keys.len(), 1, "one row holds the account");
+    // (A chain takes a row from outside only between two blocks, and keeps it once the
+    // state is committed.)
+    chain.finish_block();
+    chain.kv_put_bytes(DbId::Service, &keys[0], &psio::to_pssz(row));
+    chain.commit_state();
+    chain.start_block();
+    assert_eq!(
+        psio::to_pssz(&account_row(chain, row.accountNum)),
+        psio::to_pssz(row),
+        "the accounts service reads the row the test wrote"
+    );
 }
 
 /// An issuer's key as a campaign takes one: 65 bytes that start with 04.
@@ -544,24 +575,9 @@ fn a_sub_account_that_acts_as_its_primary_takes_no_campaign(
     chain.start_block();
     assert_eq!(account_row(&chain, child()).state, 0);
 
-    // The row of `bob+1` in the accounts service's table, found by what it holds.
-    let wanted = psio::to_pssz(&account_row(&chain, child()));
-    let keys: Vec<Vec<u8>> = chain
-        .database_rows(DbId::Service)
-        .into_iter()
-        .filter(|(_, size)| *size == wanted.len())
-        .map(|(key, _)| key)
-        .filter(|key| chain.kv_get_bytes(DbId::Service, key).as_deref() == Some(&wanted[..]))
-        .collect();
-    assert_eq!(keys.len(), 1, "one row holds the sub-account");
     let mut row = account_row(&chain, child());
     row.state = ACTS_AS_PRIMARY;
-    // (A chain takes a row from outside only between two blocks, and keeps it once the
-    // state is committed.)
-    chain.finish_block();
-    chain.kv_put_bytes(DbId::Service, &keys[0], &psio::to_pssz(&row));
-    chain.commit_state();
-    chain.start_block();
+    write_account_row(&mut chain, &row);
     assert_eq!(
         account_row(&chain, child()).state,
         ACTS_AS_PRIMARY,

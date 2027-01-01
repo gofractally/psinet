@@ -124,4 +124,99 @@ pub mod tables {
             self.child
         }
     }
+
+    /// How often a free link was used. The key is the sub-account, the sign-in sequence
+    /// the link's invitation names, and the link's id. An invitation is good only for
+    /// the sequence it names, so a campaign whose links were voided counts from nothing
+    /// for the links made after.
+    #[table(name = "UseTable", index = 3)]
+    #[derive(
+        Debug,
+        Clone,
+        PartialEq,
+        Eq,
+        psio::PsszPack,
+        psio::PsszUnpack,
+        psio::PsszView,
+        psio::ToPsszSchema,
+        psio::JsonText,
+        psio::Serde,
+    )]
+    #[allow(non_snake_case)]
+    pub struct Use {
+        pub child: AccountNumber,
+        pub authSequence: u64,
+        pub inviteId: [u8; 16],
+        /// How many accounts the link has made.
+        pub count: u32,
+    }
+    impl Use {
+        #[primary_key]
+        fn pk(&self) -> (AccountNumber, u64, [u8; 16]) {
+            (self.child, self.authSequence, self.inviteId)
+        }
+    }
+
+    /// The record of a sign-up: which link made the account. The key is the account, so
+    /// an account has one. By `(child, sequence)` a campaign's sign-ups are one range,
+    /// in the order they were made.
+    #[table(name = "ReceiptTable", index = 4)]
+    #[derive(
+        Debug,
+        Clone,
+        PartialEq,
+        Eq,
+        psio::PsszPack,
+        psio::PsszUnpack,
+        psio::PsszView,
+        psio::ToPsszSchema,
+        psio::JsonText,
+        psio::Serde,
+    )]
+    #[allow(non_snake_case)]
+    pub struct Receipt {
+        /// The account the link made.
+        pub account: AccountNumber,
+        /// The sub-account that sent the sign-up: the campaign. Its sponsor is the
+        /// account it is a sub-account of.
+        pub child: AccountNumber,
+        /// The number of the sign-up among all this service has recorded, from 1.
+        pub sequence: u64,
+        /// The link's id within its campaign.
+        pub inviteId: [u8; 16],
+        /// The app the invitation named, and the app's own 32 bytes. The null account
+        /// and zeros: none.
+        pub app: AccountNumber,
+        pub appArg: [u8; 32],
+    }
+    impl Receipt {
+        #[primary_key]
+        fn pk(&self) -> AccountNumber {
+            self.account
+        }
+        #[secondary_key(1)]
+        fn by_child(&self) -> (AccountNumber, u64) {
+            (self.child, self.sequence)
+        }
+    }
+
+    /// How many sign-ups the service has recorded: the number the last receipt has.
+    #[table(name = "SignupCountTable", index = 5)]
+    #[derive(
+        Debug,
+        Default,
+        psio::PsszPack,
+        psio::PsszUnpack,
+        psio::PsszView,
+        psio::ToPsszSchema,
+        psio::JsonText,
+        psio::Serde,
+    )]
+    pub struct SignupCount {
+        pub count: u64,
+    }
+    impl SignupCount {
+        #[primary_key]
+        fn pk(&self) {}
+    }
 }
