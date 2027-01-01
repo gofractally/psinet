@@ -70,17 +70,15 @@ host = "any"
 # The tester of the pin, built for a page: Psibase's own tester chain
 # (rust/node/psitest-chain) with the browser node's storage, as the SDK's
 # tools/psinodew/tester builds it from the pin. The apps' Rust tests of a
-# chain run on it (tools/tester.py, tester.lock). LOCAL, NOT PUBLISHED: the
-# release above holds the tester of another Psibase commit, not of this pin,
-# so the address below answers nothing. It was built on one machine and is
-# put in out/fetched/ by hand. Its name carries the pin: a pin that moves
-# without its tester is refused.
+# chain run on it (tools/tester.py, tester.lock).
+# Until this tester ships in an SDK release it lives on a separate
+# review branch pinned here by commit, length and digest.
 
 [[file]]
-name = "psitestw-3f0691345a.wasm"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.11/psitestw-3f0691345a.wasm"
-sha256 = "aeac108d345af0de27975f931864e6830d14d88139c23d0fc8158a448463cda1"
-bytes = 5522473
+name = "psitestw-01a90c3663.wasm"
+url = "https://raw.githubusercontent.com/gofractally/psinet/ad7dea0e821a95526f19278b78ced130e9d51ea6/psitestw-01a90c3663.wasm"
+sha256 = "ac48bd69249ae36b1001515e5b17fc26100e8eb844bfcf99f5ebe18e66aa2cd4"
+bytes = 5523305
 host = "any"
 
 # The outside crates Psibase's macro modules are made of, as the pin's
