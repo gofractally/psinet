@@ -217,6 +217,14 @@ def inputs(prepare):
         require((Path(path)/".git").exists() and git("-C", path, "rev-parse", "HEAD") == commit
                 and not git("-C", path, "status", "--porcelain"), f"{path} is not clean at {commit}")
     runpy.run_path(str(ROOT/"tools/check-versions.py"))["check"]()
+    # Psinet's own pages and plugins ask /graphql themselves only where its list says they still
+    # do, and the list only shrinks: the pin's own check (psibase/tools/direct-graphql/README.md),
+    # held to tools/direct-graphql-known.txt. An app repository is its own tree and is not read.
+    known = run(sys.executable, "-I", "psibase/tools/check-direct-graphql.py", ".", "--pages", ".", "--built", "site",
+                "--known", "tools/direct-graphql-known.txt", check=False, stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT, text=True)
+    require(known.returncode == 0,
+            "direct GraphQL use is not what tools/direct-graphql-known.txt says:\n" + known.stdout)
     if prepare:
         prepare_providers(apps, links)
     # The SDK app service graph is checked on verified mounts before

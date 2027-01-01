@@ -1,0 +1,32 @@
+# The direct GraphQL use the tree still holds: a line a file, `path count`.
+# Kept by tools/check-direct-graphql.py; what is counted is in tools/direct-graphql/README.md.
+# A file has exactly the count its line says, and a file without a line has none.
+# The list only shrinks: when a place goes, lower its line, and delete a line that reaches none.
+# Read with --pages . --built site: a tree is held to this list with the same switches.
+
+# == pages that ask /graphql themselves ==
+# A page source that spells the address `/graphql` (or the string `graphql` alone, which is
+# the address without its slash), or calls a helper that sends a GraphQL request for it.
+# The count of a file is all of them together.
+# home/ui (a page)
+home/ui/src/asks.ts 1
+home/ui/src/billing.ts 1
+home/ui/src/brand.ts 1
+home/ui/src/main.ts 1
+home/ui/src/roles-hooks.ts 1
+# invite/ui (a page)
+invite/ui/src/accept.ts 1
+
+# == plugins that send GraphQL text ==
+# A plugin source that sends GraphQL text itself: a call of the old plugin library's sender,
+# a body made as GraphQL text, or the address, spelled as a page may spell it. A client
+# plugin that reads through its host is not one of these; one that posts to `/graphql`
+# itself is.
+# invite/plugin (an old plugin)
+invite/plugin/src/db.rs 1
+invite/plugin/src/lib.rs 3
+
+# == a host's door for a plugin's read ==
+# NOT a page that went round its client plugin. Here a read that DID go through a client
+# plugin is sent on by the host, and still ends at `/graphql` where the service publishes no
+# PQL schema. These stay until the services behind them publish one.
