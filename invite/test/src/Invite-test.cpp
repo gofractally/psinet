@@ -354,7 +354,7 @@ SCENARIO("Accepting an invite")
             REQUIRE(i.newNamed("abcdefghijklmnopqrstuvwx", key, key).succeeded());
             auto account = alice.to<Accounts>().getAccount(hashed).returnVal();
             REQUIRE(account.has_value());
-            CHECK(account->displayName() == "abcdefghijklmnopqrstuvwx");
+            CHECK(numberedName(*account, *account) == "abcdefghijklmnopqrstuvwx");
             auto record = alice.to<AuthSig::AuthSig>().getRecord(hashed).returnVal();
             REQUIRE(record.has_value());
             CHECK(record->partner == alice.id);
