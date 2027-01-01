@@ -141,8 +141,9 @@ def prepare_platform(platform, pin, cache, source):
 
 
 def prepare_tester():
-    # The tester of the pin with the pin's packages, for the apps' Rust tests
-    # of a chain. What is made is installed only if tester.lock names it.
+    # The tester of the pin with the pin's packages, and psinet's own where a
+    # suite names one, for the apps' Rust tests of a chain. What is made is
+    # installed only if tester.lock names it.
     runpy.run_path(str(ROOT/"tools/tester.py"))["install"](SDK)
 
 
@@ -960,9 +961,11 @@ def main():
         prepare_platform(platform, pin, cache, source)
         run("sh", "tools/build.sh")
         check_platform_sources(platform, pin, cache)
-        prepare_tester()
     run("sh", "tools/check-outputs.sh")
     packages = network_packages(pin, build)
+    if build:
+        # After psinet's own packages: a suite may name one of them (Fuel).
+        prepare_tester()
     # Use the app clients with the base's system services and current interfaces.
     clients = runpy.run_path(str(ROOT/"tools/client-sites.py"))["clients"](build)
     if build:
