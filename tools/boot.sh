@@ -223,6 +223,11 @@ esac
 case $host in
     *[!a-z0-9.-]*) refuse "invalid local host" ;;
     ?*.localhost) ;;
+    journey.test)
+        # Reserved for the automated browser walk on loopback. Keep the
+        # chain, TLS issuer and browser storage apart from the manual demo.
+        [ "$open_signup" = 1 ] || refuse "journey.test requires --signup"
+        [ "$ca" = "$top/out/test-ca" ] || refuse "journey.test requires out/test-ca" ;;
     journey.lvh.me)
         # Safari treats sibling .localhost origins as separate sites. A local
         # test name, a disposable CA and the walk's loopback-only CONNECT proxy
@@ -234,7 +239,7 @@ case $host in
             "$top/out/test-ca"|"$HOME/.psibase-dev-ca-lvh") ;;
             *) refuse "use out/test-ca or the existing lvh.me development CA" ;;
         esac ;;
-    *) refuse "test chain host must end in .localhost or use the isolated signup host journey.lvh.me" ;;
+    *) refuse "test chain host must end in .localhost or use journey.test or journey.lvh.me for signup" ;;
 esac
 
 lock=$top/psibase.lock

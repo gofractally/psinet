@@ -22,7 +22,7 @@ function check(ok, message) {
     if (!ok) throw new Error(message);
 }
 check(["webkit", "chromium"].includes(engine) && ["friend", "www"].includes(kind), "Choose webkit or chromium and friend or www");
-check(/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:localhost|lvh\.me)$/.test(host) && /^\d{1,5}$/.test(port) && Number(port) <= 65535, "Expected a loopback test chain");
+check((host === "journey.test" || /^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:localhost|lvh\.me)$/.test(host)) && /^\d{1,5}$/.test(port) && Number(port) <= 65535, "Expected a loopback test chain");
 const origin = (app) => `https://${app}.${host}:${port}`;
 const friend = kind === "friend";
 const link = friend ? new URL(readFileSync(0, "utf8").trim()) : new URL(origin("www"));
@@ -47,7 +47,7 @@ tunnel.on("connect", (req, client, head) => {
     }
 });
 let proxyPort = process.env.TEST_CONNECT_PORT;
-if (host.endsWith(".lvh.me") || (!proxyPort && engine === "webkit")) {
+if (host === "journey.test" || host.endsWith(".lvh.me") || (!proxyPort && engine === "webkit")) {
     tunnel.listen(0, "127.0.0.1");
     await once(tunnel, "listening");
     tunnel.unref();

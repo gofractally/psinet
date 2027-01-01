@@ -46,3 +46,13 @@ Use `TEST_BROWSER` for a Playwright executable. A local lab can set `TEST_CONNEC
 5. WebKit can give the embedded Supervisor a separate store. The top-level Supervisor visit redeems the guest proof while it is valid and receives the signing grant in its own context. It needs no visible login form.
 
 In the WebKit lab subdomains of `.localhost` did not carry the strict Vault transit cookie under Home. Use locally mapped names under one shared site for that case. Keep the cookie policy unchanged.
+
+## Running alongside an interactive demo
+
+Use the reserved hostname `journey.test` for a second, disposable checkout.
+Set `PSINET_HOST=journey.test`, `PSIBASE_CA="$PWD/out/test-ca"` and a free
+`PSINET_PORT` for the local signup boot. Use a test CA with no system trust.
+Set `PSIBASE_HOST=journey.test` when running the browser walk. Both engines
+connect directly to loopback through the test's CONNECT proxy. No public
+DNS or system hosts entry is needed. This exercises separate origins on
+one site. It does not test cross-site cookies on `.localhost`.
