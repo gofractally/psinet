@@ -448,6 +448,17 @@ async function prepareMarket() {
   console.log('Sites synced, market', a.asset, b.asset)
   return { chain, base: a.asset, quote: b.asset }
 }
+async function checkInventory(name, rooms) {
+  const logs = await Promise.all(rooms.map(p => p.evaluate(() => window.inventoryTraffic)))
+  assert(logs.every(t => t.sent > 0 && t.invalid === 0))
+  const total = {}
+  for (const field of ['sent', 'bytes', 'offers', 'wants', 'replies']) {
+    total[field] = logs.reduce((sum, t) => sum + t[field], 0)
+    assert(total[field] > 0, name + ' missing ' + field)
+  }
+  console.log('PASS ' + name + ' PSSZ inventory', JSON.stringify(total))
+}
+
 try {
   const market = await prepareMarket()
   browser = await chromium.launch({ channel: 'chrome' })
@@ -510,6 +521,7 @@ try {
   await until(async () => (await Promise.all(chats.slice(0, 2).map(p =>
     p.evaluate(() => window.tips[0])))).every(id => id === postId), 'Chat refresh hint')
   for (const p of pages) assert.deepEqual(await p.evaluate(() => window.market.seen), [])
+  await checkInventory('Chat', chats)
   console.log('PASS Chat refresh hint from West to both peers with no Pit deliveries')
   if (defaults) {
     assert.equal(faults.length, 0)
@@ -521,7 +533,8 @@ try {
     const stats = await Promise.all(
       pages.map((p) => p.evaluate(() => window.market.stats)),
     )
-    assert(stats.every((s) => s.sent > 0 && !s.errors.length))
+    await checkInventory('Pit', pages)
+    assert(stats.every((s) => !s.errors.length))
     for (const p of chats.slice(0, 2)) assert.deepEqual(await p.evaluate(() => window.tips), [postId])
     assert.deepEqual(await chats[2].evaluate(() => window.tips), [])
     assert.equal(faults.length, 0)

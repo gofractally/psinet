@@ -1,3 +1,4 @@
+import { observeInventory } from './inventory'
 import { roomOpener } from '../../apps/pit/ui/rooms'
 import { bytes } from '../../apps/pit/ui/peer'
 const hex = (b: Uint8Array) => Array.from(b, v => v.toString(16).padStart(2, '0')).join('')
@@ -9,13 +10,8 @@ const test = window as any
 const seen: string[] = []
 let channel
 const clock = () => Math.floor(Date.now() / 1000)
-const stats = { links: 0, sent: 0, errors: [] as string[] }
-const send = RTCDataChannel.prototype.send
-RTCDataChannel.prototype.send = function (data) {
-  if (typeof data === 'string') throw Error('text frame')
-  stats.sent++
-  return send.call(this, data)
-}
+const stats = { links: 0, errors: [] as string[] }
+observeInventory()
 test.market = {
   stats,
   seen,
