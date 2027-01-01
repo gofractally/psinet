@@ -181,8 +181,8 @@ lists = "yes"
 [[account]]
 account = "chat"
 source = "apps/chat"
-packageVersion = "0.1.10"
-pin = "c893d5462ca816471e06452f0db9795c23252f43"
+packageVersion = "0.1.11"
+pin = "5865bed17a85c0ff413d3292ce547bcec15654aa"
 new = "accounts"
 lists = "yes"
 
@@ -199,6 +199,14 @@ account = "ex"
 source = "apps/exchange"
 pin = "3cb230e3ea1532ec26e6a76ecda0f7dd447a5c1e"
 packageVersion = "0.1.8"
+new = "accounts"
+lists = "yes"
+
+[[account]]
+account = "pit"
+source = "apps/pit"
+pin = "6ff947dd1b7256347d5e0febfae90d07f6753454"
+packageVersion = "0.1.0"
 new = "accounts"
 lists = "yes"
 

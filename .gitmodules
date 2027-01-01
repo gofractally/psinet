@@ -134,3 +134,7 @@
 	path = apps/activity
 	url = https://github.com/gofractally/activity.git
 	branch = main
+[submodule "apps/pit"]
+	path = apps/pit
+	url = https://github.com/gofractally/exchange.git
+	branch = codex/pit-app-sdk
