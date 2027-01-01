@@ -9,7 +9,8 @@ byte it reads against it.
   psitestw.wasm   the tester of the pin (a file psinet.lock names)
   index.json      the pin's package index, cut down to the packages below
   <Name>.psi      XDefault and TestDefault, each package a suite names before
-                  the app's own, and everything those depend on
+                  the app's own, and everything those depend on. Only
+                  include site/data where the test boot installs them.
 
 usage: tester.py make FOLDER    write the folder; `psidk tester lock FOLDER`
                                 then prints the tester.lock of a new pin
@@ -26,6 +27,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
@@ -76,6 +78,33 @@ def named():
     return names
 
 
+def for_chain(source, target, sha256_of, expected):
+    """Mirror Psibase tester.rs boot_with (install_ui=false) and
+    package.rs needs_ui(). Never change service modules or boot scripts.
+    Client Wasm can contain absolute build paths. Those clients are not
+    started by the Rust test chain. The actual network uses full packages.
+    """
+    require(source.is_file() and not source.is_symlink() and sha256_of(source) == expected,
+            f"package checksum mismatch: {source.name}")
+    with zipfile.ZipFile(source) as archive:
+        names = archive.namelist()
+        require(len(names) == len(set(names)), f"duplicate member in {source.name}")
+        script = "script/postinstall.json"
+        actions = json.loads(archive.read(script)) if script in names else []
+        if any(action["service"] == "sites" for action in actions):
+            shutil.copyfile(source, target)
+            return
+        # A fixed ZIP header and no deflate keep the archive independent
+        # of the local date, permissions, member order and zlib version.
+        with zipfile.ZipFile(target, "x") as out:
+            for name in sorted(names):
+                if not name.startswith(("site/", "data/")):
+                    info = zipfile.ZipInfo(name)
+                    info.create_system = 3
+                    info.external_attr = 0o100644 << 16
+                    out.writestr(info, archive.read(name))
+
+
 def make(folder, commit):
     packages = OUT/"cache"/commit/"share/psibase/packages"
     require((packages/"index.json").is_file(), f"missing the pin's packages in {packages}: run tools/build.sh")
@@ -95,12 +124,19 @@ def make(folder, commit):
     require(len(want) <= LIMIT, f"{len(want)} packages: a tester folder holds {LIMIT} at most")
     folder.mkdir()
     kept = [entry for entry in index if entry["name"] in want]
-    (folder/"index.json").write_text(json.dumps(kept, separators=(",", ":")))
+    files = runpy.run_path(str(ROOT/"tools/set-folder.py"))
+    tool = OUT/"cache"/commit/"rust/release/psibase"
     shutil.copyfile(module(commit), folder/"psitestw.wasm")
     for entry in kept:
         require(PACKAGE.fullmatch(entry["file"].removesuffix(".psi")) and entry["file"].endswith(".psi"),
                 f"unexpected package file {entry['file']}")
-        shutil.copyfile(packages/entry["file"], folder/entry["file"])
+        for_chain(packages/entry["file"], folder/entry["file"], files["sha256_of"], entry["sha256"])
+    # Both fields name the actual package that the test node will receive.
+    ids = files["handles"](str(tool), [str(folder/e["file"]) for e in kept])
+    for entry in kept:
+        path = folder/entry["file"]
+        entry.update(sha256=files["sha256_of"](path), ipfs=ids[str(path)])
+    (folder/"index.json").write_text(json.dumps(kept, separators=(",", ":")))
     return len(kept)
 
 
