@@ -658,6 +658,14 @@ def verify_files(name, package, psibase, entry_point="psibase.json"):
     return {"root": root, "files": expected}
 
 
+def verify_pit_route(network):
+    # Static files can be served even without the HTTP service registration.
+    # A desk read binds the active chain and does not need a funded child.
+    raw = request("pit", "/desk/pit+1/0/0")
+    require(len(raw) == 55 and raw[0] == 54 and raw[1:33].hex() == network,
+            "Pit desk did not return this chain's trading state")
+
+
 def verify(apps, report, pin):
     network = json.loads(request("home", "/common/chainid")).lower()
     require(re.fullmatch("[a-f0-9]{64}", network) and int(network, 16), "invalid chain ID")
@@ -667,6 +675,8 @@ def verify(apps, report, pin):
                  f"https://home.{HOST}:{PORT}/common/chainid", stdout=subprocess.PIPE)
     require(json.loads(public.stdout).lower() == network, "HTTPS and local socket refer to different chains")
     require(json.loads(request("x-signup", "/status"))["open"], "local signup closed")
+    if any(app["account"] == "pit" for app in apps):
+        verify_pit_route(network)
     for app in apps:
         name = app["account"]
         folder = OUT/"accounts"/name

@@ -17,6 +17,19 @@ playground = runpy.run_path(str(TOOLS/"playground.py"))
 
 
 class TestNetwork(unittest.TestCase):
+    def test_pit_desk_identifies_the_same_chain(self):
+        verify = playground["verify_pit_route"]
+        chain = bytes(range(32))
+        desk = bytes([54]) + chain + bytes(22)
+        get = Mock(return_value=desk)
+        with patch.dict(verify.__globals__, request=get):
+            verify(chain.hex())
+            get.assert_called_once_with("pit", "/desk/pit+1/0/0")
+            for data in [b"site", desk[:-1], bytes(55), desk[:1] + bytes(32) + desk[33:]]:
+                get.return_value = data
+                with self.assertRaisesRegex(SystemExit, "Pit desk"):
+                    verify(chain.hex())
+
     def test_accounts_pictures_and_child_approval_coexist(self):
         apply = runpy.run_path(str(TOOLS/"client-sites.py"))["apply"]
         login = "    async fn login(&self, _user: String, _service: String, _chain: String) -> Result<()> {"
