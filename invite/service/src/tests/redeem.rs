@@ -1044,6 +1044,15 @@ fn nobody_uses_a_link_in_the_sub_accounts_name(
         .match_error("the use of a link is an action of a transaction itself")?;
     chain.start_block();
     // Nobody stands behind the sub-account: another account's word runs nothing as it.
+    // (First an action that nothing but that rule refuses; then the use of a link.)
+    Transact::push_from(&chain, ALICE)
+        .runAs(
+            Accounts::pack_from(child()).setAuthServ(auth_any::SERVICE),
+            vec![],
+        )
+        .match_error("runAs: caller is not authorized")?;
+    chain.start_block();
+    assert_eq!(account_row(&chain, child()).authService, SERVICE);
     Transact::push_from(&chain, ALICE)
         .runAs(redeem(&link, CAROL), vec![])
         .match_error("runAs: caller is not authorized")?;
