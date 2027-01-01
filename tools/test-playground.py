@@ -17,6 +17,21 @@ playground = runpy.run_path(str(TOOLS/"playground.py"))
 
 
 class TestNetwork(unittest.TestCase):
+    def test_accounts_pictures_and_child_approval_coexist(self):
+        apply = runpy.run_path(str(TOOLS/"client-sites.py"))["apply"]
+        login = "    async fn login(&self, _user: String, _service: String, _chain: String) -> Result<()> {"
+        first = "    async fn child_question(&self, id: String) -> Result<String> {"
+        src = "rust/accounts-client-plugin/src"
+        diff = (f"--- a/{src}/lib.rs\n+++ b/{src}/lib.rs\n@@ -1,2 +1,3 @@\n"
+                " impl ApiHandler for Accounts {\n+    async fn pictures(&self) {}\n"
+                f" {login}\n").encode()
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(apply.__globals__, git=Mock(return_value=diff)):
+            target = Path(tmp)/"lib.rs"
+            before = "impl ApiHandler for Accounts {\n" + first + "\n    }\n" + login + "\n"
+            target.write_text(before)
+            apply(Path(tmp), ["before", "after"], src, Path(tmp))
+            self.assertEqual(target.read_text(), before.replace(first, "    async fn pictures(&self) {}\n" + first))
+
     def test_proof_limit_readback_rejects_platform_default(self):
         check = playground["check_network"]
         for pages in (8, 31, 33):

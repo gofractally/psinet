@@ -55,6 +55,15 @@ def apply(src, commits, path, dest, *, exclude=None, tests=False):
     """
     paths = [path] + ([":(exclude)" + exclude] if exclude else [])
     patch = git(src, "diff", "--no-ext-diff", "--no-renames", "--binary", "-U1", *commits, "--", *paths)
+    if path == "rust/accounts-client-plugin/src":
+        # Both features add methods at the start of the same impl. This
+        # Psibase pin starts with child_question now. Retarget just the
+        # trailing context line of the pictures hunk and keep git's checks.
+        prior = b"     async fn login(&self, _user: String, _service: String, _chain: String) -> Result<()> {\n"
+        first = b"     async fn child_question(&self, id: String) -> Result<String> {\n"
+        if patch.count(prior) != 1:
+            raise SystemExit("Review the Accounts pictures patch against the child approval methods")
+        patch = patch.replace(prior, first)
     if tests:
         # Standalone tests use the SDK's window shim and project-relative
         # imports. The native page suite uses the same cases under Vitest.
