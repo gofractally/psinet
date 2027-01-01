@@ -59,7 +59,7 @@ git clone --branch codex/xrooms https://github.com/gofractally/psibase.git psiba
 git -C psibase-rooms submodule update --init --recursive
 export PSINET_XROOMS_BUILD="$PWD/psibase-rooms/build"
 cmake -S psibase-rooms -B "$PSINET_XROOMS_BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build "$PSINET_XROOMS_BUILD" --parallel 6 --target package-index rust-node-for-install rust/release/psibase
+cmake --build "$PSINET_XROOMS_BUILD" --parallel 6 --target package-index psibase-tester rust/release/psibase
 cd psinet-rooms
 export PSINET_HOST=pitnet.localhost PSINET_PORT=9381
 python3 -I tools/playground.py build --jobs 2
