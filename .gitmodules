@@ -1,7 +1,7 @@
 [submodule "psibase"]
 	path = psibase
 	url = https://github.com/gofractally/psibase.git
-	branch = codex/pit-sdk-integration
+	branch = codex/pit-sdk-before-head-752be2c5c7
 [submodule "apps/devstore"]
 	path = apps/devstore
 	url = https://github.com/gofractally/devstore.git

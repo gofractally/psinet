@@ -151,7 +151,8 @@ The clean package installed its own HTTP handler. Its desk endpoint returned 55 
 | Repository | Change |
 | --- | --- |
 | [Psinet](https://github.com/gofractally/psinet/tree/codex/pit-sdk-integration) | Formula, locks, Home service streams, test-only local node activation, and browser and chain tests |
-| [Psibase](https://github.com/gofractally/psibase/tree/codex/pit-sdk-integration) | XPeers, XIntro, XTimer and Accounts child approval. The Psinet pin is `01a90c3663`. The later commit on this branch adds broker tests. |
+| [Psibase](https://github.com/gofractally/psibase/tree/codex/pit-sdk-integration) | XPeers, XIntro, XTimer and Accounts child approval. The three patches were rebased onto `bytemaster/head`. |
+| [Psibase used for the live tests](https://github.com/gofractally/psibase/tree/codex/pit-sdk-before-head-752be2c5c7) | This Psinet build still selects `01a90c3663` with its matching SDK tester. The live results above describe that pin. The snapshot also retains the subsequent broker tests. |
 | [Chat](https://github.com/gofractally/chat/tree/codex/pit-sdk-integration) | Local RoomLink package, generic binary side channels and SDK-compatible verifier |
 | [Pit app](https://github.com/gofractally/exchange/tree/codex/pit-app-sdk) | Standalone app tree mounted at `apps/pit`, pinned independently from Exchange |
 | [Exchange sources](https://github.com/gofractally/exchange/tree/codex/pit-sdk-platform/psibase-pit) | The same Pit sources inside the development repository |
