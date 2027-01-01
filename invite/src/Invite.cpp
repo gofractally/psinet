@@ -6,11 +6,10 @@
 #include <services/system/Credentials.hpp>
 #include <services/system/HttpServer.hpp>
 #include <services/system/Transact.hpp>
-#include <services/system/VirtualServer.hpp>
 #include <services/system/commonErrors.hpp>
 #include <services/user/Events.hpp>
 #include <services/user/Invite.hpp>
-#include <services/user/InviteFuel.hpp>
+#include <services/user/InviteAsksBilling.hpp>
 #include <services/user/Nft.hpp>
 #include <services/user/REvents.hpp>
 #include <services/user/Tokens.hpp>
@@ -71,12 +70,12 @@ namespace
    // in the credential service or in a node's sign-up service. WHICH
    // ACCOUNT BILLS IS `transact`'S TO SAY (`Transact::getBillingService`;
    // the null account: nobody), and whatever account it names is called by
-   // the actions below. They are the resource service's own
-   // (VirtualServer.hpp declares them, and its account is used nowhere
-   // here). `transact` calls the same account by BillingInterface.hpp;
-   // these TEN ACTIONS ARE BEYOND THAT INTERFACE, and no interface file
-   // states them: a service that bills on a network with invites answers
-   // every one, with these names, arguments and answers.
+   // the actions below. They are the billing service's own; the seven
+   // this service asks are declared for it in InviteAsksBilling.hpp, which
+   // names no account. `transact` calls the same account by
+   // BillingInterface.hpp; these TEN ACTIONS ARE BEYOND THAT INTERFACE: a
+   // service that bills on a network with invites answers every one, with
+   // these names, arguments and answers.
    //
    //   asked by `invite` (this file, RInvite.cpp, the query service):
    //     is_billing_enabled() -> bool
@@ -99,7 +98,7 @@ namespace
    //     get_resources(user) -> {fuel: u64, escrow: u64}
    //
    // AND WHERE IT HOLDS FUEL, by these numbers of the `tokens` service
-   // (`VirtualServer::fuelAddress`, with the billing account as trustee):
+   // (`AsksBilling::fuelAddress`, with the billing account as trustee):
    //
    //     an account's fuel      {billing, account, kind 31, no tag}
    //     a named reserve of it  {billing, account, kind 32, tag}: the tag is
@@ -130,7 +129,10 @@ namespace
       // Whether anybody bills
       bool named() const { return account != AccountNumber{}; }
       // The account that bills, by the actions of the list above
-      Actor<VirtualServer> service() const { return to<VirtualServer>(account); }
+      Actor<AsksBilling::BillingAsked> service() const
+      {
+         return to<AsksBilling::BillingAsked>(account);
+      }
       // Whether resources are charged for: somebody bills, and has
       // switched billing on.
       bool enabled() const { return named() && service().is_billing_enabled(); }
@@ -146,7 +148,7 @@ namespace
       // reserve of it that is named. Only where somebody bills.
       TokensAddress fuelOf(AccountNumber owner, std::string_view reserve = {}) const
       {
-         return fuelAddressFor(account, owner, reserve);
+         return AsksBilling::fuelAddress(account, owner, reserve);
       }
    };
 

@@ -6,11 +6,10 @@
 #include <services/system/Credentials.hpp>
 #include <services/system/PrivateKeyInfo.hpp>
 #include <services/system/Spki.hpp>
-#include <services/system/VirtualServer.hpp>
 #include <psibase/verifier.hpp>
 #include <services/system/commonErrors.hpp>
 #include <services/user/Invite.hpp>
-#include <services/user/InviteFuel.hpp>
+#include <services/user/InviteAsksBilling.hpp>
 #include <services/user/InviteErrors.hpp>
 #include <tuple>
 #include <variant>
@@ -21,6 +20,31 @@ using namespace UserService::Errors;
 using namespace UserService::InviteNs;
 using namespace psibase;
 using namespace SystemService;
+
+// THE BILLING SERVICE OF THESE CASES: the account psinet's billing service is
+// installed at, and the calls the cases make of it beyond what the invite
+// service itself asks (InviteAsksBilling.hpp). The billing service answers
+// them (fuel/service/src/lib.rs: the actions of these names).
+//
+// The cases that call it were written where the base's resource service
+// billed at `vserver`. Psinet's build runs ONE case of this file, the last
+// (tools/invite-services.sh): the others need a chain with the billing
+// service's package and are not run here.
+namespace UserService::InviteNs
+{
+   struct BillingTested
+   {
+      static constexpr auto service = psibase::AccountNumber("fuel");
+
+      void init_billing(psibase::AccountNumber fee_receiver, std::uint32_t token);
+      void set_inviter(psibase::AccountNumber account, psibase::AccountNumber inviter);
+      std::optional<psibase::AccountNumber> get_inviter(psibase::AccountNumber account);
+   };
+   PSIO_REFLECT(BillingTested,
+                method(init_billing, fee_receiver, token),
+                method(set_inviter, account, inviter),
+                method(get_inviter, account))
+}  // namespace UserService::InviteNs
 
 namespace
 {
@@ -332,7 +356,7 @@ SCENARIO("Accepting an invite")
             }
             AND_THEN("The new account's inviter is the account that made the invite")
             {
-               auto vserver = alice.to<VirtualServer>();
+               auto vserver = alice.to<BillingTested>();
                CHECK(vserver.get_inviter("alexandria"_a).returnVal() ==
                      std::optional<AccountNumber>{alice.id});
                // The inviter was invited by nobody.
@@ -358,7 +382,7 @@ SCENARIO("Accepting an invite")
             auto record = alice.to<AuthSig::AuthSig>().getRecord(hashed).returnVal();
             REQUIRE(record.has_value());
             CHECK(record->partner == alice.id);
-            CHECK(alice.to<VirtualServer>().get_inviter(hashed).returnVal() == alice.id);
+            CHECK(alice.to<BillingTested>().get_inviter(hashed).returnVal() == alice.id);
             CHECK(i.createAccount("alexandria"_a, userPub).failed(outOfNewAccounts));
          }
          THEN("A normal user may not create a new account")
@@ -602,8 +626,8 @@ namespace
                                               Tokens::TokenSettings::uncancellable)
                      .succeeded());
          REQUIRE(tokens.mint(token, Quantity{deposit}, psibase::Memo{""}).succeeded());
-         REQUIRE(t.from(VirtualServer::service)
-                     .to<VirtualServer>()
+         REQUIRE(t.from(BillingTested::service)
+                     .to<BillingTested>()
                      .init_billing(inviter, token)
                      .succeeded());
          REQUIRE(invite().openDeposits().succeeded());
@@ -906,7 +930,7 @@ TEST_CASE("The use of a gift invite of a network with no favor service makes the
       auto account = c.t.from(c.inviter).to<AuthSig::AuthSig>().getRecord(newcomer).returnVal();
       REQUIRE(account.has_value());
       CHECK(account->partner == c.inviter);
-      CHECK(c.t.from(c.inviter).to<VirtualServer>().get_inviter(newcomer).returnVal() ==
+      CHECK(c.t.from(c.inviter).to<BillingTested>().get_inviter(newcomer).returnVal() ==
             std::optional<AccountNumber>{c.inviter});
 
       // The invite's record: used, the account told to its maker, no favor.
@@ -946,10 +970,11 @@ TEST_CASE("The use of a gift invite of a network with no favor service makes the
 // account is the address a transfer of fuel is sent to: the last case.
 namespace
 {
-   // The account the resource service's package installs it at. These
-   // cases name it to ask whether it holds code and what it was told; the
-   // invite service does not name it.
-   constexpr auto resourceAccount = VirtualServer::service;
+   // The account the billing service's package installs it at: on psinet,
+   // `fuel` (the notes above say `vserver`, the base's, where they were
+   // written). These cases name it to ask whether it holds code and what
+   // it was told; the invite service does not name it.
+   constexpr auto resourceAccount = BillingTested::service;
 
    // The tester's default packages without the one that names the resource
    // service's package (Explorer), and the invite service's own: a chain of
@@ -1141,7 +1166,7 @@ TEST_CASE("Where transact names nobody the resource service is asked nothing, th
    CHECK(sentTo(used.trace(), resourceAccount) == nullptr);
    CHECK(partnerOf(t, alice, newcomer) == std::optional<AccountNumber>{alice});
    // Nobody was told who invited whom: there are no fees to share
-   CHECK(t.from(alice).to<VirtualServer>().get_inviter(newcomer).returnVal() ==
+   CHECK(t.from(alice).to<BillingTested>().get_inviter(newcomer).returnVal() ==
          std::optional<AccountNumber>{});
 
    // A gift invite gives nothing here either
@@ -1159,24 +1184,25 @@ TEST_CASE("Where transact names nobody the resource service is asked nothing, th
 // is. This is the widest seam that runs for an account of another name (see
 // the note above the three cases).
 //
-// (The faults: the trustee left as `vserver` whatever account is given; a
+// (The faults: the trustee left as one account whatever account is given; a
 // kind or a tag that changes with the account that bills.)
 TEST_CASE("Fuel and a reserve are addressed to whichever account bills, by the same kinds and tag")
 {
-   auto other = AccountNumber{"fuel"};
+   auto other = AccountNumber{"billstoo"};
    auto alice = AccountNumber{"alice"};
    REQUIRE(other != resourceAccount);
 
-   auto ownThere = fuelAddressFor(other, alice, {});
-   auto ownHere  = VirtualServer::fuelAddress(alice);
+   auto ownThere = AsksBilling::fuelAddress(other, alice);
+   auto ownHere  = AsksBilling::fuelAddress(resourceAccount, alice);
    CHECK(ownThere.trustee == other);
    CHECK(ownHere.trustee == resourceAccount);
    CHECK(ownThere.beneficiary == alice);
    CHECK(ownThere.kind == ownHere.kind);
    CHECK(ownThere.tag == ownHere.tag);
 
-   auto reserveThere = fuelAddressFor(other, Credentials::CREDENTIAL_SENDER, "7");
-   auto reserveHere  = VirtualServer::fuelAddress(Credentials::CREDENTIAL_SENDER, "7");
+   auto reserveThere = AsksBilling::fuelAddress(other, Credentials::CREDENTIAL_SENDER, "7");
+   auto reserveHere =
+       AsksBilling::fuelAddress(resourceAccount, Credentials::CREDENTIAL_SENDER, "7");
    CHECK(reserveThere.trustee == other);
    CHECK(reserveHere.trustee == resourceAccount);
    CHECK(reserveThere.beneficiary == Credentials::CREDENTIAL_SENDER);

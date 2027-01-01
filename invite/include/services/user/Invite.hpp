@@ -114,7 +114,7 @@ namespace UserService
          ///
          /// - `inviteId`, `payload`: as for `createInvite`
          /// - `fuel`: what the new account is given as fuel (what the account
-         ///   that bills holds for it: `VirtualServer::fuelAddress` with that
+         ///   that bills holds for it: `AsksBilling::fuelAddress` with that
          ///   account), all of it, however much a standard buffer costs at the time
          /// - `gift`: what the new account is given to spend. It WAITS for the
          ///   account, as every payment to an account that has not accepted the

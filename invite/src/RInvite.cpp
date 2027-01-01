@@ -4,8 +4,8 @@
 #include <services/system/Credentials.hpp>
 #include <services/system/HttpServer.hpp>
 #include <services/system/Transact.hpp>
-#include <services/system/VirtualServer.hpp>
 #include <services/user/Invite.hpp>
+#include <services/user/InviteAsksBilling.hpp>
 #include <services/user/Tokens.hpp>
 #include "psibase/Actor.hpp"
 #include "psibase/Rpc.hpp"
@@ -33,7 +33,7 @@ namespace UserService
             auto billing = to<SystemService::Transact>().getBillingService();
             if (billing == AccountNumber{})
                return std::nullopt;
-            return to<SystemService::VirtualServer>(billing).get_billing_token();
+            return to<AsksBilling::BillingAsked>(billing).get_billing_token();
          }
       }  // namespace
 
