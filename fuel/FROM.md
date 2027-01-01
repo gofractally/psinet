@@ -2,13 +2,15 @@
 
 `fuel/` is psibase's billing app (`packages/system/VirtualServer`), brought
 across a folder at a time with the account's name turned from `vserver` to
-`fuel`: its service (`service/src`), its client plugin (`client-plugin`),
-its terminal view (`cli-view`), its store listing (`listing`), its site's
-settings (`site-settings`) and the source of its page (`ui`). The service
-is told first; "The client plugin", "The terminal view, the listing, the
-site's settings" and "The page's source", below, tell the others the same
-way; "What stands in the source and is not here yet" says where the rest
-is and what bringing it across takes.
+`fuel`: its service (`service/src`) with the service's own tests
+(`service/src/tests`, and the test service they boot, `test-storage`), its
+client plugin (`client-plugin`), its terminal view (`cli-view`), its store
+listing (`listing`), its site's settings (`site-settings`) and the source
+of its page (`ui`). The service is told first; "The service's tests", "The
+client plugin", "The terminal view, the listing, the site's settings" and
+"The page's source", below, tell the others the same way; "What stands in
+the source and is not here yet" says where the rest is and what bringing it
+across takes.
 
 PSIBASE HOLDS THE SOURCE NO LONGER. Its billing app left its tree on 1 Jan
 2027 (the merge `5f8b65d269`); the last commit that holds
@@ -32,7 +34,7 @@ the one place this service is kept and changed.
 - **The pin since:** `8c1d08e9fdf2a0924dd9e20c8519f0a117854064`. Between
   the two commits `packages/system/VirtualServer` differs in three files of
   `service/src/tests` (`chain.rs`, `credit.rs`, `helpers.rs`: the tests,
-  which are not copied) and in nothing else: not the service's other
+  which were not copied then) and in nothing else: not the service's other
   sources, not its `Cargo.toml`, not its client plugin. psibase's lock for
   the service (`packages/system/Cargo.lock`) does not differ either. So
   nothing was brought over, and the copy is the source of the pin as much
@@ -124,7 +126,7 @@ the one place this service is kept and changed.
   the test host the plugin's tests play (`tests/live_host/mod.rs`: it
   answers `table_scan`, from the rows it keeps, where it answered
   `table_range`), which is the source's file with the three names
-  turned. Two are not copied: the plugin's `README.md` and one of the
+  turned. Two were not copied: the plugin's `README.md` and one of the
   service's tests. The service's own source and the three locks do not
   differ. One of psinet's own tests had been left behind by the move
   before this one and is mended here: `tests/top_up.rs` compared a
@@ -142,7 +144,7 @@ the one place this service is kept and changed.
   transaction's id comes as 32 bytes and the plugin gives it to its view
   as hex, `id_text`; the export's contract is 4), and the locks of the
   plugin and of the terminal view (one package more in each,
-  `psibase_names`). Two are not copied: the plugin's `README.md` and one
+  `psibase_names`). Two were not copied: the plugin's `README.md` and one
   of the service's tests. The service's own source does not differ.
   The service's lock (`Cargo.lock`) was made again from the pin's: one
   entry differs, what `psibase_names` depends on.
@@ -167,7 +169,7 @@ the one place this service is kept and changed.
   differs in five files (`git -C psibase diff --stat 6674213528
   7c5cb13a14 -- packages/system/VirtualServer`): two that are copied,
   `service/src/lib.rs` and `service/src/tx_cache/balance_cache.rs`; and
-  three that are not, two of the service's tests (`tests/chain.rs`,
+  three that were not, two of the service's tests (`tests/chain.rs`,
   `tests/credit.rs`) and its C++ header. Nothing of `client-plugin`,
   `cli-view`, `listing`, `site-settings` or `ui` differs, nor of
   `rust/psibase_service`, `rust/psibase_macros`, `rust/cargo-psibase`,
@@ -197,20 +199,27 @@ the one place this service is kept and changed.
     commit's byte for byte.
 
   The commit's other two files are tests of the service
-  (`tests/credit.rs`, `tests/chain.rs`); the tests are not copied and
-  stand in the source. The commit adds 13 lines to `lib.rs` above the one
-  place the table below names after them (1647-1648 of the pin's file,
-  which were 1634-1635); the other lines of the table stand where they
-  stood.
-- **Not copied with the service:** `src/tests` (the service's tests) and
-  `service/cpp`. The package's other folders are told below.
+  (`tests/credit.rs`, `tests/chain.rs`); the tests were not copied then.
+  They are here since 1 Jan 2027, as the source last had them ("The
+  service's tests", below), with the two tests that commit changed
+  (`a_named_reserve_has_a_credit_of_its_own`,
+  `a_named_reserve_leaves_no_row_when_it_is_used_up`). The commit adds 13
+  lines to `lib.rs` above the one place the table below names after them
+  (1647-1648 of the pin's file, which were 1634-1635); the other lines of
+  the table stand where they stood.
+- **Not copied with the service:** `service/cpp`. The service's tests
+  (`src/tests`) were not copied with it either; they came across on 1 Jan
+  2027 and have a section of their own, "The service's tests". The
+  package's other folders are told below.
 
 To compare the copy with its source, from the top of psinet, with the
 source taken from psibase's history as the top of this file says:
 
     diff -r psibase/packages/system/VirtualServer/service/src fuel/service/src
 
-It prints the changes listed below and `Only in ...: tests`, nothing else.
+It prints the changes listed below, for the folder `tests` the changes
+listed in "The service's tests", and `Only in fuel/service/src` for the
+files that are psinet's own.
 
 ## Every change in the sources
 
@@ -219,7 +228,7 @@ Line numbers are the source's (psibase's file at `ec444a025a`).
 | file | lines | change |
 |---|---|---|
 | `lib.rs` | 277 | the service macro: `name = "vserver"` is `name = "fuel"` |
-| `lib.rs` | 1647-1648 | `#[cfg(test)] mod tests;` is gone: the tests were not copied |
+| `lib.rs` | 1647-1648 | no change any more: `#[cfg(test)] mod tests;` was gone while the tests were not copied, and is back with them, the file's last two lines as in the source |
 | `lib.rs` | 66, 510, 692 | comments: the escrow `vserver.<account>.fuel` is `fuel.<account>.fuel` |
 | `lib.rs` | 517, 693 | comments: the library's `fees_address` and `fuel_address` are named as this crate's own (`crate::fuel::...`) |
 | `fuel.rs` | 19-22, after 16 | the import from `psibase::services::virtual_server` is gone: `res_sub_tag` and the four kinds are taken from this folder's own crate (`fuel_interface`; "The records: a crate of this folder's own", below), in a line above psibase's. `commission_address`, `fees_address` and `fuel_address` are taken from nowhere: the next row |
@@ -305,19 +314,258 @@ writes is fuel's to say.
   event (201) and of the per-block event (96), which the client plugin's
   tests hold too; the three numbers of the node's curve against the
   node's own function; a reserve's tag. NO TOOL OF PSINET RUNS THEM YET:
-  they run by hand, as the service's own tests (not copied) do not run at
-  all.
+  they run by hand, as the service's own tests do ("The service's tests",
+  below; that run is of the crate `fuel` alone and does not run these
+  four).
+
+## The service's tests
+
+`service/src/tests` is the source's folder of that name, all 28 files: the
+tests (155 of them, in 23 files), what serves them (`helpers.rs`,
+`query.rs`, `utils.rs`), the list of the files (`mod.rs`) and a kept
+schema (`schema_before.graphql`). 110 of the tests boot a chain with the
+package on it; 45 run without one (the service's arithmetic, and the
+schema it publishes held to the kept one). `test-storage/` is the test
+service the tests of storage billing boot beside Fuel. Both came across
+on 1 Jan 2027, the day psibase's tree let its billing app go. Psibase's
+list of what its tree no longer tests
+(`tools/basesdk/untested-in-the-base.txt` of the pin) says of several
+things "owed where the billing service lives": "What they do not show",
+below, says what of those these tests pay.
+
+- **Copied from:** `packages/system/VirtualServer/service/src/tests` and
+  `packages/system/VirtualServer/test-storage` of psibase at `ec444a025a`,
+  the last commit that holds them.
+
+To compare the tests with their source, from the top of psinet, with the
+source taken from psibase's history as the top of this file says:
+
+    diff -r psibase/packages/system/VirtualServer/service/src/tests fuel/service/src/tests
+
+It prints the changes listed below and nothing else.
+
+### Every file of the copy
+
+| files | what they are |
+|---|---|
+| `mod.rs`, `adjuster.rs`, `billed_balance.rs`, `curve_math.rs`, `query.rs`, `utils.rs`, `schema_before.graphql` | the source's, byte for byte |
+| the other 21 files of `service/src/tests` | the source's, with the lines below |
+| `test-storage/src/lib.rs` | the source's `test-storage/service/src/lib.rs`, byte for byte |
+| `test-storage/Cargo.toml` | psinet's own: "The test service", below |
+
+### Every change in the copied files
+
+Line numbers are the source's (psibase's file at `ec444a025a`). The names
+were turned by rule and the files then put through the compiler's own
+formatter (`rustfmt`, as every file of the source is): where a turned line
+became short enough to stand on fewer lines, or a `use` line belongs
+elsewhere in the order the formatter keeps, the table says so.
+
+| file | lines | change | why |
+|---|---|---|---|
+| 19 files (all but the seven above, `helpers.rs` and `roll.rs`) | every line that reads `#[psibase::test_case(packages("VirtualServer", ...` or `(packages("VirtualServer"))`: 110 lines, the head of each test that boots a chain | the package `"VirtualServer"` is `"Fuel"` | the package's name. The other packages a test names (`StagedTx`, `TestStorage`) are as the source names them |
+| `adjuster_inside.rs` | 43, after 41 | a record or a constant is named from this folder's own crate: `psibase::services::virtual_server` is `fuel_interface`. Where that moves a `use` line, it is a line of its own at its new place ("after") | "The records: a crate of this folder's own", above |
+| `chain.rs` | 55, 744, 802 | the same | |
+| `commission.rs` | 22-24, after 19 | the same, for `DiskParams`, `BILLING_HISTORY`, `BILLING_QUIET` | |
+| `credit.rs` | 20, after 17 | the same, for `BILLING_HISTORY`, `BILLING_QUIET` | |
+| `disk.rs` | 30, after 28 | the same | |
+| `disk_market.rs` | 20, after 17 | the same | |
+| `disk_queries.rs` | 10-12 | the same; the three lines are one | |
+| `helpers.rs` | 507, 643-646, 649, 653 | the same; the four lines 643-646 are one | |
+| `price_sums.rs` | 45, after 43 | the same | |
+| `roll.rs` | 41 | the same | |
+| `storage.rs` | 22, 563 | the same | |
+| `chain.rs` | 3-7, after 10 | `fuel_address`, `fees_address` and `commission_address`, the addresses of the escrows, are taken from this service's own module (`crate::fuel::...`) where the source took them from the library (`psibase::services::virtual_server`). In `chain.rs` the five lines 3-7 are one, without the library's module | the library dropped the three on 1 Jan 2027, and its were of the account `vserver`; the service's own are in `service/src/fuel.rs` ("Every change in the sources") |
+| `commission.rs` | 22-24, after 18 | the same, for `commission_address`, `fuel_address` | |
+| `credit.rs` | 20, after 15 | the same, for `fuel_address` | |
+| `differential.rs` | 153, after 148 | the same | |
+| `disk.rs` | 294 | the same | |
+| `disk_market.rs` | 485-489 | the same; the five lines are two | |
+| `helpers.rs` | 6, before 1 | the same | |
+| `call_limits.rs` | 410 | a call of the billing service is looked for in a trace under `"fuel::"` where the source has `"vserver::"` | the account's name |
+| `trace_size.rs` | 82 | the billing service's own transfers are looked for in a trace under `"fuel "` where the source has `"vserver "` | the account's name |
+| `chain.rs` | 1075-1080, 1102-1109, 1132, 1298-1299 | PSINET'S OWN, 1 below: where the count of what the chain holds starts. One `static` and four comments | the base's boot names no billing service |
+| `call_limits.rs` | after 331 | PSINET'S OWN, 2 below: `#[ignore = "..."]` on `a_write_costs_no_call_depth` | the test loads a file no build of psinet makes |
+| `published.rs` | 132 | PSINET'S OWN, 3 below: `use psibase::ServiceWrapper;` is gone | nothing in the function uses it, and psinet's builds take no warning |
+
+**Left as the source has it, though it names the source:**
+
+- `vserver`, a variable inside one test (`chain.rs` 687, 688): a name
+  inside the test, not the account's.
+- `VSERVER_MEASURE` (`measure.rs` 7, 129; `disk_queries.rs` 698),
+  `VSERVER_BASELINE_WASM` and `VSERVER_BASELINE_REQUIRED`
+  (`differential.rs`): variables a run may set. No run of psinet sets
+  one.
+- `tools/vserver-baseline.sh` (`differential.rs` 14, 161, 169): a script
+  of psibase's tree as it was, which psinet does not have, and the commit
+  of psibase it builds (`BASELINE_COMMIT`).
+- Comments that speak of psibase's surroundings: the paper of its design
+  book (`services/virtual-server.md`: `commission.rs` 2, `disk.rs` 2) and
+  that paper's requirement numbers (`VS-R...`, in six files); psibase's
+  issues by number.
+
+### The test service
+
+`test-storage/` is the account `t-storage` and its package `TestStorage`:
+six actions, five that write, replace and remove rows of a size a test
+names, in the objective database and in the write-only one, and one that
+fails. 73 of the tests name it. NO BOOT OF PSINET INSTALLS IT, no set of
+packages holds it and `formula.toml` does not name it: it is packed by
+the run of the tests and only there.
+
+The source has it as four files in two crates: the service
+(`test-storage/service`, the crate `t-storage`) and a crate that is only
+the package (`test-storage`, the crate `test-storage-pkg`, whose
+`src/lib.rs` is one empty line). Here it is two files in one crate, as
+fuel's own service is: the pin's packing tool takes a crate that names a
+package and no `services` as its own service. `Cargo.toml` is psinet's own
+text: the source service's four dependencies with what the source's
+workspace gave them written out, without `psibase-system-workspace-hack`;
+the source package's name and its two dependencies (`Accounts`,
+`Transact`). The crate is a member of fuel's workspace, and the service's
+crate names it among its dev-dependencies and nowhere else, so a build of
+the service or of `Fuel.psi` does not take it.
+
+The service's dev-dependencies (`service/Cargo.toml`) are the source's,
+with these differences: its two package crates (`virtual-server-pkg`,
+which made the run pack the billing package, and `test-storage-pkg`) are
+not named, since here the tested crate is the package and `t-storage` is
+its own; `pem` and `p256` are not taken, since no test uses them;
+`serde_json` is added, with the line of the source's workspace, since the
+source's service had it among its own dependencies and fuel's no longer
+does ("Every change in the sources"). `tools/check-rust-services.py`
+refuses `serde_json` among a service's dependencies and not among its
+dev-dependencies; it passes.
+
+### What is psinet's own
+
+1. **Where the count of what the chain holds starts** (`chain.rs`). Tests
+   of `chain.rs`, `disk.rs` and `storage.rs` hold the service's count of
+   the bytes the chain stores to a scan of every row, TO THE BYTE
+   (`check_disk_invariant`, called at 15 places). Code is the one
+   kind of row the node counts larger than it is stored, so the check
+   allows for each row of code stored since the count started. The source
+   took "since the chain was booted": there the billing package was part
+   of the tester's boot (the package `TestDefault` of psibase's
+   `CMakeLists.txt` named `VirtualServer`), and its count started with
+   the chain. AT THE PIN THE BASE'S BOOT NAMES NO BILLING SERVICE (the
+   same package, and its comment says so), so on a test chain Fuel is
+   installed after the boot, and its count starts in its own postinstall
+   (`transact.setBillingService`, which calls `startBilling`), when the
+   code of Fuel and of every package it needs is stored already and is
+   counted by its length. The start the check reads (`CODE_ROWS_AT_BOOT`)
+   is therefore a test chain WITH Fuel INSTALLED. No assertion was
+   changed, and the figures hold to the byte again. As the source had it,
+   the first such test to run failed (a failure stops the run, so the
+   others were not seen): scanned and allowed for stood 8,172,161 bytes
+   above the count, which is the allowance taken for code the count had
+   already as plain bytes. THIS IS ABOUT TEST CHAINS ONLY, and it was not
+   looked at on a chain psinet boots, where Fuel is among the packages of
+   the boot.
+2. **One test is marked ignored** (`call_limits.rs`,
+   `a_write_costs_no_call_depth`): it loads `Nest.wasm`, a test service
+   psibase's own build makes from its tree's tests and leaves at the top
+   of its build folder; no build of psinet makes it, so the test fails at
+   the read of the file, before it tests anything. The mark says so. The
+   test reads the file at `<the tester's data folder>/../../Nest.wasm`.
+   IT IS OWED.
+3. **One unused import is gone** (`published.rs` 132).
+
+### How they are run
+
+By the pin's `cargo-psibase test`, which the head of each chain test
+(`#[psibase::test_case(packages(...))]`) is written for. It does three
+things:
+
+1. packs the tested crate's package and every package among its
+   dependencies, those of its tests too: `Fuel.psi` and `TestStorage.psi`,
+   with an index of the two, under `<target>/wasm32-wasip1/release/packages`;
+2. builds the crate's tests as one module for `wasm32-wasip1`;
+3. runs the module in the pin's tester (`psitestr`). For each chain test
+   the tester boots a chain from the pin's packages (`TestDefault`, from
+   the `packages` folder of the tester's data folder) and installs what
+   the test names, Fuel and TestStorage from the index of 1.
+
+In a copy that has the copy of the pin beside it under the name `psibase`
+(as `tools/accounts.sh` lays one out), from `fuel/service`:
+
+    CARGO_PSIBASE_PSITEST=<the pin's psitestr> \
+    CARGO_PSIBASE_PSIBASE=<the pin's psibase> \
+    PSIBASE_DATADIR=<the folder that holds the pin's packages/> \
+        cargo-psibase --target-dir <a target folder> -p fuel test
+
+(`PSIBASE_DATADIR` may be left out where the tester stands in a folder
+`bin` beside `share/psibase`.) The two folders the package takes the page
+and the modules from must be there, `../ui/dist` and
+`../client-plugin/dist`; they may be empty, since no test asks the site
+for a file, and the package the tests boot is then without them. One word
+more runs the tests whose names hold it (`... test storage::`).
+
+A TEST THAT FAILS STOPS THE RUN: the tests are one module, a failure is a
+trap, and the tester says nothing of the tests after it. To learn of each
+test, each is run alone: `psitestr <the module> --nocapture --exact <its
+name>`, with the two variables `cargo-psibase test` sets
+(`CARGO_PSIBASE_PACKAGE_PATH`, the index; `CARGO_PSIBASE_CODE_STORE`);
+`cargo-psibase test --no-run` builds and says where the module and the
+index are (`<target>/wasm32-wasip1/release/packages/fuel-tests.json`).
+
+A TEST MAY NOT END. Some tests send transactions until what was charged
+has added up to an amount (`commission.rs`, `accrue`); where the service
+does not make the charge the test goes on, and the tester grows (8 GB
+after two minutes, in the run told below). A run needs a limit of time,
+and the tool gives none.
+
+NO TOOL OF PSINET RUNS THEM YET. A step that did would need what
+`tools/package.sh fuel` has already (the copy `tools/accounts.sh fuel`
+made, the pin's `cargo-psibase`, `psitestr` and `psibase`) and the pin's
+packages (`out/cache/<pin>/share/psibase`, which `tools/build.sh` makes).
+The run packs `Fuel.psi` anew in its target folder, and with the two
+folders empty that package is without the page and the modules:
+`tools/package.sh` packs at the same place of its own target folder
+before it copies the package out, so the tests are best given a target
+folder of their own.
+
+### What they do not show
+
+- `a_write_costs_no_call_depth` is not run (2 above).
+- `the_service_does_what_it_did_before_its_reads_were_removed`
+  (`differential.rs`) PASSES BY DOING NOTHING: it compares this service
+  with an older build of the source's, which it is given by
+  `VSERVER_BASELINE_WASM`, and no run of psinet gives one. The source says
+  so of itself (its head: "IT RUNS NOWHERE, AND IS NOT COUNTED AS A
+  TEST"): the older build is from before the calls `transact` makes of a
+  billing service now, and cannot run under it.
+- The long timing of `measure.rs` and the long history of
+  `disk_queries.rs` run only under `VSERVER_MEASURE`.
+- These are the billing app's OWN tests. Of what psibase's list says is
+  owed where the billing service lives, they pay NONE in full: those are
+  tests of other services on a chain that bills (Credentials, MultiAuth),
+  and comparisons of a caller's own statement of this service with the
+  service (the sign-up service's header, the library's wrapper at
+  `rust/psibase/src/services/virtual_server.rs`). What these tests do
+  touch of them: a reserve pays for all of its transaction, the bytes too
+  (`chain.rs`, `credit.rs`: the tests of a named reserve), on Fuel's side
+  and without a credential; three of the four calls sign-up asks are made
+  here through the service's own wrapper, and `get_resources` is read as
+  the library's record `Fuel` (`chain.rs` 55). The one test of the list
+  that was this app's, the producers setting the call limits with billing
+  on (`call_limits.rs`), runs here again, with Fuel as the service that
+  bills, and holds the two numbers the base's floors were chosen from
+  (call depth 3; 10 names counted). That list says it is owed in the
+  base, with no billing service or a stand-in; this run does not pay
+  that.
 
 ## Files that are psinet's own
 
 | file | what |
 |---|---|
 | `app.toml` | the description psibase's app build reads: the account `fuel`, one service |
-| `Cargo.toml` | the workspace: two members (`service`, `interface`), and the release profile of `psibase/packages/system/Cargo.toml` |
+| `Cargo.toml` | the workspace: three members (`service`, `interface`, and `test-storage`, which is for the service's tests only), and the release profile of `psibase/packages/system/Cargo.toml` |
 | `interface/Cargo.toml`, `interface/src/lib.rs` | the crate `fuel-interface`: "The records: a crate of this folder's own", above |
-| `service/Cargo.toml` | the crate `fuel`. The dependencies of the source's `Cargo.toml` with what its workspace gave them written out; without `psibase-system-workspace-hack`, `serde_json`, `serde-aux` and the dev-dependencies. And what makes it a package (`[package.metadata.psibase]`): the name `Fuel`, the flag, `server`, the one postinstall entry of the source with `fuel` in it, and the source package's dependencies without `Host` (it is there for the source's `plugins` line) and with `VirtualServer` added, so that this package is installed after the source's and its postinstall is the later one; and the site, kept in Files as the source's is (`site-store`), which is one file, the client plugin (`data`) |
+| `service/Cargo.toml` | the crate `fuel`. The dependencies of the source's `Cargo.toml` with what its workspace gave them written out; without `psibase-system-workspace-hack`, `serde_json` and `serde-aux`. Its dev-dependencies are the source's that a test uses, as "The service's tests" lists them (`serde_json` is among them: the tests read JSON, the service does not). And what makes it a package (`[package.metadata.psibase]`): the name `Fuel`, the flag, `server`, the one postinstall entry of the source with `fuel` in it, and the source package's dependencies without `Host` (it is there for the source's `plugins` line) and with `VirtualServer` added, so that this package is installed after the source's and its postinstall is the later one; and the site, kept in Files as the source's is (`site-store`), which is one file, the client plugin (`data`) |
 | `client-plugin/Cargo.toml`, `Cargo.lock`, `src/setup.rs`, `tests/top_up.rs` | psinet's own files of the client plugin, which is otherwise a copy. See "The client plugin" |
 | `cli-view/Cargo.toml`, `Cargo.lock` | psinet's own files of the terminal view, which is otherwise a copy. See "The terminal view, the listing, the site's settings" |
+| `test-storage/Cargo.toml` | the crate `t-storage`, a test service and its package (`TestStorage`) in one: "The service's tests" |
 | `Cargo.lock` | see below |
 | `rust-toolchain.toml` | the compiler: the channel and targets of `psibase/packages/rust-toolchain.toml` |
 | `.cargo/config.toml` | a copy of `psibase/packages/.cargo/config.toml` (the target) |
@@ -331,10 +579,15 @@ one still holds within it: 381 of 381): that file was put beside
 this workspace and cargo, with the network off (`cargo --offline
 metadata`), left in it what this one crate needs. It holds 381 crates from
 the registry, each with the name, version and checksum that lock gives it,
-and 11 by path (this crate and ten of psibase's). To check, from the top
-of psinet:
+and 13 by path (this crate, `fuel-interface`, the test service `t-storage`
+and ten of psibase's). To check, from the top of psinet:
 
     sh tools/check-lock.sh fuel/Cargo.lock psibase/packages/system/Cargo.lock
+
+The service's tests added no crate from outside: what they need
+(`serde_json`, `rand`) the lock held already, for psibase's own crates.
+Cargo, with the network off, added the three lines to the entry of `fuel`
+and the entry of `t-storage`, 13 lines, when it first built the tests.
 
 ## The client plugin
 
@@ -733,15 +986,16 @@ bytes `vserver` are in none of them.
 
 Each is in `packages/system/VirtualServer` of psibase at `ec444a025a`, and
 since 1 Jan 2027 in no tree psibase keeps: what is not brought across is
-kept by its history alone. The service's tests (the last row) and the
-page's walk (the first) are the two that test what runs here.
+kept by its history alone. The page's walk (the first row) is the one that
+tests what runs here; the service's tests, which were the other, came
+across on 1 Jan 2027 ("The service's tests").
 
 | the source's | what it is | what bringing it across takes |
 |---|---|---|
 | 2 files of `ui/`: `e2e/page.mjs`, `DEMO.md` | "The page's source", above, names them | a chain and a browser for `e2e/page.mjs`, and its seven lines turned; `DEMO.md` is a copy |
 | `plugin/` (8 files) | the older plugin, a component (`virtual-server:plugin`), built by `cargo component` in psibase's workspace of system packages and named in the source package's `plugins` line | its crate as a member of this workspace (it links the service's crate), bound against three interface files by their paths in psibase (Host's types and accounts, the wallet's older plugin); the workspace's lock made again with its crates; `plugins` and the dependency `Host` in `service/Cargo.toml`, for which the pin's `cargo-psibase package` runs `cargo component`; and a build of it that keeps the builder's folders out of the component, which `tools/package.sh` asks of every module it packs (the one in psibase's own package of the pin, as psinet takes it, holds 13 paths under its builder's home folder). Its callers at that commit (the older plugins of Config and Explorer) ask for it by the source's name, `virtual-server:plugin`; turned to `fuel`'s, nothing asks for it. None of this was tried |
 | `client-plugin/README.md`, `INTERFACE.md`, `DECISIONS-FOR-REVIEW.md` | the source's own papers | a copy; they speak of psibase's surroundings (its other packages by path, its issues) |
-| `service/src/tests` (28 files), `test-storage/` (4 files), `service/cpp` (3 files) | the service's tests with their test service, and its C++ header | psibase's chain tester in psinet's builds; the tests name psibase's package crates |
+| `service/cpp` (3 files) | the service's C++ header (`include/services/system/VirtualServer.hpp`, the calls and records as C++ callers write them) and a test of one case that holds the header to the service's schema (`test/VirtualServer-test.cpp`, `CHECK_SCHEMA`) | the header with the names turned, and a C++ build for its test as the invite service has one (`tools/invite-services.sh`), with a chain that has Fuel's package. The C++ callers of this service do not take this header: each states what it asks in a header of its own (psinet's invite service, `invite/include/services/user/InviteAsksBilling.hpp`; psibase's sign-up service, `XSignupAsksBilling.hpp` of the pin). NO RUN OF PSINET HOLDS EITHER OF THOSE TO THE SERVICE: the service's tests compare neither, and of the invite service's test cases the build runs one, which boots no billing package |
 
 ## Where it is built
 
@@ -757,6 +1011,12 @@ what is here is changed here. What a move of the pin still asks:
 - the crates the copies link (`rust/psibase`, `rust/psibase_client_plugin`,
   `rust/psibase_service`, `rust/psibase_macros`) may have changed: build
   the service, the plugin and the view on the new pin and run their tests;
+- the service's tests run on a chain the new pin's tester boots from the
+  new pin's packages: run them with the new pin's `cargo-psibase`, tester
+  and packages ("The service's tests", "How they are run"). What the base
+  boots, in what order a test's packages are installed and what a
+  transaction costs are the pin's, and several tests hold figures to the
+  byte: a test that fails after a move is read before it is changed;
 - the library's file of the billing account
   (`rust/psibase/src/services/virtual_server.rs`) is psibase's to change or
   drop: `interface/src/lib.rs` takes `Fuel` and `KIND_FUEL` from it, and
