@@ -1,15 +1,29 @@
-"""The tester lock covers everything the Rust test boot installs."""
+"""The SDK verifies the whole tester. The build also verifies the service provenance."""
 import hashlib
+import io
 import json
 from pathlib import Path
 import runpy
 import tempfile
 import unittest
 import zipfile
+from unittest.mock import patch
 
-HERE = Path(__file__).resolve().parent
-for_chain = runpy.run_path(str(HERE/"tester.py"))["for_chain"]
-sha = runpy.run_path(str(HERE/"set-folder.py"))["sha256_of"]
+TOOLS = Path(__file__).resolve().parent
+tester = runpy.run_path(str(TOOLS/"tester.py"))
+
+
+def package(*, client=b"published", account="example", code=b"service", script=b"[]"):
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as z:
+        z.writestr("meta.json", b"{}")
+        z.writestr("script/postinstall.json", script)
+        z.writestr("service/example.wasm", code)
+        z.writestr("service/example.json", b"schema")
+        if account:
+            z.writestr(f"site/{account}/plugin.wasm", client)
+        z.writestr("data/host/test.wasm", b"host")
+    return data.getvalue()
 
 
 class TesterPackages(unittest.TestCase):
@@ -17,42 +31,51 @@ class TesterPackages(unittest.TestCase):
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
         self.root = Path(scratch.name)
+        self.folder = self.root/"made"
+        self.folder.mkdir()
+        (self.folder/"index.json").write_bytes(b'[{"file":"Example.psi"}]')
+        (self.folder/"Example.psi").write_bytes(package(client=b"local"))
+        (self.folder/"psitestw.wasm").write_bytes(b"engine")
 
-    def project(self, name, script="accounts", wasm=b"wasm", expected=None):
-        source, result = self.root/name, self.root/(name + ".psi")
-        contents = {
-            "meta.json": b"{}",
-            "script/postinstall.json": json.dumps([{"service": script}]).encode(),
-            "service/test.wasm": wasm,
-            "service/test.json": b"schema",
-            "site/test/widget.js": name.encode(),
-            "data/test/widget.wasm": name.encode(),
-        }
-        with zipfile.ZipFile(source, "w") as z:
-            for member in sorted(contents, reverse=name=="b"):
-                z.writestr(member, contents[member])
-        before = source.read_bytes()
-        for_chain(source, result, sha, expected or hashlib.sha256(before).hexdigest())
-        self.assertEqual(before, source.read_bytes())
-        return result
+    def apply(self, **kw):
+        path = self.root/"snapshot.zip"
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr("Example.psi", package(**kw))
+            z.writestr("index.json", b'[{"file":"Example.psi"}]')
+        tester["apply_snapshot"](self.folder, path)
 
-    def test_two_workspaces_same_test_chain(self):
-        a = self.project("a")
-        self.assertEqual(a.read_bytes(), self.project("b").read_bytes())
-        with zipfile.ZipFile(a) as z:
-            self.assertEqual(set(z.namelist()), {"script/postinstall.json", "meta.json",
-                                                "service/test.json", "service/test.wasm"})
-            self.assertEqual(z.read("service/test.wasm"), b"wasm")
-        self.assertNotEqual(a.read_bytes(), self.project("c", wasm=b"updated").read_bytes())
+    def test_different_diagnostic_paths_restore_all_files(self):
+        self.apply()
+        self.assertEqual((self.folder/"Example.psi").read_bytes(), package())
+        self.assertEqual((self.folder/"psitestw.wasm").read_bytes(), b"engine")
 
-    def test_sites_postinstall_preserves_complete_package(self):
-        result = self.project("original", script="sites")
-        self.assertEqual(result.read_bytes(), (self.root/"original").read_bytes())
+    def test_no_change_to_service_script_or_site_ownership(self):
+        for change in (dict(code=b"other"), dict(script=b"[{}]"), dict(account="other"), dict(account="")):
+            with self.subTest(change=change), self.assertRaisesRegex(SystemExit, "differ"):
+                self.apply(**change)
 
-    def test_check_before_projecting(self):
-        with self.assertRaisesRegex(SystemExit, "checksum mismatch"):
-            self.project("damaged", expected="00"*32)
-        self.assertFalse((self.root/"damaged.psi").exists())
+    def test_incomplete_fixture(self):
+        (self.folder/"Extra.psi").write_bytes(package())
+        with self.assertRaisesRegex(SystemExit, "pin or suites"):
+            self.apply()
+
+    def test_lock_refuses_corrupt_or_wrong_pin(self):
+        fetch = self.root/"out/fetched"
+        fetch.mkdir(parents=True)
+        sha = hashlib.sha256(b"valid").hexdigest()
+        name = f"tester-packages-0123456789-{sha[:16]}.zip"
+        (self.root/"psinet.lock").write_text(
+            f'[[file]]\nname = "{name}"\nsha256 = "{sha}"\nbytes = 5\n')
+        path = fetch/name
+        path.write_bytes(b"valid")
+        read = tester["snapshot"]
+        with patch.dict(read.__globals__, ROOT=self.root, OUT=self.root/"out"):
+            self.assertEqual(read("0123456789"), path)
+            with self.assertRaisesRegex(SystemExit, "pin and digest"):
+                read("1234567890")
+            path.write_bytes(b"wrong")
+            with self.assertRaisesRegex(SystemExit, "damaged"):
+                read("0123456789")
 
 
 if __name__ == "__main__":

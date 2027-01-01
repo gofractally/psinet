@@ -140,6 +140,19 @@ class TestNetwork(unittest.TestCase):
                 prepare["add_site_assets"](target, {path.upper(): additions[path]})
             self.assertEqual(target.read_bytes(), before)
 
+    def test_cli_failure_reports_first_check(self):
+        suite = playground["suite"]
+        case = {"name": "service boot", "state": "failed", "error": "Cycle in install dependencies"}
+        report = {"projects": [{"suites": [{"name": "Rust", "checks": [case]}]}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)
+            (src/"tests").mkdir()
+            (src/"tests/suite.json").write_text("{}")
+            result = subprocess.CompletedProcess([], 1, json.dumps(report))
+            with patch.dict(suite.__globals__, resolved_source=lambda _: src, run=Mock(return_value=result)):
+                with self.assertRaisesRegex(SystemExit, "@example: Rust / service boot: Cycle"):
+                    suite({"account": "example"})
+
     def test_suite_uses_locked_kit_even_if_other_sdk_is_set(self):
         sdk = playground["SDK"]
         with patch.dict("os.environ", {"PSIDK_HOME": "/other"}), patch("subprocess.run") as run:

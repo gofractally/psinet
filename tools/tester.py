@@ -9,14 +9,16 @@ byte it reads against it.
   psitestw.wasm   the tester of the pin (a file psinet.lock names)
   index.json      the pin's package index, cut down to the packages below
   <Name>.psi      XDefault and TestDefault, each package a suite names before
-                  the app's own, and everything those depend on. Only
-                  include site/data where the test boot installs them.
+                  the app's own, and everything those depend on
 
 usage: tester.py make FOLDER    write the folder; `psidk tester lock FOLDER`
                                 then prints the tester.lock of a new pin
-       tester.py install        make it, hold its name to tester.lock, and
-                                install it where the SDK looks
+       tester.py pack FOLDER    freeze the complete packages of a new tester
+       tester.py install        verify the package set against this build,
+                                then check the complete folder against tester.lock
 """
+import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -78,33 +80,6 @@ def named():
     return names
 
 
-def for_chain(source, target, sha256_of, expected):
-    """Mirror Psibase tester.rs boot_with (install_ui=false) and
-    package.rs needs_ui(). Never change service modules or boot scripts.
-    Client Wasm can contain absolute build paths. Those clients are not
-    started by the Rust test chain. The actual network uses full packages.
-    """
-    require(source.is_file() and not source.is_symlink() and sha256_of(source) == expected,
-            f"package checksum mismatch: {source.name}")
-    with zipfile.ZipFile(source) as archive:
-        names = archive.namelist()
-        require(len(names) == len(set(names)), f"duplicate member in {source.name}")
-        script = "script/postinstall.json"
-        actions = json.loads(archive.read(script)) if script in names else []
-        if any(action["service"] == "sites" for action in actions):
-            shutil.copyfile(source, target)
-            return
-        # A fixed ZIP header and no deflate keep the archive independent
-        # of the local date, permissions, member order and zlib version.
-        with zipfile.ZipFile(target, "x") as out:
-            for name in sorted(names):
-                if not name.startswith(("site/", "data/")):
-                    info = zipfile.ZipInfo(name)
-                    info.create_system = 3
-                    info.external_attr = 0o100644 << 16
-                    out.writestr(info, archive.read(name))
-
-
 def make(folder, commit):
     packages = OUT/"cache"/commit/"share/psibase/packages"
     require((packages/"index.json").is_file(), f"missing the pin's packages in {packages}: run tools/build.sh")
@@ -124,20 +99,84 @@ def make(folder, commit):
     require(len(want) <= LIMIT, f"{len(want)} packages: a tester folder holds {LIMIT} at most")
     folder.mkdir()
     kept = [entry for entry in index if entry["name"] in want]
-    files = runpy.run_path(str(ROOT/"tools/set-folder.py"))
-    tool = OUT/"cache"/commit/"rust/release/psibase"
+    (folder/"index.json").write_text(json.dumps(kept, separators=(",", ":")))
     shutil.copyfile(module(commit), folder/"psitestw.wasm")
     for entry in kept:
         require(PACKAGE.fullmatch(entry["file"].removesuffix(".psi")) and entry["file"].endswith(".psi"),
                 f"unexpected package file {entry['file']}")
-        for_chain(packages/entry["file"], folder/entry["file"], files["sha256_of"], entry["sha256"])
-    # Both fields name the actual package that the test node will receive.
-    ids = files["handles"](str(tool), [str(folder/e["file"]) for e in kept])
-    for entry in kept:
-        path = folder/entry["file"]
-        entry.update(sha256=files["sha256_of"](path), ipfs=ids[str(path)])
-    (folder/"index.json").write_text(json.dumps(kept, separators=(",", ":")))
+        path = packages/entry["file"]
+        require(path.is_file() and not path.is_symlink() and
+                hashlib.sha256(path.read_bytes()).hexdigest() == entry["sha256"],
+                f"package checksum mismatch: {path.name}")
+        shutil.copyfile(path, folder/entry["file"])
     return len(kept)
+
+
+def pack(folder, commit):
+    """Publish only the index and the packages it names. Keep the Wasm separate."""
+    entries = json.loads((folder/"index.json").read_bytes())
+    with tempfile.NamedTemporaryFile(dir=folder.parent, delete=False) as f:
+        with zipfile.ZipFile(f, "w") as z:
+            for name in ["index.json"] + sorted(e["file"] for e in entries):
+                require(name == "index.json" or re.fullmatch(r"[A-Za-z][A-Za-z0-9-]{0,62}\.psi", name),
+                        "invalid tester file")
+                info = zipfile.ZipInfo(name)
+                info.create_system = 3
+                info.external_attr = 0o100644 << 16
+                z.writestr(info, (folder/name).read_bytes())
+    path = Path(f.name)
+    sha = hashlib.sha256(path.read_bytes()).hexdigest()
+    target = folder.parent/f"tester-packages-{commit[:10]}-{sha[:16]}.zip"
+    path.replace(target)
+    print(target.name, sha, target.stat().st_size)
+
+
+def contents(data):
+    """Everything that can affect service code, metadata and install actions.
+    Keep the identity of site owners too: the package loader derives the
+    order of Files dependencies from the existence of site/ entries, even
+    though boot_with() sets install_ui=false. Host data is installed too.
+    """
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        names = archive.namelist()
+        require(len(names) == len(set(names)), "duplicate package member")
+        owners = {tuple(n.split("/")[:2]) for n in names if n.startswith(("site/", "data/"))}
+        core = {n: archive.read(n) for n in names if not n.startswith(("site/", "data/"))}
+        return owners, core
+
+
+def apply_snapshot(folder, source):
+    # Some UI Wasms embed local diagnostic paths. Use the exact published
+    # clients in tests. Never replace the packages used to boot the node.
+    with zipfile.ZipFile(source) as z:
+        files = set(p.name for p in folder.iterdir()) - {"psitestw.wasm"}
+        require(len(z.namelist()) == len(files) and set(z.namelist()) == files,
+                "tester packages differ from the pin or suites")
+        require(all(i.file_size <= 64 << 20 and i.compress_type == zipfile.ZIP_STORED for i in z.infolist()),
+                "invalid tester snapshot")
+        index = z.read("index.json")
+        for name in sorted(files - {"index.json"}):
+            path, published = folder/name, z.read(name)
+            require(contents(path.read_bytes()) == contents(published),
+                    f"{name}: tester service, metadata, boot scripts or site owners differ from this build")
+            path.write_bytes(published)
+        (folder/"index.json").write_bytes(index)
+
+
+def snapshot(commit):
+    entries = [f for f in tomllib.loads((ROOT/"psinet.lock").read_text())["file"]
+               if f["name"].startswith("tester-packages-")]
+    # Other pins may already build identical clients on all platforms.
+    if not entries:
+        return None
+    entry = entries[0]
+    require(len(entries) == 1 and entry["name"] == f"tester-packages-{commit[:10]}-{entry['sha256'][:16]}.zip",
+            "expected one tester package archive matching the pin and digest")
+    path = OUT/"fetched"/entry["name"]
+    require(path.is_file() and not path.is_symlink() and path.stat().st_size == entry["bytes"] and
+            hashlib.sha256(path.read_bytes()).hexdigest() == entry["sha256"],
+            f"missing or damaged {path.name}: run tools/fetch.sh")
+    return path
 
 
 def install(sdk):
@@ -148,6 +187,8 @@ def install(sdk):
     with tempfile.TemporaryDirectory(dir=sdk.parent.parent) as scratch:
         made = Path(scratch)/"made"
         count = make(made, commit)
+        if source := snapshot(commit):
+            apply_snapshot(made, source)
         said = subprocess.run([sdk, "tester", "lock", made], env=env, check=True, stdout=subprocess.PIPE).stdout
         handle = json.loads(said)["handle"]
         require(handle == lock["handle"],
@@ -163,6 +204,8 @@ def main():
     match sys.argv[1:]:
         case ["make", folder]:
             print(f"{make(Path(folder), pin())} packages in {folder}")
+        case ["pack", folder]:
+            pack(Path(folder), pin())
         case ["install"]:
             install(runpy.run_path(str(ROOT/"tools/playground.py"))["SDK"])
         case _:

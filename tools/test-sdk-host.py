@@ -7,6 +7,7 @@ import runpy
 import shutil
 import subprocess
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 
@@ -24,25 +25,41 @@ def write_exe(path, body):
     path.chmod(0o700)
 
 
+def fixture_lock():
+    # The launcher probes both operating systems even on a Mac-only release.
+    # Make the two mock executables explicit in the fixture alone.
+    lock = TOOLS.parent/"psinet.lock"
+    version = runpy.run_path(str(TOOLS/"sdk-release.py"))["sdk_release"](lock)
+    records = lock.read_text().split("[[file]]")[1:]
+    packs = "".join("[[file]]"+row for row in records if 'name = "psisdk-packs-' in row)
+    programs = "".join(
+        f'[[file]]\nname = "psidk-{version}-{host}.tar.gz"\nhost = "{host}"\n'
+        f'unpack = "sdk/psidk-{version}-{host}"\nurl = "https://example.invalid/{version}"\n'
+        for host in ("macos-arm64", "linux-x86_64")
+    )
+    return version, programs + packs
+
+
 class HostTest(unittest.TestCase):
     def test_selection(self):
+        files = tomllib.loads((TOOLS.parent/"psinet.lock").read_text())["file"]
+        hosts = {f["host"] for f in files if f["name"].startswith("psidk-")}
         for system, machine, suffix in (("Darwin", "arm64", "macos-arm64"),
-                                         ("Linux", "x86_64", "linux-x86_64")):
+                                         ("Linux", "x86_64", "linux-x86_64"),
+                                         ("Linux", "aarch64", "linux-arm64")):
+            if suffix not in hosts:
+                with self.assertRaisesRegex(SystemExit, "no SDK for "+suffix):
+                    entry(system, machine)
+                continue
             module = entry(system, machine)
             expected = module["SDK_NAME"] + "-" + suffix
             self.assertEqual(module["SDK_TOOL"].parent.name, expected)
-        # A machine kind that is known, and that the locked release names no
-        # program for, is refused by name.
-        with self.assertRaisesRegex(SystemExit, "no SDK for linux-arm64"):
-            entry("Linux", "aarch64")
         with self.assertRaisesRegex(SystemExit, "No locked SDK for Linux riscv64"):
             entry("Linux", "riscv64")
 
     def test_reject_inconsistent_releases(self):
         read = runpy.run_path(str(TOOLS/"sdk-release.py"))["sdk_release"]
-        current = TOOLS.parent/"psinet.lock"
-        version = read(current)
-        text = current.read_text()
+        version, text = fixture_lock()
         packs = f"psisdk-packs-{version}/"
         records = text.split("[[file]]")[1:]
         host = next(row for row in records if 'name = "psidk-' in row)
@@ -82,11 +99,11 @@ class HostTest(unittest.TestCase):
                 shutil.copy2(TOOLS/tool, tools)
             # Rename only the local archive and unpack paths. No SDK version
             # from either script or from the release URLs may override them.
-            original = entry(system, machine)["SDK_NAME"].removeprefix("psidk-")
+            original, text = fixture_lock()
             version = original+"-test"
             (top/"psinet.lock").write_text("".join(
                 line.replace(original, version) if line.startswith(("name =", "unpack =")) else line
-                for line in (TOOLS.parent/"psinet.lock").read_text().splitlines(keepends=True)))
+                for line in text.splitlines(keepends=True)))
             module = entry(system, machine, tools)
             self.assertEqual(module["SDK_NAME"], "psidk-"+version)
             (top/"psibase.lock").write_text('[pin]\ncommit = "' + 'a'*40 + '"\n')

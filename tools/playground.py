@@ -337,7 +337,21 @@ def suite(app):
     name = app["account"]
     source = resolved_source(app)
     require((source/"tests/suite.json").is_file(), f"missing suite for {name}")
-    data = json.loads(run(SDK, "test", source, "--all", "--json", stdout=subprocess.PIPE).stdout)
+    result = run(SDK, "test", source, "--all", "--json", stdout=subprocess.PIPE, check=False)
+    if result.returncode:
+        # psidk writes individual failures to stdout, even on a nonzero exit.
+        # Give the first one without dumping entire project reports.
+        try:
+            report = json.loads(result.stdout)
+            for project in report.get("projects", [report]):
+                for suite in project["suites"]:
+                    for case in suite["checks"]:
+                        if case["state"] == "failed":
+                            raise SystemExit(f"@{name}: {suite['name']} / {case['name']}: {case['error'][:1000]}")
+        except (ValueError, TypeError, KeyError, AttributeError):
+            pass
+        raise SystemExit(f"@{name}: psidk test exited with status {result.returncode}")
+    data = json.loads(result.stdout)
     require(data["total"] and data["passed"] == data["total"]
             and not data["failed"] and not data["skipped"], f"incomplete suite for {name}")
     print(f"@{name}: {data['passed']} tests passed", flush=True)
