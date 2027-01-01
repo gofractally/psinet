@@ -249,8 +249,15 @@ The dock's bar shows the account's fuel as a thin line under its name
 again, and the account's panel has its fuel row. NO BILLING SERVICE IS
 NAMED IN THE DOCK'S LIVE CODE: which app bills is the chain's word,
 Transact's read `billingService`, asked by the dock at its own host
-(`POST /proxy/transact/graphql`) for the account signed in
-(`ui/src/billing.ts`).
+for the account signed in (`ui/src/billing.ts`). The read is one
+prepared query (`ui/src/queries/transact/who-bills.graphql`, compiled
+when the page is built against the schema Transact publishes,
+`packages/system/Transact/schema.bin` of the pin) and is POSTed as its
+bytes at `/proxy/transact/pql`: the dock sends no text of a query for
+it. The answer names the app by its account's number, and the dock
+spells the name from the number. `ui/src/billing.test.ts` holds the request and both answers to the
+bytes of the base's own vector
+(`packages/system/Transact/test/vectors/transact-pql.json`).
 
 - An app: its client plugin is asked for the fuel (the dock's hook
   `fuel(app)`), whether the store lists the app or not (`ui/src/asks.ts`,

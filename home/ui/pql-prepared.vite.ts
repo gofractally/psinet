@@ -4,8 +4,9 @@
 // `<app>` (a `schema.bin`: `SCHEMAS`, below): the artifact psio's `loadPrepared` makes request bytes from and reads
 // answers with. A query is kept in the folder named after the app it is asked of. The dock's LIVE queries are asked
 // of an app's client plugin, as that app's own view (src/carry.ts `live`), and are prepared against the schema the
-// plugin publishes. ONE query is asked of a service itself, through the dock's own host: branding's, for the
-// network's profile (src/brand.ts), prepared against the schema the service publishes. The compiler (psio's
+// plugin publishes. TWO queries are asked of a service itself, through the dock's own host, each prepared against
+// the schema the service publishes: branding's, for the network's profile (src/brand.ts), and the transaction
+// service's, for the app that bills (src/billing.ts). The compiler (psio's
 // `prepareArtifact`) runs here, in the build; the page ships neither a parser nor a compiler. A text that does not
 // fit the schema stops the build with the compiler's words; a page built against a schema that is no longer the
 // published one is answered "other definitions", not misread.
@@ -16,8 +17,8 @@ import type { Plugin } from "vite";
 import { loadSchema, prepareArtifact } from "../../../../external/psio/js/src/index";
 
 /**
- * The schema published for each app, by the app's account name: its client plugin's, and for branding, which the
- * dock asks through its own host and not through a plugin, the service's own.
+ * The schema published for each app, by the app's account name: its client plugin's, and for branding and
+ * transact, which the dock asks through its own host and not through a plugin, the service's own.
  */
 const SCHEMAS: Record<string, string> = {
     accounts: path.resolve(__dirname, "../../../system/Accounts/client-plugin/api/schema.bin"),
@@ -25,6 +26,7 @@ const SCHEMAS: Record<string, string> = {
     branding: path.resolve(__dirname, "../../Branding/schema.bin"),
     profiles: path.resolve(__dirname, "../../Profiles/client-plugin/api/schema.bin"),
     tokens: path.resolve(__dirname, "../../Tokens/client-plugin/api/schema.bin"),
+    transact: path.resolve(__dirname, "../../../system/Transact/schema.bin"),
     fuel: path.resolve(__dirname, "../../../system/Fuel/client-plugin/schema.bin"),
 };
 

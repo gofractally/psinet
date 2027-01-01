@@ -1,4 +1,5 @@
 import { appNamePattern } from "../../../../shared-ui/lib/account-form.ts";
+import { accountName } from "../../../CommonApi/common/packages/common-lib/src/account-number";
 import { otherAccountKeyWords, otherAppKeyWords } from "./arrive";
 import { type Who, throughHome } from "./asks";
 import { couldNotAsk } from "./roles-core";
@@ -10,50 +11,62 @@ import { couldNotAsk } from "./roles-core";
 // host for the account that is signed in (asks.ts `throughHome`: there is no address to ask at for a visitor, and
 // a visitor's dock shows no account line that would need one).
 //
+// THE READ IS ONE PREPARED QUERY (billing-query.ts, a part of the page by itself), POSTed at the service's `/pql`;
+// the answer is packed bytes, read to the `{ data, errors }` a GraphQL answer is. No text of a query is sent, and
+// THE ANSWER NAMES THE APP BY ITS ACCOUNT NUMBER (`{ value }`, the number in decimal digits), not by a text: the
+// name is what that number spells (`accountName`).
+//
 // The first successful answer is kept for the load. A failed read can be retried by the first grid's bounded
 // retries (main.ts `askStart`) or the next event that opens the account's figures (`openFigures`).
 
 /** The service that answers for the chain itself. */
 const CHAIN_APP = "transact";
-/** The read, as the text of a query. */
-const QUERY = "query { billingService }";
 /** How long the node is given to answer. After that the read is not had by that asking. */
 const BILLING_ASK_MS = 10_000;
 
 /** The app the chain names as the one that bills; `null`: it names none, nobody bills. */
 export type Billing = string | null;
 
+/** An account number as the prepared answer writes it: decimal digits, no sign, no leading zero, at most 64 bits' worth. */
+const NUMBER = /^[1-9][0-9]{0,19}$/;
+
 /**
- * THE CHAIN'S ANSWER, READ STRICTLY. An app: `billingService` is an app's account name. `null`: the member is there,
- * it is `null`, and the answer carries no error: the chain names none. `undefined`: NOT READ, for everything else (an
- * answer with errors, no data, no such member, a value that is no app's name). "Nobody bills" is said only by an
- * answer that says it: a read that failed is never taken for it, since that would take the fuel off the bar of an
- * account that is billed.
+ * THE CHAIN'S ANSWER, READ STRICTLY. An app: `billingService` is `{ value }`, an account's number, and the number
+ * spells an app's account name. `null`: the member is there, it is `null`, and the answer carries no error: the chain
+ * names none. `undefined`: NOT READ, for everything else (an answer with errors, no data, no such member, a value
+ * that is no account's number or whose number spells no app's name; a bare text is none either: the prepared answer
+ * never holds one). "Nobody bills" is said only by an answer that says it: a read that failed is never taken for it,
+ * since that would take the fuel off the bar of an account that is billed.
  */
 export const billingOf = (reply: unknown): Billing | undefined => {
     if (typeof reply !== "object" || reply === null) return undefined;
     const { data, errors } = reply as { data?: unknown; errors?: unknown };
     if (errors !== undefined && !(Array.isArray(errors) && errors.length === 0)) return undefined;
     if (typeof data !== "object" || data === null) return undefined;
-    // (A member that is not there is `undefined`, which is no name: not read.)
+    // (A member that is not there is `undefined`, which is no account: not read.)
     const named = (data as { billingService?: unknown }).billingService;
     if (named === null) return null;
-    return typeof named === "string" && appNamePattern.test(named) ? named : undefined;
+    if (typeof named !== "object") return undefined;
+    const number = (named as { value?: unknown }).value;
+    if (typeof number !== "string" || !NUMBER.test(number)) return undefined;
+    const name = accountName(BigInt(number));
+    return appNamePattern.test(name) ? name : undefined;
 };
 
 /**
  * THE REQUEST, for `who`: the node's own answer, never the browser's copy of an earlier one. `undefined` (not read)
  * for a visitor, who is asked for nothing, and wherever the node does not answer with the read: the request fails,
- * the node refuses it, or the answer is not the read's.
+ * the node refuses it, or the answer is not the read's (bytes that are no answer are a failure of the reading).
  */
 export const askBilling =
     (fetcher: typeof fetch) =>
     async (who: Who): Promise<Billing | undefined> => {
-        const at = throughHome(who, CHAIN_APP, "/graphql");
+        const at = throughHome(who, CHAIN_APP, "/pql");
         if (!at) return undefined;
         try {
-            const reply = await fetcher(at, { method: "POST", headers: { "Content-Type": "application/graphql" }, body: QUERY, cache: "no-store", signal: AbortSignal.timeout(BILLING_ASK_MS) });
-            return reply.ok ? billingOf(await reply.json()) : undefined;
+            const { WHO_BILLS } = await import("./billing-query");
+            const reply = await fetcher(at, { method: "POST", headers: { "Content-Type": "application/x-pql" }, body: WHO_BILLS.request() as BodyInit, cache: "no-store", signal: AbortSignal.timeout(BILLING_ASK_MS) });
+            return reply.ok ? billingOf(WHO_BILLS.read(new Uint8Array(await reply.arrayBuffer()))) : undefined;
         } catch {
             return undefined;
         }
