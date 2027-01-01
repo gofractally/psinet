@@ -81,8 +81,8 @@ host = "any"
 # without its tester is refused.
 
 [[file]]
-name = "psitestw-7a689e2a41.wasm"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.12/psitestw-7a689e2a41.wasm"
+name = "psitestw-0e388c6b80.wasm"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.12/psitestw-0e388c6b80.wasm"
 sha256 = "e773aadf00b3275157d3ed9850a4418c80658107f1654a4448800f8f988cec74"
 bytes = 5496863
 host = "any"

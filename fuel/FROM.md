@@ -58,8 +58,20 @@ the one place this service is kept and changed.
   `packages/system/VirtualServer` does not differ in any file, and the
   library's billing records (`rust/psibase/src/services/virtual_server.rs`)
   do not differ either. So nothing was brought across for that move.
-- **The pin now:** `7a689e2a4130aceeccf7840d09f354aae29df476` (1 Jan
-  2027, morning): psibase WITHOUT its billing app. No package, no build
+- **The pin now:** `0e388c6b8025f6ed0c75dc99e4758736409d22fb` (1 Jan
+  2027, later that morning). Between `7a689e2a41` and it the crates the
+  copies link differ in the comments of two files of `rust/psibase` and in
+  nothing else (`src/services/accounts.rs`, `http_server.rs`: they say that
+  the address of a frozen account answers nothing);
+  `rust/psibase_client_plugin`, `rust/psibase_service`,
+  `rust/psibase_macros`, `rust/cargo-psibase` and the library's file of the
+  billing account do not differ. So nothing was changed here for that move.
+  From this pin on the name psibase holds back for a network's billing
+  service is `fuel`, this account's own name (it was `vserver`): the
+  pin's `ReservedNames` package names `fuel` and its look-alikes, and
+  this package makes `fuel` itself.
+- **The pin of 1 Jan, morning:** `7a689e2a4130aceeccf7840d09f354aae29df476` (1 Jan
+  2027): psibase WITHOUT its billing app. No package, no build
   file and no list of that tree names `VirtualServer`; the store's default
   apps are `tokens`, `ipfs`, `appstore`, `profiles` (they ended with
   `vserver`), and a chain of the base alone names no billing service.
@@ -610,7 +622,8 @@ that copy.
 | `app.toml` | the description psibase's app build reads: the account `fuel`, one service |
 | `Cargo.toml` | the workspace: three members (`service`, `interface`, and `test-storage`, which is for the service's tests only), and the release profile of `psibase/packages/system/Cargo.toml` |
 | `interface/Cargo.toml`, `interface/src/lib.rs` | the crate `fuel-interface`: "The records: a crate of this folder's own", above |
-| `service/Cargo.toml` | the crate `fuel`. The dependencies of the source's `Cargo.toml` with what its workspace gave them written out; without `psibase-system-workspace-hack`, `serde_json` and `serde-aux`. Its dev-dependencies are the source's that a test uses, as "The service's tests" lists them (`serde_json` is among them: the tests read JSON, the service does not). And what makes it a package (`[package.metadata.psibase]`): the name `Fuel`, the flag, `server`, the one postinstall entry of the source with `fuel` in it, and the source package's dependencies without `Host` (it is there for the source's `plugins` line) and with `VirtualServer` added, so that this package is installed after the source's and its postinstall is the later one; and the site, kept in Files as the source's is (`site-store`), which is one file, the client plugin (`data`) |
+| `service/Cargo.toml` | the crate `fuel`. The dependencies of the source's `Cargo.toml` with what its workspace gave them written out; without `psibase-system-workspace-hack`, `serde_json` and `serde-aux`. Its dev-dependencies are the source's that a test uses, as "The service's tests" lists them (`serde_json` is among them: the tests read JSON, the service does not). And what makes it a package (`[package.metadata.psibase]`): the name `Fuel`, the flag, `server`, three postinstall entries (the source's one, which tells Transact who bills, with `fuel` in it; psinet's `proofLimit`, "Psinet proof memory" below; and the store's `listIfReady`, which the postboot entry repeats), and the source package's dependencies without `Host` (it is there for the source's `plugins` line) and with `AppStore` added, for the listing: no package of the source is in the set any more, so none is named to come before this one; and the site, kept in Files as the source's is (`site-store`), which is one file, the client plugin (`data`) |
+| `service/src/proof_memory.rs` | psinet's own file among the service's sources: the memory a proof may take. "Psinet proof memory", at the end |
 | `client-plugin/Cargo.toml`, `Cargo.lock`, `src/setup.rs`, `tests/top_up.rs` | psinet's own files of the client plugin, which is otherwise a copy. See "The client plugin" |
 | `cli-view/Cargo.toml`, `Cargo.lock` | psinet's own files of the terminal view, which is otherwise a copy. See "The terminal view, the listing, the site's settings" |
 | `test-storage/Cargo.toml` | the crate `t-storage`, a test service and its package (`TestStorage`) in one: "The service's tests" |

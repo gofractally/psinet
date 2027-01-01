@@ -130,8 +130,8 @@ network wants its dock to show of its own apps is the network's to hold.
   `broker.patch` are the same bytes. The Accounts client plugin changed
   too, and psinet's changes to it were joined to it in the accounts
   repository (`formula.toml`, `[[client]]`, `since`).
-- **The pin now:** `7a689e2a4130aceeccf7840d09f354aae29df476` (1 Jan
-  2027, morning): psibase without its billing app (`fuel/FROM.md`), with
+- **The pin of 1 Jan, morning:** `7a689e2a4130aceeccf7840d09f354aae29df476` (1 Jan
+  2027): psibase without its billing app (`fuel/FROM.md`), with
   a dock that reads the network's brand by a prepared query and account
   names by numbers, and with "this call only reads" held by the broker
   and not by the page host. Between `0f5315366f` and it
@@ -182,6 +182,44 @@ network wants its dock to show of its own apps is the network's to hold.
   (`host-packed.test.ts`). The broker patch now changes one file of the
   pin's tests too (`rust/psibase_broker/tests/live-plugin/src/lib.rs`:
   the callback that test calls).
+- **The pin now:** `0e388c6b8025f6ed0c75dc99e4758736409d22fb` (1 Jan
+  2027, later that morning):
+  psibase whose vault pages read an account's record by a prepared
+  query, where the address of a frozen account answers nothing, where a
+  session the key store sets gets its line in the record, without
+  Branding's older plugin, and with `fuel` as the name held back for a
+  network's billing service.
+  Between `7a689e2a41` and it `packages/user/Home` differs in 17 files
+  (`git -C psibase diff --stat 7a689e2a41 0e388c6b80 --
+  packages/user/Home`), and all but one of them for one reason: psibase's
+  walks and mock pages stopped giving an account fuel and stopped naming
+  a billing account, because a chain of the base bills nobody. Eight
+  follow the pin here: three as the pin's bytes (`ui/e2e/launcher.mjs`,
+  `secret-vault-page.mjs`, `with-proxy.mjs`; the second is the one with
+  another reason: it no longer reads an account's record at `/graphql`)
+  and five joined to psinet's own
+  changes with no line in conflict (`ui/e2e/launcher-mock.mjs`,
+  `open-apps-mock.mjs`, `ui/src/arrive.test.ts`, `hooks-dummy.ts`,
+  `launcher-mock.tsx`: the mock pages' lists of apps, and a test's
+  example app). NINE DO NOT FOLLOW THE PIN, because a psinet chain bills
+  and an account a walk makes cannot act there without fuel:
+  - seven walks stay as psinet had them (`ui/e2e/arrive.mjs`,
+    `chain-tool.mjs`, `home.mjs`, `live.mjs`, `roles.mjs`, `roles-x.mjs`,
+    `settings.mjs`): all the pin changed in them is to take out the steps
+    that give an account fuel and the checks of the fuel line;
+  - `ui/e2e/figures.mjs`, the walk of the fuel figures, left the pin and
+    stays here;
+  - `ui/src/main.ts` keeps psinet's line of a comment (the pin's names no
+    billing page).
+  OWED: those walks still name the base's old billing account
+  (`vserver`; psinet's is `fuel`), and none of them has been run on a
+  psinet chain. Three of the seven (`arrive.mjs`, `chain-tool.mjs`,
+  `settings.mjs`) were the pin's bytes until this move and are psinet's
+  own files from it on. CommonApi does not differ. Supervisor changed in
+  41 files; two of the three Supervisor patches were made again
+  on this pin (`sites.patch`, `host.patch`; `supervisor/upstream.trees`
+  and `broker.trees` name the trees), and `broker.patch` is the same
+  bytes. The patches met the pin in no place.
 - **Not copied:** nothing of that folder.
 - **psinet's own file here:** this one.
 - **Why here:** psibase gives the base's dock, and a network may put its

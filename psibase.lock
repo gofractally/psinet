@@ -9,7 +9,7 @@
 [pin]
 repository = "https://github.com/gofractally/psibase.git"
 branch = "bytemaster/head"
-commit = "7a689e2a4130aceeccf7840d09f354aae29df476"
+commit = "0e388c6b8025f6ed0c75dc99e4758736409d22fb"
 
 # NO OFFICIAL SET OF THE PIN IS RECORDED YET. An official set is the pin's
 # packages built by the wasm compilers of psibase's SDK, with the sha256 of

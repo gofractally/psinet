@@ -6736,7 +6736,7 @@ index 0000000..98fd1c0
 +    };
 +}
 diff --git a/packages/user/Supervisor/ui/src/host/pql.test.ts b/packages/user/Supervisor/ui/src/host/pql.test.ts
-index b4863ba..c32048d 100644
+index a10b764..39baeff 100644
 --- a/packages/user/Supervisor/ui/src/host/pql.test.ts
 +++ b/packages/user/Supervisor/ui/src/host/pql.test.ts
 @@ -7,6 +7,7 @@
@@ -6950,7 +6950,7 @@ index 0575e15..8a829dd 100644
          expect(await until(() => answers.get(107))).toEqual({ method: "error", value: JOINED });
          // (The host's own check let it through: it was handed to the frame, which refused it and posted the mark.)
 diff --git a/packages/user/Supervisor/ui/src/host/remote.ts b/packages/user/Supervisor/ui/src/host/remote.ts
-index df0c43d..1548203 100644
+index 61902a1..71970e3 100644
 --- a/packages/user/Supervisor/ui/src/host/remote.ts
 +++ b/packages/user/Supervisor/ui/src/host/remote.ts
 @@ -65,7 +65,7 @@ export type ToHost =
@@ -7000,7 +7000,7 @@ index df0c43d..1548203 100644
  
  /** Either end's port: a MessagePort, or anything that carries these messages. */
  export type Port<In, Out> = {
-@@ -693,6 +703,7 @@ export const serveHost = (
+@@ -692,6 +702,7 @@ export const serveHost = (
                      ...(message.shell !== undefined ? { shell: message.shell } : {}),
                      ...(message.page === true ? { page: true } : {}),
                      ...(message.watchSites ? { watchSites: message.watchSites, allowGuestSites: message.allowGuestSites === true } : {}),
@@ -7008,7 +7008,7 @@ index df0c43d..1548203 100644
                      ...(ticket !== undefined ? { ticket } : {}),
                      send: (payload) => port.post({ t: "payload", ch, payload }),
                  };
-@@ -715,7 +726,23 @@ export const serveHost = (
+@@ -714,7 +725,23 @@ export const serveHost = (
                  const channel = frame.channels.get(message.ch);
                  frame.channels.delete(message.ch);
                  if (channel) void host?.then((h) => h.detach(channel));
@@ -7033,7 +7033,7 @@ index df0c43d..1548203 100644
                  const channel = frame.channels.get(message.ch);
                  if (!channel) return;
                  const fail = (text: string) =>
-@@ -723,7 +750,11 @@ export const serveHost = (
+@@ -722,7 +749,11 @@ export const serveHost = (
                  const run = () => {
                      if (signedOut || !host) return fail(signedOut ? SIGNED_OUT : "the host could not start");
                      host.then(
@@ -7046,7 +7046,7 @@ index df0c43d..1548203 100644
                          (e) => fail(`the host could not start: ${(e as Error)?.message ?? e}`),
                      );
                  };
-@@ -806,7 +837,22 @@ export const memoryPorts = (): { host: Port<ToHost, FromHost>; frame: Port<FromH
+@@ -805,7 +836,22 @@ export const memoryPorts = (): { host: Port<ToHost, FromHost>; frame: Port<FromH
  // ----------------------------------------------------------- a frame's end
  
  /** What a frame uses of a host, wherever the host is. */
@@ -7070,7 +7070,7 @@ index df0c43d..1548203 100644
  
  /** The host behind `port`, for this frame. `sign` has a transaction signed here. */
  export const remoteHost = (
-@@ -826,9 +872,11 @@ export const remoteHost = (
+@@ -825,9 +871,11 @@ export const remoteHost = (
  ): HostLike => {
      const channels = new Map<string, Channel>();
      const names = new Map<Channel, string>();
@@ -7083,7 +7083,7 @@ index df0c43d..1548203 100644
          else if (message.t === "refused") refused(message.reason);
          else if (message.t === "renew" || (message.t === "welcome" && message.needToken))
              renew().then(
-@@ -891,6 +939,7 @@ export const remoteHost = (
+@@ -890,6 +938,7 @@ export const remoteHost = (
                  app: channel.app,
                  ...(channel.shell ? { shell: channel.shell } : {}),
                  ...(channel.page ? { page: true } : {}),
@@ -7091,7 +7091,7 @@ index df0c43d..1548203 100644
                  ...(channel.watchSites ? { watchSites: channel.watchSites, allowGuestSites: channel.allowGuestSites === true } : {}),
                  ...(channel.ticket !== undefined ? { ticket: channel.ticket.toString() } : {}),
              });
-@@ -902,6 +951,25 @@ export const remoteHost = (
+@@ -901,6 +950,25 @@ export const remoteHost = (
              names.delete(channel);
              port.post({ t: "detach", ch });
          },
@@ -7117,7 +7117,7 @@ index df0c43d..1548203 100644
          call(channel, id, method, args, beside, reads) {
              const ch = names.get(channel);
              if (ch === undefined) return;
-@@ -943,6 +1011,7 @@ export const remoteHost = (
+@@ -942,6 +1010,7 @@ export const remoteHost = (
              if (ch !== undefined) port.post({ t: "background-answer", ch, ask, answer });
          },
          end() {
