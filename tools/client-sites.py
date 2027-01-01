@@ -55,6 +55,16 @@ def apply(src, commits, path, dest, *, exclude=None, tests=False):
     """
     paths = [path] + ([":(exclude)" + exclude] if exclude else [])
     patch = git(src, "diff", "--no-ext-diff", "--no-renames", "--binary", "-U1", *commits, "--", *paths)
+    if path == "rust/accounts-client-plugin/src":
+        # Both trees inserted methods at the start of the same impl. Anchor
+        # the app's additions before the pin's first method. Keep every line
+        # of both implementations and require both context lines to match.
+        anchor = b"     async fn login(&self, _user: String, _service: String, _chain: String) -> Result<()> {\n"
+        first = b"     async fn propose_child(&self, slot: u8, label: String) -> Result<()> {\n"
+        if (patch.count(anchor) != 1 or
+                b"impl ApiHandler for Accounts {\n" + first[1:] not in (dest/"lib.rs").read_bytes()):
+            raise SystemExit("Review the Accounts picture and subaccount integration")
+        patch = patch.replace(anchor, first)
     if tests:
         # Standalone tests use the SDK's window shim and project-relative
         # imports. The native page suite uses the same cases under Vitest.
