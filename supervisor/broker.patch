@@ -1,8 +1,8 @@
 diff --git a/rust/psibase_broker/src/lib.rs b/rust/psibase_broker/src/lib.rs
-index 25dc283..35d601b 100644
+index bfb4823..8518a49 100644
 --- a/rust/psibase_broker/src/lib.rs
 +++ b/rust/psibase_broker/src/lib.rs
-@@ -58,6 +58,8 @@ macro_rules! page_types {
+@@ -61,6 +61,8 @@ macro_rules! page_types {
          }
      };
  }
@@ -12,7 +12,7 @@ index 25dc283..35d601b 100644
  pub mod wasm;
  
 diff --git a/rust/psibase_broker/src/live.rs b/rust/psibase_broker/src/live.rs
-index 4729965..0b3a0ed 100644
+index 3398505..5ec7cdb 100644
 --- a/rust/psibase_broker/src/live.rs
 +++ b/rust/psibase_broker/src/live.rs
 @@ -13,8 +13,9 @@
@@ -39,21 +39,7 @@ index 4729965..0b3a0ed 100644
  /// The live queries pages have open: whose view asked, by the number
  /// `open` gave.
  #[derive(Default)]
-@@ -56,12 +63,7 @@ impl LiveCalls {
-                 "{app}'s client plugin answers no live query: it is of contract {contract}, and only a module of contract {CONTRACT_STREAMS} answers more than once"
-             ));
-         }
--        let request = broker.request_as(
--            &view_address(app),
--            app,
--            METHOD,
--            psio::to_pssz(&(query.to_vec(),)),
--        );
-+        let request = broker.request_as(&view_address(app), app, METHOD, psio::to_pssz(&(query,)));
-         self.0.insert(request, app.to_string());
-         Ok(request)
-     }
-@@ -88,14 +90,30 @@ impl LiveCalls {
+@@ -111,14 +118,30 @@ impl LiveCalls {
      /// that serves it is told that nobody waits (the caller carries on:
      /// `Broker::pump`).
      pub fn out(&mut self, broker: &mut Broker, message: &Outside) -> Option<LiveOut> {
@@ -87,7 +73,7 @@ index 4729965..0b3a0ed 100644
                          "{} answered a live query with what is not an answer of one",
                          message.from
                      )))
-@@ -103,8 +121,44 @@ impl LiveCalls {
+@@ -126,8 +149,44 @@ impl LiveCalls {
              });
          }
          self.0.remove(&request);
@@ -331,10 +317,10 @@ index 0000000..3f00a9f
 +    }
 +}
 diff --git a/rust/psibase_broker/src/wasm.rs b/rust/psibase_broker/src/wasm.rs
-index 1812e5f..41e295c 100644
+index b007d01..b8178fd 100644
 --- a/rust/psibase_broker/src/wasm.rs
 +++ b/rust/psibase_broker/src/wasm.rs
-@@ -125,10 +125,12 @@
+@@ -158,10 +158,12 @@
  //!                                      in words, and the outcome's `error` says why. `host_reply`
  //!                                      for a table call is refused the same way
  //!   tick(now, paused_ms) -> out        time passed: requests whose time is up fail
@@ -349,19 +335,20 @@ index 1812e5f..41e295c 100644
  //!                     "packed": { "ptr", "len" }|null }],
  //!     "outside":   [{ "to", "from", "inReplyTo": number|null, "method", "json", "live": {..}|null,
  //!                     "beside": {..}|null }],
-@@ -142,8 +144,9 @@
+@@ -175,8 +177,10 @@
  //! is a view, or the app's plugin serving a request its own view sent it.
  //!
  //! `hostCalls` is what the host must do (query, subscribe, submit, ask,
--//! sleep, the table calls). For every call but `submit` and the table
--//! calls, `json` is the arguments by name and `packed` is null.
-+//! sleep, the table calls). For every call but `submit`, the table calls
-+//! and a plugin's calls to its own service (`query`, `subscribe`, `read`,
-+//! `read_at`), `json` is the arguments by name and `packed` is null.
+-//! sleep, show, the table calls). For every call but `submit`, `show` and
+-//! the table calls, `json` is the arguments by name and `packed` is null.
++//! sleep, show, the table calls). For every call but `submit`, `show`, the
++//! table calls and a plugin's calls to its own service (`query`,
++//! `subscribe`, `read`, `read_at`), `json` is the arguments by name and
++//! `packed` is null.
  //!
- //! A TABLE CALL IS HANDED OUT PACKED, AND AS NOTHING ELSE. For `table_get`,
- //! `table_scan` and `table_apply`, `json` is the empty text and `packed`
-@@ -175,26 +178,32 @@
+ //! A SHOW OF STORED ACTIONS IS HANDED OUT PACKED, AND AS NOTHING ELSE. For
+ //! the host call `show`, `json` is the empty text and `packed` says where
+@@ -219,14 +223,18 @@
  //! `outside` is what goes to a page: a reply
  //! (`method` "ok" with the result as JSON, or "error" with the text) or an
  //! event (`inReplyTo` null; `method` its name; `json` its arguments).
@@ -374,25 +361,28 @@ index 1812e5f..41e295c 100644
 +//! query/read/read_at/subscribe use `packed`, with typed `service_reply` only.
 +//! The host copies the arguments before the next call into this module.
 +//! A transaction handed out, a transaction's result, the list of an app's
-+//! verify services and a table call with its answer are packed records
-+//! too, each with vectors every host is held to
- //! (`tests/data/packed-submits.json` and `tests/data/packed-tables.json`
--//! here, and the plugin library's `tests/data/packed-actions.json`): a
--//! transaction handed out, a transaction's result, the list of an app's
--//! verify services, and a table call with its answer.
-+//! here, and the plugin library's `tests/data/packed-actions.json`).
++//! verify services, a table call with its answer and a show handed out are
++//! packed records too, each with vectors every host is held to
+ //! (`tests/data/packed-submits.json`, `tests/data/packed-tables.json` and
+ //! `tests/data/packed-show-record.json` here, and the plugin library's
+-//! `tests/data/packed-actions.json`): a transaction handed out, a
+-//! transaction's result, the list of an app's verify services, a table
+-//! call with its answer, and a show handed out.
++//! `tests/data/packed-actions.json`).
  //!
  //! A plugin another plugin addresses must have been added before: loading
  //! is the host's and is not synchronous in a browser. One that was not is
- //! answered "no client plugin"; the host may add it and the caller retry.
- 
- use crate::broker::{not_a_result, Broker, HostCall, ModuleIo, Outside, SUBMIT, SUBMIT_BY_APPLIED};
+@@ -236,14 +244,16 @@ use crate::broker::{
+     not_a_result, Broker, HostCall, ModuleIo, Outside, SHOW, SHOW_BY_TAKEN, SUBMIT,
+     SUBMIT_BY_APPLIED,
+ };
 -use crate::live::{LiveCalls, LiveOut};
 -use crate::reflect::{quoted, Reflect};
 +use crate::live::{LiveCalls, LiveViewOut};
 +use crate::reflect::{peer_callback, quoted, Reflect, MAX_PAGE_BYTES};
  use crate::send_bounds;
 +use crate::service_wire;
+ use crate::show::OnlyReads;
  use crate::table_wire::{self, Answer};
  use psibase_client_plugin::envelope::{view_address, Envelope, ERROR, NEXT, OK};
  use psibase_client_plugin::host;
@@ -401,8 +391,8 @@ index 1812e5f..41e295c 100644
 +use psio::PsszPack;
  use std::cell::RefCell;
  use std::collections::{HashMap, HashSet};
- 
-@@ -216,8 +225,9 @@ thread_local! {
+ use std::rc::Rc;
+@@ -268,8 +278,9 @@ thread_local! {
      static STATE: RefCell<Option<State>> = RefCell::new(None);
      static OUT: RefCell<Vec<u8>> = RefCell::new(Vec::new());
      /// The bytes of the live answers of the outcome given last (`LiveItemOut`),
@@ -414,8 +404,8 @@ index 1812e5f..41e295c 100644
      static ANSWERS: RefCell<Vec<Vec<u8>>> = RefCell::new(Vec::new());
      /// The byte values given for the call made next (`beside`).
      static BESIDE: RefCell<Vec<Vec<u8>>> = RefCell::new(Vec::new());
-@@ -255,8 +265,8 @@ struct State {
-     plugins: HashMap<String, Reflect>,
+@@ -312,8 +323,8 @@ struct State {
+     plugins: HashMap<String, Rc<Reflect>>,
      /// The host's own interface, for its calls' arguments and results.
      host: Reflect,
 -    /// Calls from pages that are open: (app, method) by request number.
@@ -425,7 +415,7 @@ index 1812e5f..41e295c 100644
      /// Host calls that are open: the method by id (for the reply's type).
      host_calls: HashMap<u64, String>,
      /// The open `present` host calls: whose view, and for which request,
-@@ -268,9 +278,13 @@ struct State {
+@@ -325,9 +336,13 @@ struct State {
      /// The open calls whose reply carries its byte values beside its JSON
      /// (`call_beside`).
      beside: HashSet<u64>,
@@ -440,18 +430,19 @@ index 1812e5f..41e295c 100644
  #[psio(rename_all = "camelCase")]
  struct HostCallOut {
      id: u64,
-@@ -290,7 +304,9 @@ struct HostCallOut {
+@@ -348,8 +363,9 @@ struct HostCallOut {
      /// Where the call's one packed record is, in this module's memory until
      /// the next call. `submit`: `SubmitCall` (broker.rs); all a host decides
-     /// a transaction by is in it. A table call: its arguments as the plugin
--    /// packed them (table_wire.rs). Null for every other call.
-+    /// packed them (table_wire.rs). `query`, `subscribe`, `read` and
-+    /// `read_at`: the call's own arguments, held to their form
-+    /// (`service_wire`). None for every other call.
+     /// a transaction by is in it. `show`: `Show` (show.rs). A table call:
+-    /// its arguments as the plugin packed them (table_wire.rs). Null for
+-    /// every other call.
++    /// its arguments as the plugin packed them (table_wire.rs). `query`,
++    /// `subscribe`, `read` and `read_at`: the call's own arguments, held to
++    /// their form (`service_wire`). None for every other call.
      packed: Option<BytesAt>,
  }
  
-@@ -313,7 +329,7 @@ fn kept(record: Vec<u8>) -> BytesAt {
+@@ -372,7 +388,7 @@ fn kept(record: Vec<u8>) -> BytesAt {
      })
  }
  
@@ -460,7 +451,7 @@ index 1812e5f..41e295c 100644
  #[psio(rename_all = "camelCase")]
  struct OutsideOut {
      to: String,
-@@ -325,18 +341,19 @@ struct OutsideOut {
+@@ -384,18 +400,19 @@ struct OutsideOut {
      live: Option<LiveItemOut>,
      /// The byte values of a reply to `call_beside`.
      beside: Option<BesideOut>,
@@ -482,7 +473,7 @@ index 1812e5f..41e295c 100644
  #[psio(rename_all = "camelCase")]
  struct BytesAt {
      ptr: u32,
-@@ -345,7 +362,7 @@ struct BytesAt {
+@@ -404,7 +421,7 @@ struct BytesAt {
  
  /// One answer of a live query: `ptr`, `len` are its bytes in this module's
  /// memory, until the next call.
@@ -491,7 +482,7 @@ index 1812e5f..41e295c 100644
  #[psio(rename_all = "camelCase")]
  struct LiveItemOut {
      block: u32,
-@@ -355,7 +372,7 @@ struct LiveItemOut {
+@@ -414,7 +431,7 @@ struct LiveItemOut {
      len: u32,
  }
  
@@ -500,7 +491,7 @@ index 1812e5f..41e295c 100644
  #[psio(rename_all = "camelCase")]
  struct Outcome {
      error: Option<String>,
-@@ -382,9 +399,9 @@ unsafe fn text(ptr: *const u8, len: usize) -> String {
+@@ -441,9 +458,9 @@ unsafe fn text(ptr: *const u8, len: usize) -> String {
  }
  
  fn give(outcome: &Outcome) -> u64 {
@@ -512,7 +503,7 @@ index 1812e5f..41e295c 100644
          let out = out.borrow();
          ((out.as_ptr() as u64) << 32) | out.len() as u64
      })
-@@ -392,7 +409,9 @@ fn give(outcome: &Outcome) -> u64 {
+@@ -451,7 +468,9 @@ fn give(outcome: &Outcome) -> u64 {
  
  impl State {
      fn host_call(&mut self, call: HostCall) -> HostCallOut {
@@ -522,8 +513,8 @@ index 1812e5f..41e295c 100644
 +        } else if !call.notification {
              self.host_calls.insert(call.id, call.method.clone());
          }
-         if call.method == SUBMIT || table_wire::is_table(&call.method) {
-@@ -417,7 +436,11 @@ impl State {
+         if call.method == SUBMIT || call.method == SHOW || table_wire::is_table(&call.method) {
+@@ -479,7 +498,11 @@ impl State {
                  packed: Some(kept(call.body)),
              };
          }
@@ -536,7 +527,7 @@ index 1812e5f..41e295c 100644
              || call.method == crate::broker::VERIFIERS
              || (call.method == crate::broker::LOAD_PLUGIN
                  && call.from == psibase_client_plugin::envelope::HOST)
-@@ -456,31 +479,28 @@ impl State {
+@@ -518,31 +541,28 @@ impl State {
              // What cannot be read is the host's to refuse.
              json: json.unwrap_or_else(|e| format!("{{\"unreadable\":{}}}", quoted(&e))),
              notification: call.notification,
@@ -579,9 +570,9 @@ index 1812e5f..41e295c 100644
 +                LiveViewOut::End(None) => ("ok".to_string(), "null".to_string(), None),
 +                LiveViewOut::End(Some(why)) => (ERROR.to_string(), quoted(&why), None),
              };
-             return OutsideOut {
-                 to: message.to,
-@@ -490,6 +510,7 @@ impl State {
+             // (A query that is over: what was said of its request when it
+             // was entered is forgotten with it.)
+@@ -557,6 +577,7 @@ impl State {
                  json,
                  live,
                  beside: None,
@@ -589,7 +580,7 @@ index 1812e5f..41e295c 100644
              };
          }
          let app = psibase_client_plugin::envelope::app_of(&message.to).to_string();
-@@ -508,6 +529,79 @@ impl State {
+@@ -576,6 +597,79 @@ impl State {
                  } else {
                      self.beside.remove(&id)
                  };
@@ -669,7 +660,7 @@ index 1812e5f..41e295c 100644
                  if message.method == ERROR {
                      let why = psio::from_pssz::<String>(&message.body)
                          .unwrap_or_else(|_| "failed".to_string());
-@@ -575,6 +669,7 @@ impl State {
+@@ -643,6 +737,7 @@ impl State {
              json,
              live: None,
              beside,
@@ -677,7 +668,7 @@ index 1812e5f..41e295c 100644
          }
      }
  
-@@ -589,6 +684,27 @@ impl State {
+@@ -657,6 +752,27 @@ impl State {
                  break;
              }
              for message in said {
@@ -705,7 +696,7 @@ index 1812e5f..41e295c 100644
                  let out = self.outside(message);
                  outcome.outside.push(out);
              }
-@@ -667,6 +783,9 @@ pub unsafe extern "C" fn start(
+@@ -735,6 +851,9 @@ pub unsafe extern "C" fn start(
              presenting: HashMap::new(),
              live: LiveCalls::default(),
              beside: HashSet::new(),
@@ -715,15 +706,21 @@ index 1812e5f..41e295c 100644
          })
      });
  }
-@@ -901,6 +1020,7 @@ pub unsafe extern "C" fn cancel(app: *const u8, app_len: usize, request: u64, no
+@@ -1049,11 +1168,12 @@ pub unsafe extern "C" fn cancel(app: *const u8, app_len: usize, request: u64, no
+             || state
+                 .calls
+                 .get(&request)
+-                .is_some_and(|(owner, _)| *owner == app);
++                .is_some_and(|asked| asked.as_ref().is_some_and(|(owner, _)| *owner == app));
+         if !stopped && !state.live.has(request) {
              state.broker.cancel_as(&view_address(&app), request);
              state.calls.remove(&request);
              state.beside.remove(&request);
 +            state.page_calls.remove(&request);
              state.broker.forget_shown(request);
          }
-         state.settle(now, Outcome::default())
-@@ -1004,6 +1124,12 @@ fn request(
+         if own {
+@@ -1226,6 +1346,12 @@ fn request(
          });
      }
      with(|state| {
@@ -736,7 +733,7 @@ index 1812e5f..41e295c 100644
          let with_bytes = beside.is_some();
          let body = match state.plugins.get(&app) {
              None => Err(format!("{app} has no client plugin here")),
-@@ -1027,7 +1153,7 @@ fn request(
+@@ -1260,7 +1386,7 @@ fn request(
                  if shown {
                      state.broker.show_others_for(request);
                  }
@@ -745,7 +742,7 @@ index 1812e5f..41e295c 100644
                  if with_bytes {
                      state.beside.insert(request);
                  }
-@@ -1043,6 +1169,249 @@ fn request(
+@@ -1276,6 +1402,254 @@ fn request(
      })
  }
  
@@ -881,6 +878,9 @@ index 1812e5f..41e295c 100644
 +        let request = state
 +            .broker
 +            .request_as(&format!("{app}/peer/view"), &app, &method, body);
++        // (No press of the person is behind a background callback: its
++        // chain only reads. Before anything is carried, as in `request`.)
++        state.broker.only_reads_for(request, OnlyReads::Dock);
 +        state.calls.insert(request, Some((app, method)));
 +        state.packed.insert(request);
 +        state.settle(
@@ -929,6 +929,8 @@ index 1812e5f..41e295c 100644
 +        let request = state
 +            .broker
 +            .request_as(&view_address(&app), &app, method, body);
++        // (Nor behind the word that a shared table changed.)
++        state.broker.only_reads_for(request, OnlyReads::Dock);
 +        state.calls.insert(request, None);
 +        state.settle(
 +            now,
@@ -995,7 +997,7 @@ index 1812e5f..41e295c 100644
  #[no_mangle]
  pub unsafe extern "C" fn host_reply(
      id: u64,
-@@ -1074,6 +1443,10 @@ pub unsafe extern "C" fn host_reply(
+@@ -1307,6 +1681,10 @@ pub unsafe extern "C" fn host_reply(
                  },
              );
          }
@@ -1003,9 +1005,33 @@ index 1812e5f..41e295c 100644
 +            // (A call to the plugin's own service is answered by `service_reply`, packed.)
 +            return state.settle(now, Outcome::default());
 +        }
-         if method != psibase_client_plugin::envelope::NEXT || asked == SUBMIT {
+         if method != psibase_client_plugin::envelope::NEXT || asked == SUBMIT || asked == SHOW {
              state.host_calls.remove(&id);
          }
+diff --git a/rust/psibase_broker/tests/live-plugin/src/lib.rs b/rust/psibase_broker/tests/live-plugin/src/lib.rs
+index 383e94b..e6af313 100644
+--- a/rust/psibase_broker/tests/live-plugin/src/lib.rs
++++ b/rust/psibase_broker/tests/live-plugin/src/lib.rs
+@@ -200,6 +200,9 @@ interface! {
+         /// only by name, with a body of no bytes, and says `answered`, or
+         /// the words it is refused in.
+         fn tries(call: String) -> String;
++        /// `tries`, as a background callback: a method by a name only the
++        /// host enters, with no press of the person behind it.
++        fn peer_pending(call: String) -> Vec<String>;
+         /// Makes each of the six calls of the person's own files, with
+         /// arguments a host can read, and says of each, in the order
+         /// `pick_files`, `file_info`, `read_file`, `save_file`,
+@@ -545,6 +548,9 @@ impl ApiHandler for Board {
+     async fn tries(&self, call: String) -> Result<String> {
+         Ok(tried(&call).await)
+     }
++    async fn peer_pending(&self, call: String) -> Result<Vec<String>> {
++        Ok(vec![tried(&call).await])
++    }
+     async fn files(&self) -> Result<Vec<String>> {
+         let options = host::PickOptions {
+             files: true,
 diff --git a/rust/psibase_client_plugin/src/live.rs b/rust/psibase_client_plugin/src/live.rs
 index be29191..9177c25 100644
 --- a/rust/psibase_client_plugin/src/live.rs

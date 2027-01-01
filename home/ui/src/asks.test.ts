@@ -18,7 +18,7 @@ describe("a visitor's Home asks nothing of other apps", () => {
         expect(throughHome("alice", "appstore", "/graphql")).toBe("/proxy/appstore/graphql");
         for (const nobody of VISITORS) {
             expect(mayAskApps(nobody), String(nobody)).toBe(false);
-            for (const [app, path] of [["appstore", "/graphql"], ["appstore", "/listing/tokens/icon"], ["branding", "/graphql"], ["ipfs", "/@home/downloads/downloads.pjson"], ["tokens", "/"]])
+            for (const [app, path] of [["appstore", "/graphql"], ["appstore", "/listing/tokens/icon"], ["branding", "/pql"], ["ipfs", "/@home/downloads/downloads.pjson"], ["tokens", "/"]])
                 expect(throughHome(nobody, app, path), `${String(nobody)} ${app}${path}`).toBeUndefined();
         }
     });
@@ -101,7 +101,7 @@ describe("which apps' plugins the dock's own questions may go to (`dockMayAsk`, 
 
 it("limits unsigned branding reads to the network profile and raw content ids", () => {
     const id = "bafkrei" + "a".repeat(52);
-    expect(publicBrand()).toBe("/proxy/branding/graphql");
+    expect(publicBrand()).toBe("/proxy/branding/pql");
     expect(publicBrand(id)).toBe("/proxy/ipfs/ipfs/" + id);
     for (const wrong of ["", "/", id + "a", "../accounts", id + "?x", "B" + id.slice(1)]) expect(publicBrand(wrong)).toBeUndefined();
 });

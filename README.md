@@ -136,7 +136,8 @@ target folders are `out/target/<commit>/` and the CMake build directory is
 - `psinoder`, the node program: it runs a chain and serves it.
 - `psibase`, the command-line tool: it boots a chain and installs packages on it.
 - `psicl`, the terminal client: a person's sign-in, keys and apps against a running chain.
-  For psinet set `PSICL_FUEL_APP=fuel` to select the active billing app.
+  It asks the chain which app bills (Transact's `billingService`), so on psinet it is `fuel`
+  with no setting.
 - `psinoder-create-snapshot` and `psinoder-load-snapshot`, the two image programs, of the
   node's own package: one writes the newest signed state of a stopped node's database to a
   file, the other makes a database from such a file.
@@ -455,7 +456,8 @@ after a refusal `run-lines.sh` finds no file to run.
 
 ## The billing service as the account `fuel`
 
-psibase's billing service is the account `vserver` (its package VirtualServer). psinet's is
+psibase's billing service was the account `vserver` (its package VirtualServer), which left
+psibase's tree on 1 Jan 2027: a chain of the base names no billing service. psinet's is
 the account `fuel`: the same service, copied into `fuel/` with the account's name turned (the
 service macro, the three address helpers, the names of the events' tables). `fuel/FROM.md`
 names the commit it was copied from and lists every change, a line each. Its client plugin
@@ -463,20 +465,19 @@ names the commit it was copied from and lists every change, a line each. Its cli
 its site's settings and its page with the page's tests are brought across from the source the
 same way: `fuel/ui` holds 50 of the 52 files of the source's page. The page is compiled and is
 in the package (see "The pages", below). Two files of the page (a walk that takes a chain and a
-browser, and a paper of a run), the source's older plugin and the service's tests stand in
+browser, and a paper of a run), the source's older plugin and the service's tests stood in
 psibase (`packages/system/VirtualServer`: `ui/e2e/page.mjs`, `ui/DEMO.md`, `plugin`,
-`service/src/tests`) and are not here yet. `fuel/FROM.md` says what bringing each across
-takes. Nothing of `fuel/` follows the pin by itself.
+`service/src/tests`; the last commit that holds them is `ec444a025a`) and are not here yet.
+`fuel/FROM.md` says what bringing each across takes.
 
 It is billed through Transact's two calls, as any billing service is: Transact reads who
 bills from one row (`transact.getBillingService`), calls that account's `startTransaction`
 before the first authority check and its `endTransaction` after the last action, and tells it
 there what the transaction used.
 
-The `Fuel` package installs after `VirtualServer`. Both services remain present,
-and Fuel's postinstall action selects `@fuel` in Transact. The generated set
-uses the base App Store's default apps in the same order, replacing `vserver`
-with `fuel`. A postboot action removes the duplicate `vserver` listing.
+`Fuel` is the one billing service of the set: its postinstall action selects
+`@fuel` in Transact. The generated set uses the base App Store's default apps
+in the same order, with `fuel` after them.
 Playground verifies the selected billing account, its token and fee receiver,
 the default app list and the version of the active Fuel listing.
 
@@ -564,8 +565,9 @@ says that one sends as `signupsvc`; read there, not tried.)
 ### `fuel`'s client plugin, and the terminal
 
 `fuel/client-plugin/` is the module a client loads from
-`https://fuel.<network>/client/client-plugin.wasm`. It is a copy of psibase's own billing
-plugin (`packages/system/VirtualServer/client-plugin` at the pin), with the account's name
+`https://fuel.<network>/client/client-plugin.wasm`. It is a copy of what was psibase's own
+billing plugin (`packages/system/VirtualServer/client-plugin`, last in psibase at commit
+`ec444a025a`: its billing app left its tree on 1 Jan 2027), with the account's name
 turned from `vserver` to `fuel` and nothing else of the source changed: `fuel/FROM.md` lists
 every file and every line that differs. So it has that plugin's calls: the user's fuel, the
 statement kept on the device, the prices, the disk, the live queries, the auto-fill setting
@@ -602,9 +604,10 @@ none.
 
 **Automatic refill in a terminal.** At the current pin the Tokens plugin
 checks the billing service selected by Transact before accepting `refuel`
-or `first_fuel`. The terminal client still defaults to `vserver`. Use
-`PSICL_FUEL_APP=fuel` to select Fuel for a psinet session. Setting the
-variable to an empty string disables automatic top-up. The live package
+or `first_fuel`, and the terminal client asks the chain the same thing
+(one read of Transact's `billingService`, `rust/psicl/src/driver.rs` of
+the pin, "WHO BILLS ON THIS NETWORK"): it has no setting for the app and
+no default name. Read in the pin's source, not run here. The live package
 checks verify the plugin bytes, billing configuration and sign-up grant.
 A signed client refill needs a separate end-to-end test.
 

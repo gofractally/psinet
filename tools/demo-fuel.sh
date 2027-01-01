@@ -17,6 +17,10 @@
 # The chain is left running at the end. This script removes nothing.
 #
 # STAGE A: THE BILLING SERVICE CHANGES FROM vserver TO fuel.
+#   It starts from a chain psibase's own billing service bills. psibase's
+#   tree has held none since 1 Jan 2027, so only an image of a pin from
+#   before that day makes one; on a chain of a later pin the stage does
+#   not hold at its first step, and says so.
 #   1. Who bills: the answer of transact.getBillingService. It is vserver.
 #   2. One transaction is sent and its record kept (`--trace json` of the
 #      `psibase` tool). The stage's check is run on it and MUST REFUSE it:
@@ -111,9 +115,10 @@
 #      On a chain booted from the base's folder WITHOUT the package the
 #      answer is vserver and the stage does not hold: run it there once to
 #      see the check fail.
-#   2. The code rows of fuel and of vserver, as setcode tells them: both
-#      are installed, both flagged; the set's own billing service is still
-#      there, and Transact does not call it.
+#   2. The code rows of fuel and of vserver, as setcode tells them: fuel's
+#      is flagged. A set of a pin from before 1 Jan 2027 holds psibase's
+#      own billing service too, flagged, and Transact does not call it; a
+#      later set holds none, and the row says "no code".
 #   3. One transaction, and stage A's check on its record.
 #   4. The account psi: it is there, on the auth service auth-delg, owned
 #      by root, with no code. (This does not tell psinet's set from the

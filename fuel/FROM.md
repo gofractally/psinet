@@ -10,6 +10,22 @@ site's settings" and "The page's source", below, tell the others the same
 way; "What stands in the source and is not here yet" says where the rest
 is and what bringing it across takes.
 
+PSIBASE HOLDS THE SOURCE NO LONGER. Its billing app left its tree on 1 Jan
+2027 (the merge `5f8b65d269`); the last commit that holds
+`packages/system/VirtualServer` is
+`ec444a025ad2cbe4fb9c604d5e065b4a14fa9457`, that merge's first parent. So
+from the pin of that day on, "the source" below is psibase AT THAT COMMIT
+and not at the pin, and a command below that reads
+`psibase/packages/system/VirtualServer/...` reads a copy of it taken from
+psibase's history, from the top of psinet:
+
+    mkdir <an empty folder>
+    git -C psibase archive ec444a025a packages/system/VirtualServer \
+        rust/psibase/src/services/virtual_server.rs | tar -x -C <that folder>
+
+with `<that folder>/` where the command says `psibase/`. `fuel/` is now
+the one place this service is kept and changed.
+
 - **Copied from:** `packages/system/VirtualServer/service/src` of psibase
   at commit `c255d855f15b2c345da4afbfe7f49a38ade9e2f8` (psinet's pin when
   the copy was made, 28 Dec 2026).
@@ -40,7 +56,45 @@ is and what bringing it across takes.
   `packages/system/VirtualServer` does not differ in any file, and the
   library's billing records (`rust/psibase/src/services/virtual_server.rs`)
   do not differ either. So nothing was brought across for that move.
-- **The pin now:** `0f5315366fc7b22b6aaced275c73e9e60f050105` (1 Jan
+- **The pin now:** `7a689e2a4130aceeccf7840d09f354aae29df476` (1 Jan
+  2027, morning): psibase WITHOUT its billing app. No package, no build
+  file and no list of that tree names `VirtualServer`; the store's default
+  apps are `tokens`, `ipfs`, `appstore`, `profiles` (they ended with
+  `vserver`), and a chain of the base alone names no billing service.
+  Between `0f5315366f` and the last commit that holds the source
+  (`ec444a025a`) `packages/system/VirtualServer` does not differ in any
+  file and the library's billing records do not differ either (`git -C
+  psibase diff --stat 0f5315366f ec444a025a --
+  packages/system/VirtualServer
+  rust/psibase/src/services/virtual_server.rs` prints nothing). So nothing
+  was brought across, and every copy told below is the source as it last
+  stood. What the move changed here:
+  - the library's file of the billing account
+    (`rust/psibase/src/services/virtual_server.rs`) stays, with `Wrapper`,
+    `Fuel`, the kinds, `res_sub_tag` and `Billed`; it lost its three
+    address helpers (`fuel_address`, `fees_address`,
+    `commission_address`: fuel never took them, its own are in
+    `service/src/fuel.rs`) and its schema test, and six of its comments
+    were written again (they named the helpers or the app's folder). The two lines of psinet that name the
+    module (`interface/src/lib.rs`, its last `pub use`, and the invite
+    query service's `virtual_server::Wrapper::call_to`) compile as they
+    stood;
+  - of the crates the copies link, `rust/psibase` changed in five files
+    (`services/accounts.rs`, `services/transact.rs`, the file above, two
+    tests), `rust/psibase_client_plugin` in two (the terminal's list of
+    apps is without `vserver`), `rust/psibase_service` in one (a
+    comment); `rust/psibase_macros`, `rust/cargo-psibase`,
+    `rust/psibase_plugin` and `external` do not differ;
+  - `service/Cargo.toml` names the package `VirtualServer` no longer:
+    there is none to install before this one, and `Fuel` is the one
+    package of the set whose postinstall names a billing service;
+  - psibase's own locks for the plugin and the view went with the app.
+    The two locks here are the bytes they were, and `tools/package.sh`
+    holds each within the locks psibase still has ("Its lock", below);
+  - `tools/set-folder.py` adds `fuel` to the store's default apps and
+    takes no `vserver` out (there is none), and `network.toml` names
+    `fuel/` as the billing part.
+- **The pin of 1 Jan, early:** `0f5315366fc7b22b6aaced275c73e9e60f050105` (1 Jan
   2027): psibase with its http service mended (a service's query schema
   is read by the node's own request and a failed read is not kept) and
   with a hash as a type that has its own text form. Between `3f0691345a`
@@ -151,8 +205,8 @@ is and what bringing it across takes.
 - **Not copied with the service:** `src/tests` (the service's tests) and
   `service/cpp`. The package's other folders are told below.
 
-To compare the copy with its source, from the top of psinet, with
-`psibase/` at the pin:
+To compare the copy with its source, from the top of psinet, with the
+source taken from psibase's history as the top of this file says:
 
     diff -r psibase/packages/system/VirtualServer/service/src fuel/service/src
 
@@ -160,7 +214,7 @@ It prints the changes listed below and `Only in ...: tests`, nothing else.
 
 ## Every change in the sources
 
-Line numbers are the source's (psibase's file at the pin).
+Line numbers are the source's (psibase's file at `ec444a025a`).
 
 | file | lines | change |
 |---|---|---|
@@ -211,8 +265,10 @@ writes is fuel's to say.
 - **Copied from:** lines 811 to 1546 of
   `rust/psibase/src/services/virtual_server.rs` of psibase at the pin
   `3f0691345a70c0dfea9d2e252b7057494af45a6a` (the file is the same bytes
-  at the pin now, `0f5315366f`). To compare, from the top of
-  psinet, with `psibase/` at that pin:
+  at `0f5315366f` and at `ec444a025a`; at the pin now it is shorter, and
+  of these lines one comment differs, the one above the billing event's
+  bytes, which there says the client plugin "is not of this tree"). To
+  compare, from the top of psinet, with `psibase/` at that pin:
 
       diff <(sed -n '811,1546p' psibase/rust/psibase/src/services/virtual_server.rs) \
           <(sed -n '14,$p' fuel/interface/src/lib.rs)
@@ -238,7 +294,8 @@ writes is fuel's to say.
   `psibase::services::virtual_server`, and it is the only line of this
   folder's code that names that module.
 - **Not taken, as before:** that module's `SERVICE`, its `Wrapper`, and
-  its three address helpers. `SERVICE` inside the service and
+  its three address helpers (which the library itself dropped on 1 Jan
+  2027). `SERVICE` inside the service and
   `crate::Wrapper::SERVICE` are the macro's, and follow the name in
   `lib.rs`.
 - **Its tests:** four, for this machine's own target, in a copy that has
@@ -268,7 +325,9 @@ writes is fuel's to say.
 ## The lock
 
 `Cargo.lock` was made from psibase's own lock for the source service,
-`psibase/packages/system/Cargo.lock` at the pin: that file was put beside
+`psibase/packages/system/Cargo.lock`, while psibase held the service (at
+the pin now that lock is without the billing app's own crates, and this
+one still holds within it: 381 of 381): that file was put beside
 this workspace and cargo, with the network off (`cargo --offline
 metadata`), left in it what this one crate needs. It holds 381 crates from
 the registry, each with the name, version and checksum that lock gives it,
@@ -314,7 +373,7 @@ copied, and `Only in` the copy for `src/setup.rs` and `tests/top_up.rs`.
 
 ### Every change in the copied files
 
-Line numbers are the source's (psibase's file) at the pin now, `0f5315366f` (the same numbers as at `3f0691345a`, at `2e8418d0f8` and at `63bfd99c43`: the folder does not differ from the first two, and from the third in one line that was changed in place).
+Line numbers are the source's (psibase's file) at `ec444a025a` (the same numbers as at `0f5315366f`, at `3f0691345a`, at `2e8418d0f8` and at `63bfd99c43`: the folder does not differ from the first three, and from the fourth in one line that was changed in place).
 
 | file | lines | change | why |
 |---|---|---|---|
@@ -394,28 +453,41 @@ a chain Transact says `fuel` bills, `fuel` is the app it answers. READ,
 not run: no chain was run with this plugin's refill, and no browser
 opened it.
 
-The terminal client does as it did (`rust/psicl` differs between the two
-pins, and not in this): it asks `top_up` of the app `PSICL_FUEL_APP`
-names, which is `vserver` where the variable is not set and nobody where
-it is empty (`rust/psicl/src/driver.rs` of the pin, 2515-2522); it does
-not ask the chain. The browser's side does: there the broker asks its
-host who bills (`rust/psibase_broker/src/broker.rs` of the pin, 302-311,
-`who_bills`).
+The terminal client asked `top_up` of the app `PSICL_FUEL_APP` named at
+that pin, `vserver` where the variable was not set. AT THE PIN NOW IT HAS
+NO SUCH SETTING (and had none at `0f5315366f`): it asks the chain who
+bills, one read of Transact's `billingService`, and tells the broker the
+answer (`rust/psicl/src/driver.rs` of the pin, "WHO BILLS ON THIS
+NETWORK" and `Msg::WhoBills`), as the browser's host does
+(`rust/psibase_broker/src/broker.rs`, `who_bills`). Read, not run.
 Neither is psinet's to change.
 
 ### Its lock
 
 `Cargo.lock` was made from the source plugin's own lock
-(`psibase/packages/system/VirtualServer/client-plugin/Cargo.lock` at the
-pin), put beside this crate, with cargo off the network (`cargo --offline
-metadata`). It is that lock with one entry changed: the crate's own, which
-is `fuel-client-plugin` 0.1.0 where the source's is `vserver-client-plugin`
-0.29.0, with the same dependencies. 15 crates from the registry, each with
-the name, version and checksum the source's lock gives it, and 8 by path
-(this crate and seven of psibase's). To check, from the top of psinet:
+(`psibase/packages/system/VirtualServer/client-plugin/Cargo.lock`, while
+psibase held it), put beside this crate, with cargo off the network
+(`cargo --offline metadata`). It is that lock with one entry changed: the
+crate's own, which is `fuel-client-plugin` 0.1.0 where the source's is
+`vserver-client-plugin` 0.29.0, with the same dependencies. 15 crates from
+the registry, each with the name, version and checksum the source's lock
+gives it, and 8 by path (this crate and seven of psibase's). To check
+against the source, from the top of psinet (the source from psibase's
+history, as the top of this file says):
 
     sh tools/check-lock.sh fuel/client-plugin/Cargo.lock \
         psibase/packages/system/VirtualServer/client-plugin/Cargo.lock
+
+AT THE PIN NOW psibase has no lock of a package's client plugin or view:
+the only ones were this app's. The two locks here were NOT made again
+(made again from the locks of psibase's services they would name older
+crates: `serde` 1.0.228 for 1.0.229, `syn` 2 for 3, and so on). They are
+the bytes they were, and `tools/package.sh` holds each, when it builds the
+module, within every lock psibase still has for code of this kind: the two
+locks of its services, `rust/Cargo.lock`, a package's own plugin or view
+lock where there is one, and the locks of the plugins and views its own
+tests build (`rust/*/tests/*/Cargo.lock`). Every outside crate of both is
+in one of those (15 of 15, 44 of 44).
 
 ### Its tests
 
@@ -659,12 +731,15 @@ bytes `vserver` are in none of them.
 
 ## What stands in the source and is not here yet
 
-Each is in `packages/system/VirtualServer` of psibase at the pin.
+Each is in `packages/system/VirtualServer` of psibase at `ec444a025a`, and
+since 1 Jan 2027 in no tree psibase keeps: what is not brought across is
+kept by its history alone. The service's tests (the last row) and the
+page's walk (the first) are the two that test what runs here.
 
 | the source's | what it is | what bringing it across takes |
 |---|---|---|
 | 2 files of `ui/`: `e2e/page.mjs`, `DEMO.md` | "The page's source", above, names them | a chain and a browser for `e2e/page.mjs`, and its seven lines turned; `DEMO.md` is a copy |
-| `plugin/` (8 files) | the older plugin, a component (`virtual-server:plugin`), built by `cargo component` in psibase's workspace of system packages and named in the source package's `plugins` line | its crate as a member of this workspace (it links the service's crate), bound against three interface files by their paths in psibase (Host's types and accounts, the wallet's older plugin); the workspace's lock made again with its crates; `plugins` and the dependency `Host` in `service/Cargo.toml`, for which the pin's `cargo-psibase package` runs `cargo component`; and a build of it that keeps the builder's folders out of the component, which `tools/package.sh` asks of every module it packs (the one in psibase's own package of the pin, as psinet takes it, holds 13 paths under its builder's home folder). Its callers at the pin (the older plugins of Config and Explorer) ask for it by the source's name, `virtual-server:plugin`; turned to `fuel`'s, nothing asks for it. None of this was tried |
+| `plugin/` (8 files) | the older plugin, a component (`virtual-server:plugin`), built by `cargo component` in psibase's workspace of system packages and named in the source package's `plugins` line | its crate as a member of this workspace (it links the service's crate), bound against three interface files by their paths in psibase (Host's types and accounts, the wallet's older plugin); the workspace's lock made again with its crates; `plugins` and the dependency `Host` in `service/Cargo.toml`, for which the pin's `cargo-psibase package` runs `cargo component`; and a build of it that keeps the builder's folders out of the component, which `tools/package.sh` asks of every module it packs (the one in psibase's own package of the pin, as psinet takes it, holds 13 paths under its builder's home folder). Its callers at that commit (the older plugins of Config and Explorer) ask for it by the source's name, `virtual-server:plugin`; turned to `fuel`'s, nothing asks for it. None of this was tried |
 | `client-plugin/README.md`, `INTERFACE.md`, `DECISIONS-FOR-REVIEW.md` | the source's own papers | a copy; they speak of psibase's surroundings (its other packages by path, its issues) |
 | `service/src/tests` (28 files), `test-storage/` (4 files), `service/cpp` (3 files) | the service's tests with their test service, and its C++ header | psibase's chain tester in psinet's builds; the tests name psibase's package crates |
 
@@ -677,19 +752,23 @@ copy of the pin beside it under the name `psibase`; its top says how.
 
 ## When the pin moves
 
-The copy does not follow. Compare the source at the new pin with the
-source at the commit above (`git -C psibase diff <that commit> <new pin> --
-packages/system/VirtualServer/service/src`), bring the changes over, make
-the lock again from the new pin's lock, and write the new commit here.
-The client plugin is a copy too: compare its source at the new pin with
-its source at the commit named under "The client plugin" (the same command,
-with `packages/system/VirtualServer/client-plugin`), bring the changes
-over, make its lock again from the new pin's, and run its tests. So are
-the terminal view, the listing, the site's settings and the page's source
-(`cli-view`, `listing`, `site-settings`, `ui`): the same command with each
-folder's name. The page is compiled in a tree of the pin: make the page
-tree of the new pin (`tools/page-tree.sh`), from a tree and a folder that
-are the new pin's, and run the page's tests there.
+There is no source to follow any more: psibase's tree holds none, and
+what is here is changed here. What a move of the pin still asks:
+- the crates the copies link (`rust/psibase`, `rust/psibase_client_plugin`,
+  `rust/psibase_service`, `rust/psibase_macros`) may have changed: build
+  the service, the plugin and the view on the new pin and run their tests;
+- the library's file of the billing account
+  (`rust/psibase/src/services/virtual_server.rs`) is psibase's to change or
+  drop: `interface/src/lib.rs` takes `Fuel` and `KIND_FUEL` from it, and
+  the invite query service takes its `Wrapper`. If it goes, those two
+  come here;
+- the locks: the service's within `packages/system/Cargo.lock` of the new
+  pin (`tools/accounts.sh` refuses otherwise), the plugin's and the view's
+  within the locks `tools/package.sh` names. Where one no longer holds,
+  make it again from the new pin's locks and say so here;
+- the page is compiled in a tree of the pin: make the page tree of the new
+  pin (`tools/page-tree.sh`), from a tree and a folder that are the new
+  pin's, and run the page's tests there.
 
 ## Psinet proof memory
 

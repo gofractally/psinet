@@ -33,8 +33,10 @@
 # pin's `cargo-psibase module`, the command psibase has for a module that
 # is not a service. Every outside crate of its lock must be one a lock of
 # psibase's own names at the pin (tools/check-lock.sh: the two locks of
-# psibase's services, and the lock of each client plugin there that has
-# one). The module is put where the service crate's `data` line takes the
+# psibase's services, the lock of its own tools, rust/Cargo.lock, and the
+# lock of each module of psibase's that has one of its own: a package's
+# client plugin or view, and the plugins and views psibase's tests build,
+# rust/*/tests/*). The module is put where the service crate's `data` line takes the
 # site from, client-plugin/dist/client/client-plugin.wasm OF THE COPY, in a
 # folder made new each run (one an earlier run left is moved aside), and
 # cargo-psibase packs it, compressed, as the account's site. THE PACKAGE IS
@@ -229,8 +231,8 @@ module_of() { # <folder> <what it is>: builds it; $built_module is the file
     crate_dir=$project/$part
     [ -f "$crate_dir/Cargo.lock" ] ||
         refuse "$source/$part holds no Cargo.lock: its outside crates are held by one"
-    set -- "$src/packages/system/Cargo.lock" "$src/packages/user/Cargo.lock"
-    for one in "$src"/packages/*/*/"$part"/Cargo.lock; do
+    set -- "$src/packages/system/Cargo.lock" "$src/packages/user/Cargo.lock" "$src/rust/Cargo.lock"
+    for one in "$src"/packages/*/*/"$part"/Cargo.lock "$src"/rust/*/tests/*/Cargo.lock; do
         [ ! -f "$one" ] || set -- "$@" "$one"
     done
     sh "$here/check-lock.sh" "$crate_dir/Cargo.lock" "$@" ||

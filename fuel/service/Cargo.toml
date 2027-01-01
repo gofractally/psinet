@@ -1,6 +1,7 @@
-# The service of the account `fuel`: psibase's billing service
-# (packages/system/VirtualServer/service at psinet's pin), copied, with the
-# account's name turned. FROM.md, one folder up, lists every change.
+# The service of the account `fuel`: what was psibase's billing service
+# (psibase@ec444a025a:packages/system/VirtualServer/service, the last
+# commit of psibase that holds it), copied, with the account's name turned.
+# FROM.md, one folder up, lists every change.
 [package]
 name = "fuel"
 description = "The billing service of psinet: resource monitoring and metering, as the account fuel"
@@ -41,12 +42,10 @@ publish = false
 #                sent as `fuel`, with the listing's own folder
 #                (`/site/listing`) and the words of ../listing/profile.json
 #                (its `name`, its `summary` as the line, its `category`).
-#                psibase's billing app is listed by the store's package
-#                instead (the store's package needs VirtualServer, so
-#                VirtualServer cannot need the store); nothing needs
-#                Fuel, so Fuel names AppStore and lists itself, as
-#                psibase's own apps do (packages/user/AppStore/STORE.md
-#                of the pin, "A package that lists itself").
+#                Nothing needs Fuel, so Fuel names AppStore and lists
+#                itself, as psibase's own apps do
+#                (packages/user/AppStore/STORE.md of the pin, "A package
+#                that lists itself").
 #   postboot     The same listing action again. `psibase install` names a
 #                package's site before its postinstall, so there the
 #                postinstall lists; a boot stores every site after every
@@ -73,15 +72,10 @@ postboot = [
     { sender = "fuel", service = "appstore", method = "listIfReady", data = { folder = "/site/listing", name = "Fuel", line = "Check your fuel balance, add fuel and track network costs.", category = "network" } },
 ]
 
-# The source package's own list (packages/system/VirtualServer/Cargo.toml),
-# without Host (it is there for the source's `plugins` line), and with two
-# more: AppStore (the last line, for the listing) and VirtualServer. A
-# set that holds psibase's billing service
-# installs it BEFORE this package, because a package comes after what it
-# depends on. Both packages' postinstall name a billing service, and the
-# one named last is the one that bills: with this line that is `fuel`, in
-# every boot. (It also means this package is not installed without the
-# other.)
+# The source package's own list (its Cargo.toml, one folder above the
+# service's), without Host (it is there for the source's `plugins` line),
+# and with one more: AppStore (the last line, for the listing). This is
+# the one package of the set whose postinstall names a billing service.
 [package.metadata.psibase.dependencies]
 Accounts = "0.29.0"
 Tokens = "0.29.0"
@@ -95,7 +89,6 @@ HttpServer = "0.29.0"
 # (`site-store` above). A package that keeps a site there depends on Ipfs.
 Ipfs = "0.29.0"
 Events = "0.29.0"
-VirtualServer = "0.29.0"
 # The store: the install scripts send appstore.listIfReady, and a script
 # may call only a service of a package named here.
 AppStore = "0.29.0"

@@ -10,7 +10,7 @@
 # node's admin page shows that index when a chain is created, and
 # preselects the set named ProdDefault; `psibase boot ProdDefault
 # --package-source <folder>` boots the same set. psibase's own folder gives
-# a chain that psibase's service bills (the account vserver). This tool
+# a chain that nothing bills (the base has no billing service). This tool
 # makes the folder that gives psinet's chain. In it:
 #
 #   - A COPY OF EVERY PACKAGE THE BASE'S ProdDefault NEEDS: what its
@@ -102,7 +102,7 @@ import zipfile
 SET = "ProdDefault"
 ACCOUNTS_NAMED = ["psi"]
 DESCRIPTION = ("psinet's set: the packages of psibase's ProdDefault, %sthe package Fuel (whose "
-               "account fuel bills in place of vserver), and the account psi.")
+               "account fuel bills), and the account psi.")
 DESCRIPTION_BASE = "psibase's %s besides, "
 DESCRIPTION_SITES = (" In the place of psibase's own package of the same name: psinet's %s.")
 
@@ -474,12 +474,10 @@ def network_archive(meta, store, home, featured=()):
         initial = json.loads(z.read("script/postinstall.json"))
     groups = [a["data"]["apps"] for a in initial
               if a["service"] == "appstore" and a["method"].lower() == "initpreadded"]
-    if len(groups) != 1 or groups[0].count("vserver") != 1 or "fuel" in groups[0]:
-        refuse("the base App Store changed its defaults; review the Resources choice")
-    apps = ["fuel" if a == "vserver" else a for a in groups[0]]
+    if len(groups) != 1 or "fuel" in groups[0]:
+        refuse("the base App Store changed its defaults; review the Fuel choice")
     actions = [
-        dict(sender="appstore", service="appstore", method="setPreAdded", data={"apps": apps}),
-        dict(sender="vserver", service="appstore", method="unlist", data={}),
+        dict(sender="appstore", service="appstore", method="setPreAdded", data={"apps": groups[0] + ["fuel"]}),
     ]
     actions += branding_actions(home)
     actions.append(dict(sender="http", service="http", method="setFrontPage", data={"app": "www"}))

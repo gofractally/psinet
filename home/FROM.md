@@ -100,7 +100,7 @@ network wants its dock to show of its own apps is the network's to hold.
   pin (`sites.patch`, `host.patch`; `supervisor/upstream.trees` names
   the trees); `broker.patch` is the same bytes, because nothing it
   applies to changed.
-- **The pin now:** `0f5315366fc7b22b6aaced275c73e9e60f050105` (1 Jan
+- **The pin of 1 Jan, early:** `0f5315366fc7b22b6aaced275c73e9e60f050105` (1 Jan
   2027): psibase with its http service mended (a service's query schema
   is read by the node's own request, and a failed read is not kept), and
   with a dock that reads an account's auth service through the Accounts
@@ -130,6 +130,58 @@ network wants its dock to show of its own apps is the network's to hold.
   `broker.patch` are the same bytes. The Accounts client plugin changed
   too, and psinet's changes to it were joined to it in the accounts
   repository (`formula.toml`, `[[client]]`, `since`).
+- **The pin now:** `7a689e2a4130aceeccf7840d09f354aae29df476` (1 Jan
+  2027, morning): psibase without its billing app (`fuel/FROM.md`), with
+  a dock that reads the network's brand by a prepared query and account
+  names by numbers, and with "this call only reads" held by the broker
+  and not by the page host. Between `0f5315366f` and it
+  `packages/user/Home` differs in 23 files (`git -C psibase diff --stat
+  0f5315366f 7a689e2a41 -- packages/user/Home`). Four are the pin's bytes
+  here, because psinet had not changed them (`ui/src/own-picture.ts`, its
+  test, `intro-link.test.ts`, `roles-hooks.ts`). Six are new files of the
+  pin (`ui/src/brand-query.ts`, `brand-read.test.ts`, `intro-names.ts`,
+  its test, and the two query texts
+  `queries/accounts/account-names.graphql` and
+  `queries/branding/network-profile.graphql`). Six were joined with no
+  line in conflict (`ui/pql-prepared.vite.ts`, `ui/src/asks.test.ts`,
+  `desk.test.ts`, `hooks-dummy.test.ts`, `hooks.ts`, `prepared.ts`).
+  Seven were joined by hand:
+  - `ui/package.json`: the schemas the build waits for are psinet's
+    (Tokens, Fuel) and the pin's new one (Branding);
+  - `ui/src/asks.ts`: psinet's list of what the dock may ask, with the
+    pin's; and THE VISITOR'S ADDRESS FOR THE BRAND is now
+    `/proxy/branding/pql` (it was `/proxy/branding/graphql`), with its
+    test;
+  - `ui/src/brand.ts`: psinet's dock reads the brand for a visitor too,
+    and drops an answer that a later sign-in or sign-out has overtaken;
+    the pin's dock reads it only for a signed-in person, by the prepared
+    query `networkProfile` posted to Branding's `/pql`. Here both hold:
+    psinet's rule of who is asked and which answer is kept, and the
+    pin's request and reader (`brand-query.ts`), for the visitor as for
+    the person. The pin's new test (`brand-read.test.ts`) was changed in
+    its two visitor cases to say so: a visitor's read is one request to
+    `/proxy/branding/pql`, and only "not known yet" asks nothing;
+  - `ui/src/hooks-dummy.ts`, `hooks-live.ts`, `hooks-live.test.ts`:
+    psinet's hooks and prepared queries beside the pin's new one
+    (`accountNames`); the pin's count of what the dock does with
+    Accounts is, here, two live queries and two calls;
+  - `ui/src/main.ts`: the pin's `introNames` beside psinet's own imports.
+  CommonApi changed in two files (the page library's
+  `messaging/client-plugin.ts` and its frame test) and Supervisor in 56.
+  All three Supervisor patches were made again on this pin
+  (`supervisor/upstream.trees` and `broker.trees` name the trees). The
+  patches met the pin in 19 places of seven files. What that settled:
+  the pin's broker marks a call that may only read, and psinet's two
+  calls that the host used to mark itself (a peer's callback, and the
+  word that shared state changed) are now marked in the broker
+  (`wasm.rs`: `only_reads_for(request, OnlyReads::Dock)`), with a test
+  that fails without the mark (`live-wasm.test.ts`, "a background
+  callback only reads"); a packed call said to only read, or on a channel
+  that shows a stored action, is refused at the host, because the
+  broker's entry for a packed call carries neither mark
+  (`host-packed.test.ts`). The broker patch now changes one file of the
+  pin's tests too (`rust/psibase_broker/tests/live-plugin/src/lib.rs`:
+  the callback that test calls).
 - **Not copied:** nothing of that folder.
 - **psinet's own file here:** this one.
 - **Why here:** psibase gives the base's dock, and a network may put its

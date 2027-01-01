@@ -26,7 +26,7 @@ export const KEY_ROOTS_APP = "key-roots";
 export const HOSTS_APP = "hosts";
 /** The role registry's app: the one whose client plugin the dock asks which accounts an account may act as. */
 export const REGISTRY_APP = "roles";
-/** The accounts app: the one whose client plugin the dock asks for accounts' pictures, and whom an account's signing is done by. */
+/** The accounts app: the one whose client plugin the dock asks for accounts' pictures, whom an account's signing is done by, and what an account given by its number is called. */
 export const ACCOUNTS_APP = "accounts";
 
 /**
@@ -41,9 +41,11 @@ export const ACCOUNTS_APP = "accounts";
  * (the question about a host is put only after the registry is read, and a network whose store does not list Hosts
  * must not thereby answer every such question "not registered"), the key directory (the account's own panel), the
  * role registry (the Roles section), profiles (where an account that is sent to is reached) and accounts (the
- * pictures of accounts, and whom an account's signing is done by: its auth service).
- * OF ACCOUNTS THE DOCK ONLY READS: it asks for pictures by a call (hooks-live.ts `pictures`, `rings`) and opens one
- * live query (`authServices`); it says no press to that plugin, and a live query is never a press (carry.ts `live`).
+ * pictures of accounts; whom an account's signing is done by: its auth service; and what an account given by its
+ * number is called).
+ * OF ACCOUNTS THE DOCK ONLY READS: it asks for pictures by a call (hooks-live.ts `pictures`, `rings`) and opens two
+ * live queries (`authServices`, `accountNames`); it says no press to that plugin, and a live query is never a
+ * press (carry.ts `live`).
  * NO OTHER APP BY ITS NAME: an app the store does not list is not asked, whatever it is called.
  */
 export const dockMayAsk = (app: string, known: { listed: boolean; dock: boolean; onStack: boolean; bills: boolean }): boolean =>
@@ -76,5 +78,5 @@ export const whoOf = (answer: unknown): Who => {
 /** A public network profile or a single raw chunk referenced by it.
  * Only used with credentials omitted. All app and user queries still go through throughHome. */
 export const publicBrand = (cid?: string): string | undefined => cid === undefined
-    ? DOOR + "branding/graphql"
+    ? DOOR + "branding/pql"
     : /^bafkrei[a-z2-7]{52}$/.test(cid) ? DOOR + "ipfs/ipfs/" + cid : undefined;

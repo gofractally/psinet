@@ -19,10 +19,9 @@ use psibase::services::token_types::Quantity;
 use psibase::services::tokens::{self, Address, Kind, Terms, TransferFlags, Wrapper as Tokens};
 use psibase::{AccountNumber, ServiceWrapper};
 
-// THE THREE ADDRESSES BELOW ARE THIS SERVICE'S OWN. The library has them
-// too (`psibase::services::virtual_server`: `fuel_address`, `fees_address`,
-// `commission_address`), with the account `vserver` as the trustee. These
-// are the same kinds and the same tag, held by THIS service's account.
+// THE THREE ADDRESSES BELOW ARE THIS SERVICE'S OWN: the kinds and the tag
+// are the library's (`psibase::services::virtual_server`), and the trustee
+// is THIS service's account.
 
 /// Where an account's fuel is: `fuel.<account>.<KIND_FUEL>`, or its named
 /// reserve `fuel.<account>.<KIND_RESERVE>.<tag>`. Buying fuel, for oneself

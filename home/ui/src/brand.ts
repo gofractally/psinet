@@ -2,7 +2,8 @@
 // way Branding's PROFILE.md says a page reads it, and kept on the device for the first picture of the next load.
 //
 //   1. `branding`'s query says which document is the network's (`networkProfile`: a content id). Asked through
-//      the dock’s own host. A visitor can only read a public profile, with credentials omitted.
+//      the dock’s own host. A visitor can only read a public profile, with credentials omitted. ONE PREPARED
+//      QUERY at the service's `/pql` (brand-query.ts).
 //   2. The document comes from the network's Files by that id, and IS CHECKED: at most 16 KiB, and its SHA-256 is
 //      the one the id names. It is pjson (pjson.ts: psio's decoder).
 //   3. Its `icon` is the id of the logo, fetched and checked the same way (at most 32 KiB; a PNG, JPEG or WebP),
@@ -70,17 +71,22 @@ let generation = 0;
 let confirmed = false;
 const read = async (who: Who): Promise<boolean> => {
     const mine = ++generation;
-    const address = who ? throughHome(who, "branding", "/graphql") : publicBrand();
+    const address = who ? throughHome(who, "branding", "/pql") : publicBrand();
     if (!address || who === undefined) return false;
+    // ONE PREPARED QUERY (brand-query.ts, a part of the page by itself), POSTed as one; the answer is packed bytes,
+    // read to the `{ data, errors }` a GraphQL answer is. Bytes that are no answer are a failure of the reading.
+    const { NETWORK_PROFILE } = await import("./brand-query");
     const reply = await fetch(address, {
         method: "POST", credentials: who ? "same-origin" : "omit", redirect: "error",
         cache: "no-store", signal: AbortSignal.timeout(10000),
-        headers: { "Content-Type": "application/graphql" }, body: "{ networkProfile }",
+        headers: { "Content-Type": "application/x-pql" }, body: NETWORK_PROFILE.request() as BodyInit,
     });
     if (!reply.ok) return false;
-    const answer = (await reply.json()) as { errors?: unknown[]; data?: { networkProfile?: unknown } | null };
-    if (mine !== generation || answer.errors?.length) return false;
-    const id = answer.data?.networkProfile;
+    const answer = NETWORK_PROFILE.read(new Uint8Array(await reply.arrayBuffer()));
+    // (A branding service that refuses, or that has other definitions of the field, says so in an error and gives
+    // no data: nothing is concluded.)
+    if (mine !== generation || answer.errors?.length || !answer.data || !("networkProfile" in answer.data)) return false;
+    const id = answer.data.networkProfile;
     if (id === null) {
         confirmed = true;
         keeper.took(undefined);

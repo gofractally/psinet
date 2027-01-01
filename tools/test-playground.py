@@ -266,7 +266,7 @@ class TestNetwork(unittest.TestCase):
                     z.writestr("site/home/psinet.png", picture)
                     z.writestr("site/home/network-profile.pjson", profile)
             brand(logo)
-            fixture(["tokens", "vserver", "appstore"])
+            fixture(["tokens", "appstore"])
             archive = make("{}", store, home)
             self.assertEqual(archive, make("{}", store, home))
             featured = ["chat", "pside"]
@@ -277,12 +277,11 @@ class TestNetwork(unittest.TestCase):
                 })
             with ZipFile(io.BytesIO(archive)) as z:
                 actions = json.loads(z.read("script/postboot.json"))
-                self.assertEqual(actions[:2], [
+                self.assertEqual(actions[:1], [
                     dict(sender="appstore", service="appstore", method="setPreAdded",
-                         data={"apps": ["tokens", "fuel", "appstore"]}),
-                    dict(sender="vserver", service="appstore", method="unlist", data={}),
+                         data={"apps": ["tokens", "appstore", "fuel"]}),
                 ])
-            self.assertEqual([(a["sender"], a["service"], a["method"]) for a in actions[2:]], [
+            self.assertEqual([(a["sender"], a["service"], a["method"]) for a in actions[1:]], [
                 ("accounts", "accounts", "preapproveAcc"),
                 ("branding", "branding", "setNetworkName"),
                 ("branding", "branding", "setLogo"),
@@ -290,17 +289,17 @@ class TestNetwork(unittest.TestCase):
                 ("branding", "sites", "storeSys"),
                 ("http", "http", "setFrontPage"),
             ])
-            self.assertEqual(actions[2]["data"], {"name": "psinet"})
-            self.assertEqual(actions[3]["data"], actions[2]["data"])
-            self.assertEqual(bytes.fromhex(actions[4]["data"]["content"]), logo)
-            self.assertEqual(bytes.fromhex(actions[5]["data"]["document"]), profile)
-            self.assertEqual(actions[6]["data"], dict(path="/network_logo", contentType="image/png",
+            self.assertEqual(actions[1]["data"], {"name": "psinet"})
+            self.assertEqual(actions[2]["data"], actions[1]["data"])
+            self.assertEqual(bytes.fromhex(actions[3]["data"]["content"]), logo)
+            self.assertEqual(bytes.fromhex(actions[4]["data"]["document"]), profile)
+            self.assertEqual(actions[5]["data"], dict(path="/network_logo", contentType="image/png",
                              contentEncoding=None, content=logo.hex()))
-            self.assertEqual(actions[7]["data"], {"app": "www"})
+            self.assertEqual(actions[6]["data"], {"app": "www"})
             update = runpy.run_path(str(TOOLS/"set-folder.py"))["branding_actions"]
-            self.assertEqual(update(home, initial=False), actions[4:7])
+            self.assertEqual(update(home, initial=False), actions[3:6])
             with_token = update(home, initial=False, psi_token=37)
-            self.assertEqual(with_token[:-1], actions[4:7])
+            self.assertEqual(with_token[:-1], actions[3:6])
             self.assertEqual(with_token[-1]["data"]["token_id"], 37)
             self.assertEqual(with_token[-1]["method"], "setIcon")
             for bad in (b"", b"<html>", logo + bytes(32768)):
@@ -308,7 +307,7 @@ class TestNetwork(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     make("{}", store, home)
             brand(logo)
-            fixture(["tokens", "other"])
+            fixture(["tokens", "fuel"])
             with self.assertRaises(SystemExit):
                 make("{}", store, home)
 
@@ -334,7 +333,7 @@ class TestNetwork(unittest.TestCase):
 
     def test_verify_rejects_other_billing_services(self):
         verify = playground["check_network"]
-        for billing in (None, "vserver"):
+        for billing in (None, "another"):
             with patch.dict(verify.__globals__, query=lambda *_: {"billingService": billing}):
                 with self.assertRaisesRegex(SystemExit, "must name @fuel"):
                     verify("pin", {"Fuel": {}, "Home": {}})

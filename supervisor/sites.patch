@@ -44,13 +44,13 @@ index af27743..715c2c1 100644
          start() {
              if (!started) {
 diff --git a/packages/user/Supervisor/ui/src/host/frame.ts b/packages/user/Supervisor/ui/src/host/frame.ts
-index 578fe17..81275a6 100644
+index 7ca4ee3..b929733 100644
 --- a/packages/user/Supervisor/ui/src/host/frame.ts
 +++ b/packages/user/Supervisor/ui/src/host/frame.ts
-@@ -662,9 +662,18 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
-             // page of the app that the dock carries. Not the dock's own channels to apps' plugins (`dock/<app>`: the
-             // names the dock gives its own and no page's, outside-dock.ts `showsApp`).
-             const isPage = viewed.shell === undefined || (viewed.shell === DOCK_APP && request.channel !== "dock" && !request.channel.startsWith("dock/"));
+@@ -677,6 +677,15 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
+             // names the dock gives its own and no page's, outside-dock.ts `showsApp`), and not one that shows a
+             // stored action.
+             const isPage = viewed.shell === undefined || (viewed.shell === DOCK_APP && request.channel !== "dock" && !request.channel.startsWith("dock/") && ticket == null);
 +            // Only the top-level dock can ask for public site hints, on its own dedicated channel.
 +            // A carried app never supplies this list. No service filters are added for a guest
 +            // unless the dock first established that this host answers anonymous requests.
@@ -62,11 +62,15 @@ index 578fe17..81275a6 100644
 +                : {};
              const page: Page = {
                  key,
--                channel: { app: viewed.app.name, number: viewed.app.number, ...(viewed.shell ? { shell: viewed.shell } : {}), ...(isPage ? { page: true } : {}), send: post },
-+                channel: { app: viewed.app.name, number: viewed.app.number, ...(viewed.shell ? { shell: viewed.shell } : {}), ...(isPage ? { page: true } : {}), ...watches, send: post },
+                 channel: {
+@@ -685,6 +694,7 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
+                     ...(viewed.shell ? { shell: viewed.shell } : {}),
+                     ...(isPage ? { page: true } : {}),
+                     ...(ticket != null ? { ticket } : {}),
++                    ...watches,
+                     send: post,
+                 },
                  sessionApp: app,
-                 origin: event.origin,
-                 window: from,
 diff --git a/packages/user/Supervisor/ui/src/host/host-plugin-updated.test.ts b/packages/user/Supervisor/ui/src/host/host-plugin-updated.test.ts
 index db00822..7235f84 100644
 --- a/packages/user/Supervisor/ui/src/host/host-plugin-updated.test.ts
@@ -175,10 +179,10 @@ index db00822..7235f84 100644
 +    });
 +});
 diff --git a/packages/user/Supervisor/ui/src/host/host.ts b/packages/user/Supervisor/ui/src/host/host.ts
-index c564c1b..1f6197c 100644
+index 346553b..4926d22 100644
 --- a/packages/user/Supervisor/ui/src/host/host.ts
 +++ b/packages/user/Supervisor/ui/src/host/host.ts
-@@ -63,7 +63,7 @@ import { AskBounds, KEY_DIRECTORY, KEY_HELD, firstContactOf, keyAskAnswer, keyAs
+@@ -65,7 +65,7 @@ import { AskBounds, KEY_DIRECTORY, KEY_HELD, firstContactOf, keyAskAnswer, keyAs
  import { type PublishKind, Publications } from "./publications";
  import type { SubscribedStore } from "./subscribed";
  import { startWithRoom } from "./room";
@@ -187,7 +191,7 @@ index c564c1b..1f6197c 100644
  import { type SubmitCall, accountNumber, callOf, packApplied, packVerifiers, transactionIdOf } from "./transaction";
  import { compilePlugin, startPlugin } from "./wasm-module";
  
-@@ -96,6 +96,8 @@ export const keyNeededWords = (account: string) => `Not sent. Use your passkey f
+@@ -98,6 +98,8 @@ export const keyNeededWords = (account: string) => `Not sent. Use your passkey f
   */
  export const notEnteredWords = (said: { app: string; account: string }) => `Not sent. ${said.app} is not signed in as ${said.account} in this browser.`;
  export type Payload =
@@ -196,16 +200,16 @@ index c564c1b..1f6197c 100644
      | { kind: "state"; state: HostState }
      /** `beside`: the result's byte values, as BYTES, for a call that was made with its own beside it. */
      | { kind: "reply"; id: number; ok: true; json: string; beside?: Beside }
-@@ -262,7 +264,7 @@ export type RequestWaiting = {
-  * dock's word for a view) was read (./origin.ts `appOf`). The name is what the app's stores are asked by and what a
-  * sentence says; whether a transaction's record is of this page's app is a compare with the number.
+@@ -279,7 +281,7 @@ export type RequestWaiting = {
+  * entered under that ticket (`ClientHost.call`, `live`), and the broker enters it only with an open ticket of `app`'s
+  * own. Never with `page`: nothing is put over it, and nothing is signed through it.
   */
--export type Channel = { app: string; number: bigint; shell?: string; page?: boolean; send(payload: Payload): void };
-+export type Channel = { app: string; number: bigint; shell?: string; page?: boolean; watchSites?: readonly string[]; allowGuestSites?: boolean; send(payload: Payload): void };
+-export type Channel = { app: string; number: bigint; shell?: string; page?: boolean; ticket?: bigint; send(payload: Payload): void };
++export type Channel = { app: string; number: bigint; shell?: string; page?: boolean; ticket?: bigint; watchSites?: readonly string[]; allowGuestSites?: boolean; send(payload: Payload): void };
  /** Whether `channel` is an APP'S PAGE in the dock: another app's view is shown for its requests. */
  const isDocked = (channel: { shell?: string }) => channel.shell === DOCK_APP;
  
-@@ -977,6 +979,11 @@ export class ClientHost {
+@@ -971,6 +973,11 @@ export class ClientHost {
      /** A page of `channel.app` is there: its plugin is started if it is not, and its file asked for again first if it may be another by now (`fresh`). */
      attach(channel: Channel) {
          this.channels.add(channel);
@@ -217,7 +221,7 @@ index c564c1b..1f6197c 100644
          this.moment(channel.app, true);
          // A new page view has no floor: it takes the node's head from its first answer (floor.ts).
          if (!this.floors.has(channel)) this.floors.set(channel, 0);
-@@ -1032,6 +1039,7 @@ export class ClientHost {
+@@ -1026,6 +1033,7 @@ export class ClientHost {
  
      detach(channel: Channel) {
          this.channels.delete(channel);
@@ -225,7 +229,7 @@ index c564c1b..1f6197c 100644
          this.served.delete(channel);
          this.unstarted.delete(channel);
          this.floors.delete(channel);
-@@ -1291,6 +1299,7 @@ export class ClientHost {
+@@ -1307,6 +1315,7 @@ export class ClientHost {
          this.asks.clear();
          this.lives.clear();
          this.channels.clear();
@@ -233,7 +237,7 @@ index c564c1b..1f6197c 100644
          this.served.clear();
          this.floors.clear();
          this.apart.clear();
-@@ -1626,19 +1635,30 @@ export class ClientHost {
+@@ -1642,19 +1651,30 @@ export class ClientHost {
          this.failedReads.delete(app);
      }
  
@@ -275,7 +279,7 @@ index c564c1b..1f6197c 100644
      }
  
      // ------------------------------------------------- what comes out
-@@ -3235,16 +3255,22 @@ export class ClientHost {
+@@ -3279,16 +3299,22 @@ export class ClientHost {
          sub.pending = pending;
      }
  
@@ -307,7 +311,7 @@ index c564c1b..1f6197c 100644
          return socket;
      }
  
-@@ -3258,7 +3284,15 @@ export class ClientHost {
+@@ -3302,7 +3328,15 @@ export class ClientHost {
      private heard(service: string, block: number | undefined) {
          if (block === undefined) this.heardOf.delete(service);
          else this.heardOf.add(service);
@@ -324,7 +328,7 @@ index c564c1b..1f6197c 100644
      }
  
      private eventSocket(): EventSocket {
-@@ -3300,6 +3334,7 @@ export class ClientHost {
+@@ -3344,6 +3378,7 @@ export class ClientHost {
                      this.head = block;
                      this.headTime = time;
                      this.saw(block);
@@ -332,7 +336,7 @@ index c564c1b..1f6197c 100644
                      // The block moved on for everybody, also for those it held nothing for.
                      for (const [number, sub] of [...this.subs]) {
                          // (Those followed when the head came, each IF IT STILL IS when its turn comes: a plugin that
-@@ -3377,6 +3412,8 @@ export class ClientHost {
+@@ -3421,6 +3456,8 @@ export class ClientHost {
                      this.dropFloors("the chain switched forks", false);
                      for (const file of this.files.values()) file.asOf = 0;
                      this.changed.clear();
@@ -342,35 +346,34 @@ index c564c1b..1f6197c 100644
                  },
                  // A SUBSCRIPTION ENDS AT THE SOCKET, whatever ended it there (events.ts: its app's newer subscription
 diff --git a/packages/user/Supervisor/ui/src/host/remote.ts b/packages/user/Supervisor/ui/src/host/remote.ts
-index 167369c..aee306f 100644
+index e35dd48..df0c43d 100644
 --- a/packages/user/Supervisor/ui/src/host/remote.ts
 +++ b/packages/user/Supervisor/ui/src/host/remote.ts
-@@ -63,7 +63,7 @@ export type ToHost =
-       }
+@@ -65,7 +65,7 @@ export type ToHost =
      /** `shell`: the frame made this channel as the dock's (./shell.ts), the view of `app`. Said by a frame, which read the page's origin. Any other mark, or a member `terminal` (no frame of this tree says one): no channel is made. */
      /** `page`: the channel is a page of `app` that the person has open (host.ts `Channel.page`), by the frame's word. */
--    | { t: "attach"; ch: string; app: string; shell?: string; page?: boolean }
-+    | { t: "attach"; ch: string; app: string; shell?: string; page?: boolean; watchSites?: readonly string[]; allowGuestSites?: boolean }
+     /** `ticket`: the channel is one that shows a stored action of `app` (host.ts `Channel.ticket`), by the frame's word: the ticket's number in digits. Taken only with the dock's mark, only as a ticket's number (./show.ts `ticketOf`) and never beside `page`; said any other way, no channel is made. */
+-    | { t: "attach"; ch: string; app: string; shell?: string; page?: boolean; ticket?: string }
++    | { t: "attach"; ch: string; app: string; shell?: string; page?: boolean; watchSites?: readonly string[]; allowGuestSites?: boolean; ticket?: string }
      | { t: "detach"; ch: string }
      /**
       * `beside`: the call's byte values, as the page gave them (bytes; host.ts `call`).
-@@ -685,6 +685,7 @@ export const serveHost = (
+@@ -692,6 +692,7 @@ export const serveHost = (
                      number: app.number,
                      ...(message.shell !== undefined ? { shell: message.shell } : {}),
                      ...(message.page === true ? { page: true } : {}),
 +                    ...(message.watchSites ? { watchSites: message.watchSites, allowGuestSites: message.allowGuestSites === true } : {}),
+                     ...(ticket !== undefined ? { ticket } : {}),
                      send: (payload) => port.post({ t: "payload", ch, payload }),
                  };
-                 frame.channels.set(ch, channel);
-@@ -876,7 +877,7 @@ export const remoteHost = (
-             const ch = `${++last}`;
-             channels.set(ch, channel);
-             names.set(channel, ch);
--            port.post({ t: "attach", ch, app: channel.app, ...(channel.shell ? { shell: channel.shell } : {}), ...(channel.page ? { page: true } : {}) });
-+            port.post({ t: "attach", ch, app: channel.app, ...(channel.shell ? { shell: channel.shell } : {}), ...(channel.page ? { page: true } : {}), ...(channel.watchSites ? { watchSites: channel.watchSites, allowGuestSites: channel.allowGuestSites === true } : {}) });
+@@ -890,6 +891,7 @@ export const remoteHost = (
+                 app: channel.app,
+                 ...(channel.shell ? { shell: channel.shell } : {}),
+                 ...(channel.page ? { page: true } : {}),
++                ...(channel.watchSites ? { watchSites: channel.watchSites, allowGuestSites: channel.allowGuestSites === true } : {}),
+                 ...(channel.ticket !== undefined ? { ticket: channel.ticket.toString() } : {}),
+             });
          },
-         detach(channel) {
-             const ch = names.get(channel);
 diff --git a/packages/user/Supervisor/ui/src/host/site-changed.ts b/packages/user/Supervisor/ui/src/host/site-changed.ts
 index b94ab87..ae5046a 100644
 --- a/packages/user/Supervisor/ui/src/host/site-changed.ts

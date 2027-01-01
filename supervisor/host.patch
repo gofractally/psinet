@@ -1,5 +1,5 @@
 diff --git a/packages/user/CommonApi/common/packages/common-lib/src/client-plugin.ts b/packages/user/CommonApi/common/packages/common-lib/src/client-plugin.ts
-index 58dded4..cfe2ce7 100644
+index 64f6e75..b298e3d 100644
 --- a/packages/user/CommonApi/common/packages/common-lib/src/client-plugin.ts
 +++ b/packages/user/CommonApi/common/packages/common-lib/src/client-plugin.ts
 @@ -23,9 +23,11 @@
@@ -699,7 +699,7 @@ index 0000000..36b1cc4
 +    };
 +}
 diff --git a/packages/user/Supervisor/ui/src/host-entry.ts b/packages/user/Supervisor/ui/src/host-entry.ts
-index 3c1797b..c66bb3a 100644
+index eef92a0..606dbdc 100644
 --- a/packages/user/Supervisor/ui/src/host-entry.ts
 +++ b/packages/user/Supervisor/ui/src/host-entry.ts
 @@ -84,12 +84,18 @@ const held = async (app: string): Promise<unknown> => {
@@ -800,10 +800,10 @@ index d8937c4..378f916 100644
 +    return (own as number[]).map((place) => new Uint8Array(answers[place] as Uint8Array));
  };
 diff --git a/packages/user/Supervisor/ui/src/host/broker.ts b/packages/user/Supervisor/ui/src/host/broker.ts
-index 484cce0..b7bf4fa 100644
+index aabe6dd..0c86acf 100644
 --- a/packages/user/Supervisor/ui/src/host/broker.ts
 +++ b/packages/user/Supervisor/ui/src/host/broker.ts
-@@ -6,14 +6,17 @@
+@@ -6,15 +6,18 @@
  //
  // One instance is one broker: one user on one network. Another account is
  // another instance (rust/psibase_broker/src/wasm.rs has the whole interface).
@@ -812,38 +812,40 @@ index 484cce0..b7bf4fa 100644
  import type { PluginModule } from "./wasm-module";
  
  /**
-- * Something the host must do for a plugin. `json` is the arguments by name, for every call but `submit` and the
-- * table calls: A TRANSACTION IS HANDED OUT PACKED AND AS NOTHING ELSE (`packed`), and of such a call the members here
-- * are for the host's routing and its words. Nothing is signed by them. A TABLE CALL (`table_get`, `table_scan`,
-- * `table_apply`) IS HANDED OUT PACKED AND AS NOTHING ELSE too, and is answered packed (`Broker.tableReply`).
-+ * Something the host must do for a plugin. `json` is the arguments by name, for every call but three kinds:
-+ * `submit`, the table calls and a call to the plugin's own service. A TRANSACTION IS HANDED OUT PACKED AND AS NOTHING
-+ * ELSE (`packed`), and of such a call the members here are for the host's routing and its words. Nothing is signed by
-+ * them. A TABLE CALL (`table_get`, `table_scan`, `table_apply`) IS HANDED OUT PACKED AND AS NOTHING ELSE too, and is
-+ * answered packed (`Broker.tableReply`). So is a call to the plugin's own service (`query`, `subscribe`, `read`,
+- * Something the host must do for a plugin. `json` is the arguments by name, for every call but `submit`, `show` and
+- * the table calls: A TRANSACTION IS HANDED OUT PACKED AND AS NOTHING ELSE (`packed`), and of such a call the members
+- * here are for the host's routing and its words. Nothing is signed by them. A TABLE CALL (`table_get`, `table_scan`,
+- * `table_apply`) IS HANDED OUT PACKED AND AS NOTHING ELSE too, and is answered packed (`Broker.tableReply`). SO IS A
+- * SHOW OF STORED ACTIONS (`show`), which is answered by where it was taken (`Broker.showTaken`).
++ * Something the host must do for a plugin. `json` is the arguments by name, for every call but four kinds:
++ * `submit`, `show`, the table calls and a call to the plugin's own service. A TRANSACTION IS HANDED OUT PACKED AND AS
++ * NOTHING ELSE (`packed`), and of such a call the members here are for the host's routing and its words. Nothing is
++ * signed by them. A TABLE CALL (`table_get`, `table_scan`, `table_apply`) IS HANDED OUT PACKED AND AS NOTHING ELSE
++ * too, and is answered packed (`Broker.tableReply`). SO IS A SHOW OF STORED ACTIONS (`show`), which is answered by
++ * where it was taken (`Broker.showTaken`). So is a call to the plugin's own service (`query`, `subscribe`, `read`,
 + * `read_at`), answered by `Broker.serviceReply`.
   */
  export type HostCall = {
      id: number;
-@@ -36,7 +39,7 @@ export type HostCall = {
+@@ -37,7 +40,7 @@ export type HostCall = {
       */
      own: boolean;
      method: string;
--    /** The empty text for `submit` and for a table call. */
-+    /** The empty text for `submit`, for a table call and for a call to the plugin's own service. */
+-    /** The empty text for `submit`, for `show` and for a table call. */
++    /** The empty text for `submit`, for `show`, for a table call and for a call to the plugin's own service. */
      json: string;
      /** Nothing is to be answered. */
      notification: boolean;
-@@ -47,6 +50,8 @@ export type HostCall = {
+@@ -48,6 +51,8 @@ export type HostCall = {
       * the words of a `submit_under`, the transaction itself (./transaction.ts `callOf` reads it).
       * A table call: the call's record, in which a key, a row and a cursor are bytes (./table-wire.ts reads it); none
       * where the broker could not hand the call on, which this host then refuses.
 +     * `query`, `subscribe`, `read`, `read_at`: the call's own arguments, which the broker held to their PSSZ form
 +     * (./service-wire.ts `serviceArgs` reads them).
+      * `show`: the broker's `Show` (rust/psibase_broker/src/show.rs): a ticket, an app and one word for each stored
+      * action, and nothing of an action's own bytes (./show.ts `showOf` reads it).
       * None for every other call.
-      */
-     packed?: Uint8Array | null;
-@@ -71,12 +76,35 @@ export type Outside = {
+@@ -74,12 +79,35 @@ export type Outside = {
       * copied out of the broker's memory as they are; `json` holds its marker at its place. Nothing here reads them.
       */
      beside?: Beside | null;
@@ -884,7 +886,7 @@ index 484cce0..b7bf4fa 100644
  
  export type Outcome = {
      /** The call itself could not be made (bad arguments, ...). */
-@@ -96,6 +124,9 @@ type Exports = {
+@@ -99,6 +127,9 @@ type Exports = {
      start(user: number, userLen: number, chain: number, chainLen: number): void;
      add_plugin(app: number, appLen: number, member: number, schema: number, schemaLen: number, now: bigint): bigint;
      listen(app: number, appLen: number): void;
@@ -894,7 +896,7 @@ index 484cce0..b7bf4fa 100644
      /** (A broker built before evidence has neither.) `packed`: one packed `Verifiers`, from `alloc`: the broker's from here on. */
      host_lists_verifiers?(): void;
      set_verifiers?(app: number, appLen: number, packed: number, packedLen: number, now: bigint): bigint;
-@@ -115,6 +146,9 @@ type Exports = {
+@@ -118,6 +149,9 @@ type Exports = {
      /** `call`, for a request made through the dock: another app's view is shown for it (gofractally/psibase#2444). */
      call_shown?(app: number, appLen: number, method: number, methodLen: number, json: number, jsonLen: number, now: bigint): bigint;
      presentation_undecided?(app: number, appLen: number, request: number, requestLen: number, now: bigint): bigint;
@@ -904,7 +906,7 @@ index 484cce0..b7bf4fa 100644
      host_reply(id: bigint, method: number, methodLen: number, json: number, jsonLen: number, now: bigint): bigint;
      /** The result of the transaction of the host call `id`: one packed `Applied`, from `alloc`: the broker's from here on. */
      host_applied(id: bigint, applied: number, appliedLen: number, now: bigint): bigint;
-@@ -132,7 +166,6 @@ export const BROKER_WITHOUT_TABLES = "this supervisor.wasm does not hand a plugi
+@@ -144,7 +178,6 @@ export const BROKER_WITHOUT_TABLES = "this supervisor.wasm does not hand a plugi
  
  export class Broker {
      private encoder = new TextEncoder();
@@ -912,7 +914,7 @@ index 484cce0..b7bf4fa 100644
      private exports: Exports;
      private members: PluginModule[];
  
-@@ -153,7 +186,7 @@ export class Broker {
+@@ -165,7 +198,7 @@ export class Broker {
          const made: { exports?: Exports } = {};
          const exportsOf = () => made.exports!;
          const bytes = (ptr: number, len: number) =>
@@ -921,7 +923,7 @@ index 484cce0..b7bf4fa 100644
          const instance = await WebAssembly.instantiate(module, {
              host: {
                  // Deliver to the module numbered `member`; each envelope it
-@@ -174,6 +207,7 @@ export class Broker {
+@@ -186,6 +219,7 @@ export class Broker {
          });
          const exports = (made.exports = instance.exports as unknown as Exports);
          if (typeof exports.table_reply !== "function") throw new Error(BROKER_WITHOUT_TABLES);
@@ -929,7 +931,7 @@ index 484cce0..b7bf4fa 100644
          const broker = new Broker(exports, members);
          const [u, ul] = broker.put(user);
          const [c, cl] = broker.put(chain);
-@@ -192,23 +226,91 @@ export class Broker {
+@@ -204,23 +238,91 @@ export class Broker {
          const ptr = Number(out >> 32n);
          const len = Number(out & 0xffff_ffffn);
          const memory = new Uint8Array(this.exports.memory.buffer);
@@ -1038,7 +1040,7 @@ index 484cce0..b7bf4fa 100644
      }
  
      /** `app`'s client plugin was started as `module`: it is delivered its login. */
-@@ -225,7 +327,7 @@ export class Broker {
+@@ -237,7 +339,7 @@ export class Broker {
      /** A view of `app` is attached: its plugin's events come out. */
      listen(app: string) {
          const [a, al] = this.put(app);
@@ -2209,7 +2211,7 @@ index c97a757..7b0a32e 100644
 +    expect(page.got.at(-1)?.transfer).toEqual([bytes.buffer]);
 +});
 diff --git a/packages/user/Supervisor/ui/src/host/frame.ts b/packages/user/Supervisor/ui/src/host/frame.ts
-index 81275a6..d133cad 100644
+index b929733..93ebdd8 100644
 --- a/packages/user/Supervisor/ui/src/host/frame.ts
 +++ b/packages/user/Supervisor/ui/src/host/frame.ts
 @@ -49,7 +49,6 @@ import {
@@ -2220,7 +2222,15 @@ index 81275a6..d133cad 100644
  import { siblingUrl } from "@psibase/common-lib/rpc";
  
  import { noteAsked } from "../asked-list";
-@@ -76,7 +75,7 @@ import { type SessionRead, readSession } from "./session-reader";
+@@ -70,6 +69,7 @@ import { NOT_SHARED, afterFailure, hostWay, madeHere, sharesHost } from "./one-h
+ import { type Acting, type NotConfirmed, actingOf, hostKey, readOf, stackVerdict, toldAs } from "./acting";
+ import { markOf, viewOf } from "./shell";
+ import { ticketOfChannel } from "./show";
++import { namesQuery } from "../../../../../shared-ui/lib/account-resolver";
+ import { type VaultSaid, sealAnswer, sealWhose } from "./seal";
+ import { askTicket, ticketWhose } from "./intro-ticket";
+ import { type KeyRow, type PressedRow, keyRowsFailed, rootsWhose } from "./publish-roots";
+@@ -77,7 +77,7 @@ import { type SessionRead, readSession } from "./session-reader";
  import { browserEnv } from "./token-reader";
  import workerUrl from "./worker.ts?worker&url";
  import type { Channel, Payload, SubmitRequest } from "./host";
@@ -2229,7 +2239,7 @@ index 81275a6..d133cad 100644
  import { HOST_IDENTITY_KEY, eraseHostKept } from "./storage-keys";
  import { type DockEraseRequest, dockEraseMessage, dockErasing, isDockEraseRequest } from "./erase-dock";
  import { type OutsideDoor, outsideDoor } from "./outside-client";
-@@ -135,7 +134,7 @@ export type Legacy = {
+@@ -136,7 +136,7 @@ export type Legacy = {
       * THE VAULT'S FRAME, asked to seal or open `app`'s data of `account` (./seal.ts, which decided both): its answer
       * as it came. Asked as Supervisor's own `host`. Optional: where there is none the page is told `unavailable`.
       */
@@ -2238,7 +2248,7 @@ index 81275a6..d133cad 100644
      /** THE VAULT'S FRAME, asked to use `account`'s key in an app for that app's plugin (./app-keys.ts, which decided the app). Optional: where there is none the plugin is told the vault could not be asked. */
      appKeys?: AppKeyDoor;
      /**
-@@ -169,6 +168,7 @@ export type Legacy = {
+@@ -170,6 +170,7 @@ export type Legacy = {
  };
  
  type Page = {
@@ -2246,7 +2256,7 @@ index 81275a6..d133cad 100644
      key: string;
      channel: Channel;
      /**
-@@ -240,7 +240,17 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
+@@ -244,7 +245,17 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
       * nothing but a worker the browser ends later; one said for a document that is kept ends a worker under it.
       */
      let leftOnce = false;
@@ -2265,7 +2275,7 @@ index 81275a6..d133cad 100644
      /** THE ROLE IN USE, as the dock said it on its own channel (`roles-use`); none: undefined. (./acting.ts) */
      let acting: Acting | undefined;
  
-@@ -535,6 +545,113 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
+@@ -539,6 +550,113 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
      // (The device's record is read beside a readable sealed one only to say, once, that they differ: ./entered-as.ts. Nothing is repaired.)
      const entered = enteredAs(accountFor, (line) => console.debug(`client host: ${line}`));
  
@@ -2335,7 +2345,7 @@ index 81275a6..d133cad 100644
 +                    user,
 +                    ticket: auth.ticket,
 +                    codec: () =>
-+                        resolvedIntroCodec(async (query) => {
++                        resolvedIntroCodec(async (ids) => {
 +                            if (!active || page.user !== user) throw Error("Peer session ended");
 +                            const token = await tokenOf(page.origin, user)();
 +                            if (!token || !active) throw Error("No session");
@@ -2345,7 +2355,7 @@ index 81275a6..d133cad 100644
 +                                cache: "no-store",
 +                                redirect: "error",
 +                                headers: { "Content-Type": "application/graphql", Authorization: "Bearer " + token },
-+                                body: query,
++                                body: namesQuery(ids),
 +                                signal: AbortSignal.timeout(10000),
 +                            });
 +                            if (!response.ok || !active) throw Error("Account resolution unavailable");
@@ -2379,7 +2389,7 @@ index 81275a6..d133cad 100644
      // The token is read only if the host asks for it.
      const enter = async (page: Page, user?: string) => {
          const as = user ?? (await who(page));
-@@ -556,6 +673,7 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
+@@ -560,6 +678,7 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
          if (told) page.told = told;
          else delete page.told;
          host.attach(page.channel);
@@ -2387,7 +2397,7 @@ index 81275a6..d133cad 100644
          if (as && page.channel.shell === undefined) legacy.learn?.(as, tokenOf(page.origin, as));
      };
      const couldNotStart = (page: Page) => (e: unknown) =>
-@@ -629,7 +747,7 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
+@@ -633,7 +752,7 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
                  },
                  event.origin,
                  // (A live query's answer is bytes: handed over to the page's window, not copied. A reply's byte values as well.)
@@ -2396,16 +2406,15 @@ index 81275a6..d133cad 100644
              );
          };
          if (request.action === "open") {
-@@ -673,7 +791,7 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
-                 : {};
-             const page: Page = {
-                 key,
--                channel: { app: viewed.app.name, number: viewed.app.number, ...(viewed.shell ? { shell: viewed.shell } : {}), ...(isPage ? { page: true } : {}), ...watches, send: post },
-+                channel: { app: viewed.app.name, number: viewed.app.number, ...(viewed.shell ? { shell: viewed.shell } : {}), ...(isPage ? { page: true } : {}), ...watches, ...(isPage && request.packed === true ? { packed: true as const } : {}), send: post },
+@@ -695,6 +814,7 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
+                     ...(isPage ? { page: true } : {}),
+                     ...(ticket != null ? { ticket } : {}),
+                     ...watches,
++                    ...(isPage && request.packed === true ? { packed: true as const } : {}),
+                     send: post,
+                 },
                  sessionApp: app,
-                 origin: event.origin,
-                 window: from,
-@@ -689,8 +807,21 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
+@@ -712,8 +832,21 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
          }
          const page = pages.get(key);
          if (!page || page.window !== from) return;
@@ -2427,7 +2436,7 @@ index 81275a6..d133cad 100644
              pages.delete(key);
              entering.delete(key);
              asks.closed(key);
-@@ -843,7 +974,9 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
+@@ -866,7 +999,9 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
                  }
              }
              // (Refused: no role is in use here, whatever was before.)
@@ -2437,7 +2446,7 @@ index 81275a6..d133cad 100644
              await Promise.all([...pages.values()].filter((p) => p !== page && !p.closed).map((p) => (p.changing = p.changing.then(() => changed(p)).catch(() => undefined))));
              if (page.closed || page.user !== user) return;
              if (why) return post({ kind: "roles", id: request.id, ok: false, code: why.code, message: why.message });
-@@ -891,6 +1024,13 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
+@@ -914,6 +1049,13 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
              if (page.closed || page.user !== user) return;
              return post(found ? { kind: "user-preferences", id: request.id, ok: true, preferences: found } : { kind: "user-preferences", id: request.id, ok: false });
          }
@@ -2451,7 +2460,7 @@ index 81275a6..d133cad 100644
          if (request.action === "live") {
              // A LIVE QUERY ON THE PAGE'S OWN APP'S PLUGIN: which app is this frame's word (the channel it made from
              // the origin that posted), as for a call; the message names none. The query is bytes, passed as they are.
-@@ -1150,6 +1290,7 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
+@@ -1173,6 +1315,7 @@ export const createClientPluginHost = (legacy: Legacy, chainIdPromise: Promise<s
          // (The account in front changed: the page is on no host until it is entered as the new one, and the host of
          // the account before ends if this was its last page.)
          hosts.leave(page);
@@ -2949,10 +2958,10 @@ index b2a9228..55ed02f 100644
      /** The plugin ends the page's call `root`: with a failure's `text` (what the broker hands out when a plugin fails a request), or with `ok`. */
 diff --git a/packages/user/Supervisor/ui/src/host/host-packed.test.ts b/packages/user/Supervisor/ui/src/host/host-packed.test.ts
 new file mode 100644
-index 0000000..0093f25
+index 0000000..0156d79
 --- /dev/null
 +++ b/packages/user/Supervisor/ui/src/host/host-packed.test.ts
-@@ -0,0 +1,146 @@
+@@ -0,0 +1,158 @@
 +// @vitest-environment node
 +import { describe, expect, it, vi } from "vitest";
 +import { utf8 } from "../../../../../../external/psio/js/src/types";
@@ -2987,7 +2996,7 @@ index 0000000..0093f25
 +        channels: Set<Channel>;
 +        schemas: Map<string, Uint8Array>;
 +        apart: Map<Channel, string>;
-+        open: Map<number, { reads?: true }>;
++        open: Map<number, { packed?: true }>;
 +        process(result: Outcome): void;
 +    };
 +    inner.broker = broker;
@@ -3029,11 +3038,11 @@ index 0000000..0093f25
 +        expect(f.broker.pageCall).not.toHaveBeenCalled();
 +    });
 +
-+    it("keeps the dock and read-only authority, and transfers only the bytes of the result", async () => {
++    it("keeps the dock's authority, and transfers only the bytes of the result", async () => {
 +        const f = fixture(), page = f.page({ shell: DOCK_APP });
-+        f.host.call(page.channel, 14, "put", body, undefined, true);
++        f.host.call(page.channel, 14, "put", body);
 +        await turn();
-+        expect(f.inner.open.get(7)?.reads).toBe(true);
++        expect(f.inner.open.get(7)?.packed).toBe(true);
 +        expect(f.broker.pageCall).toHaveBeenCalledWith("shop", "put", body, 800, true);
 +        const privateBytes = new Uint8Array([5, 255, 0, 10]);
 +        f.outside({ packed: privateBytes.subarray(1, 3) });
@@ -3042,6 +3051,18 @@ index 0000000..0093f25
 +        expect(reply.kind === "reply" && reply.ok && reply.packed?.buffer.byteLength).toBe(2);
 +        expect(privateBytes.length).toBe(4);
 +        expect(f.displayAccounts).not.toHaveBeenCalled();
++    });
++
++    it("refuses a packet said to only read, and one on a channel that shows a stored action: the broker's entry for a packet carries neither mark", async () => {
++        const f = fixture(), page = f.page({ shell: DOCK_APP }), shows = f.page({ shell: DOCK_APP, ticket: 3n });
++        f.host.call(page.channel, 1, "put", body, undefined, true);
++        f.host.call(shows.channel, 2, "put", body);
++        await turn();
++        expect([...page.replies, ...shows.replies]).toMatchObject([
++            { id: 1, ok: false, code: "bad-arguments" },
++            { id: 2, ok: false, code: "bad-arguments" },
++        ]);
++        expect(f.broker.pageCall).not.toHaveBeenCalled();
 +    });
 +
 +    it("keeps plugin errors binary until the text is needed, and refuses a downgraded answer", async () => {
@@ -3392,18 +3413,18 @@ index 3dbd118..0fde906 100644
      });
      it("holds nothing once the node is there: a read at that block or later is answered at once, and so is every read after it", async () => {
 diff --git a/packages/user/Supervisor/ui/src/host/host-reads-only.test.ts b/packages/user/Supervisor/ui/src/host/host-reads-only.test.ts
-index 10f79ca..e0dda5a 100644
+index d12c4c2..1d18ecf 100644
 --- a/packages/user/Supervisor/ui/src/host/host-reads-only.test.ts
 +++ b/packages/user/Supervisor/ui/src/host/host-reads-only.test.ts
-@@ -11,6 +11,7 @@
- // The broker here is a stand-in: it gives each call a request number and hands the host the host calls the PLAYED
- // PLUGIN makes while it answers, stamped as the broker stamps them (the request at the root, whose chain it is).
+@@ -13,6 +13,7 @@
+ // made, and hands the host the host calls the PLAYED PLUGIN makes while it answers, stamped as the broker stamps
+ // them (the request at the root, whose chain it is). It refuses nothing: it does not repeat the broker's rule.
  // Everything else is the host's own code: the page that asked, the check of what is signed (consent.ts), the lists.
 +import { frame, unpackAnswer } from "./service-fixture";
  import { describe, expect, it, vi } from "vitest";
  
  import { accountName, accountNumber } from "../../../../../shared-ui/lib/account-codec.ts";
-@@ -110,7 +111,7 @@ const made = (person: string) => {
+@@ -108,7 +109,7 @@ const made = (person: string) => {
          channels: Set<Channel>;
          open: Map<number, unknown>;
          process(outcome: Outcome): void;
@@ -3412,7 +3433,7 @@ index 10f79ca..e0dda5a 100644
          applied(id: number, packed: Uint8Array): void;
          pendingKeys: unknown;
      };
-@@ -119,7 +120,7 @@ const made = (person: string) => {
+@@ -117,7 +118,7 @@ const made = (person: string) => {
          answers.set(id, answer);
          waiting.get(id)?.(answer);
      };
@@ -3421,7 +3442,7 @@ index 10f79ca..e0dda5a 100644
      // (A transaction that was applied is answered by one packed `Applied`, and by nothing written as JSON: noted as `applied`, with the members the record has.)
      inner.applied = (id, packed) => answered(id, { method: "applied", value: appliedOf(packed) });
      // (The person's keys that wait to be published: none ride here; what a plugin asks to have published is noted.)
-@@ -156,7 +157,7 @@ const made = (person: string) => {
+@@ -157,7 +158,7 @@ const made = (person: string) => {
      const plays_ = (app: string, method: string, ...does: Does[]): number[] => {
          const ids = does.map(() => ++lastCall);
          plays.set(`${app} ${method}`, (root) =>
@@ -3430,7 +3451,7 @@ index 10f79ca..e0dda5a 100644
          );
          return ids;
      };
-@@ -198,14 +199,14 @@ const made = (person: string) => {
+@@ -199,14 +200,14 @@ const made = (person: string) => {
      /** A host call the plugin makes later, in the chain of the request `root` (0: of its own accord). */
      const later = (app: string, root: number, does: Does): number => {
          const id = ++lastCall;
@@ -3769,7 +3790,7 @@ index cb97eec..a5772a6 100644
      /** A connection that is open and that the node said is subscribed. */
      const live = (socket: Fake) => {
 diff --git a/packages/user/Supervisor/ui/src/host/host.ts b/packages/user/Supervisor/ui/src/host/host.ts
-index 1f6197c..5b7cbd2 100644
+index 4926d22..1cc8ede 100644
 --- a/packages/user/Supervisor/ui/src/host/host.ts
 +++ b/packages/user/Supervisor/ui/src/host/host.ts
 @@ -1,3 +1,5 @@
@@ -3778,7 +3799,7 @@ index 1f6197c..5b7cbd2 100644
  // The HOST of client plugins in a browser: what rust/psicl/src/driver.rs is
  // in a terminal. One `ClientHost` is ONE USER on one network: one broker
  // (`supervisor.wasm`), one start of each app's `/client/client-plugin.wasm`, one
-@@ -51,6 +53,7 @@ import { DOCK_APP } from "./origin";
+@@ -52,6 +54,7 @@ import { DOCK_APP } from "./origin";
  import { REREAD_EVERY_MS, askAgain, blockNumber, judge, wanted } from "./floor";
  import type { TableStore } from "./tables";
  import { type TableMethod, isTableMethod, tableRequest, tableWire } from "./table-wire";
@@ -3786,7 +3807,7 @@ index 1f6197c..5b7cbd2 100644
  import { ALLOWING_MEANS, NOT_ALLOWED, type OutsideRequest, type OutsideResponse, allowanceText, requestFault } from "./outside";
  import type { OutsideStore } from "./outside-store";
  import { REASON_MAX, TIMER_MAX_MS, WAKE_LATEST_S, WORDS_MAX, leftThisBrowser, notInBackground, notTold, switchOff, wordsFault } from "./background";
-@@ -98,9 +101,11 @@ export const notEnteredWords = (said: { app: string; account: string }) => `Not
+@@ -100,9 +103,11 @@ export const notEnteredWords = (said: { app: string; account: string }) => `Not
  export type Payload =
      | { kind: "site-changed"; app: string; path: string; block: number }
      | { kind: "sites-ready"; block: number }
@@ -3799,7 +3820,7 @@ index 1f6197c..5b7cbd2 100644
      | {
            kind: "reply";
            id: number;
-@@ -134,7 +139,7 @@ export type Payload =
+@@ -136,7 +141,7 @@ export type Payload =
      /** The page's live query `id` is over. `message`: why, in words; none: its plugin ended it. */
      | { kind: "live-end"; id: number; message?: string }
      /** `block`: the block this page view has been shown something of when the event is passed on (its floor, ./floor.ts): who reads BECAUSE of the event reads at it or after. */
@@ -3808,7 +3829,7 @@ index 1f6197c..5b7cbd2 100644
      /** The app's plugin asks for its view on `route`, for the request `request`. */
      | { kind: "present"; session: number; route: string; request: string; asker: string; origin: string }
      /**
-@@ -208,7 +213,7 @@ export type Payload =
+@@ -220,7 +225,7 @@ export type Payload =
      | { kind: "roles"; id: number; ok: true; value: unknown }
      // (`code`: WHY a stack is not confirmed, where the request was `roles-use`: "unread" or "refused". ./acting.ts `stackVerdict`)
      | { kind: "roles"; id: number; ok: false; code?: "unread" | "refused"; message: string }
@@ -3817,7 +3838,7 @@ index 1f6197c..5b7cbd2 100644
      | { kind: "seal"; id: number; ok: false; code: "locked" | "another-account" | "refused" | "unavailable"; message: string }
      /** The frame's answer to `signed` (./signed-reader.ts): the person's log of what this browser sent, for an app they gave leave. */
      | ({ kind: "signed"; id: number } & import("./signed-reader").SignedAnswer)
-@@ -237,6 +242,7 @@ export const HOST_EVENT = "host:";
+@@ -249,6 +254,7 @@ export const HOST_EVENT = "host:";
   * from shop is waiting") and must NOT navigate on it.
   */
  export const REQUEST_WAITING = "host:request-waiting";
@@ -3825,16 +3846,16 @@ index 1f6197c..5b7cbd2 100644
  /** What `REQUEST_WAITING` carries: the asked plugin's own route and id, and who asked as the broker stamped it. Nothing of the asker's own words. */
  export type RequestWaiting = {
      route: string;
-@@ -264,7 +270,7 @@ export type RequestWaiting = {
-  * dock's word for a view) was read (./origin.ts `appOf`). The name is what the app's stores are asked by and what a
-  * sentence says; whether a transaction's record is of this page's app is a compare with the number.
+@@ -281,7 +287,7 @@ export type RequestWaiting = {
+  * entered under that ticket (`ClientHost.call`, `live`), and the broker enters it only with an open ticket of `app`'s
+  * own. Never with `page`: nothing is put over it, and nothing is signed through it.
   */
--export type Channel = { app: string; number: bigint; shell?: string; page?: boolean; watchSites?: readonly string[]; allowGuestSites?: boolean; send(payload: Payload): void };
-+export type Channel = { app: string; number: bigint; shell?: string; page?: boolean; packed?: true; watchSites?: readonly string[]; allowGuestSites?: boolean; send(payload: Payload): void };
+-export type Channel = { app: string; number: bigint; shell?: string; page?: boolean; ticket?: bigint; watchSites?: readonly string[]; allowGuestSites?: boolean; send(payload: Payload): void };
++export type Channel = { app: string; number: bigint; shell?: string; page?: boolean; packed?: true; watchSites?: readonly string[]; allowGuestSites?: boolean; ticket?: bigint; send(payload: Payload): void };
  /** Whether `channel` is an APP'S PAGE in the dock: another app's view is shown for its requests. */
  const isDocked = (channel: { shell?: string }) => channel.shell === DOCK_APP;
  
-@@ -422,6 +428,7 @@ export type HostDeps = {
+@@ -439,6 +445,7 @@ export type HostDeps = {
      submit(request: SubmitRequest): Promise<Submitted>;
      socket: Omit<EventSocketDeps, "token" | "setTimeout" | "now">;
      tables: TableStore;
@@ -3842,7 +3863,7 @@ index 1f6197c..5b7cbd2 100644
      /** The user's list of outside hosts (outside-store.ts). */
      outsideStore: OutsideStore;
      /**
-@@ -480,7 +487,7 @@ const accountNumberOf = (value: unknown): bigint | undefined => {
+@@ -497,7 +504,7 @@ const accountNumberOf = (value: unknown): bigint | undefined => {
      return number < 1n << 64n ? number : undefined;
  };
  /** `psibase_client_plugin::stamp::Stamped` as the broker reads it: the bytes in hex, the block if the node said one. */
@@ -3851,7 +3872,7 @@ index 1f6197c..5b7cbd2 100644
  const GRAPHQL = "application/graphql";
  
  export const toHex = (bytes: Uint8Array) => {
-@@ -557,7 +564,7 @@ type Sub = {
+@@ -570,7 +577,7 @@ type Sub = {
       */
      first?: number;
      /** What its plugin asked for, as the plugin made the request (`sameAs`): how the same query asked again is known. */
@@ -3860,7 +3881,7 @@ index 1f6197c..5b7cbd2 100644
      /** The query as this host compiled it for a service that takes pql (pql.ts): how its answer is read. */
      compiled?: Compiled;
      /** Messages queued behind a directory lookup on this subscription. */
-@@ -581,7 +588,12 @@ export const SHORT_ROW = 8;
+@@ -594,7 +601,12 @@ export const SHORT_ROW = 8;
   * for a service that takes pql, is known only after it was decided whether the request is held, and follows from
   * the text and the service's schema: it tells no more apart.)
   */
@@ -3874,12 +3895,12 @@ index 1f6197c..5b7cbd2 100644
  /**
   * WHY a page is told "not live" while a subscription of its app's is held (`saysHeld`), in the words a page puts
   * after its own, in brackets ("What is shown is not being kept current (...)."). IT NAMES THE WAIT: an action
-@@ -666,7 +678,16 @@ export const tellsOf = (sub: { told: number }, block: number, events: number): b
-  * read public keys (`app_pub`, `app_xpub`), and what `key_ask`, `key_answer_open`, `dismiss`, `dismiss_to`,
-  * `wake_at` do, which sign nothing and tell nobody.
+@@ -671,7 +683,16 @@ export const tellsOf = (sub: { told: number }, block: number, events: number): b
+  * what would sign, use the person's keys, reach an outside host or put something before the person is refused
+  * there, in the broker's words, and this host is never handed it. So nothing below asks whether a call only reads.
   */
--type Open = { channel: Channel; id: number; live?: true; reads?: true };
-+type Open = { channel: Channel; id: number; live?: true; reads?: true; packed?: true };
+-type Open = { channel: Channel; id: number; live?: true };
++type Open = { channel: Channel; id: number; live?: true; packed?: true };
 +
 +// Only an own-page channel may use the direct binary ABI. A background
 +// callback is entered by the host itself and never selected by page bytes.
@@ -3892,7 +3913,7 @@ index 1f6197c..5b7cbd2 100644
  /** The most live queries one page may have open. */
  export const MAX_LIVE_PER_PAGE = 64;
  /** An app's client plugin file being asked for again (`ClientHost.fresh`): the block the answer must be of at least, the pages whose connect waits for it, and when it is over. */
-@@ -804,7 +825,7 @@ export class ClientHost {
+@@ -811,7 +832,7 @@ export class ClientHost {
       * `unattended`: it was made at `MOST_UNATTENDED` (`due`), where nothing came to nothing: what a page is told of
       * the hold says so (`UNATTENDED_REASON`).
       */
@@ -3901,7 +3922,7 @@ index 1f6197c..5b7cbd2 100644
      /**
       * HOW MANY SUBSCRIBE QUERIES OF EACH APP'S THIS HOST HANDED TO ITS SOCKET SINCE THE LAST MOMENT OF THE PERSON'S FOR
       * THAT APP (`subscribeWith`, where one is handed on; `moment`, which sets it to nought; `MOST_UNATTENDED`, where
-@@ -869,6 +890,7 @@ export class ClientHost {
+@@ -876,6 +897,7 @@ export class ClientHost {
          const { appKeys, ...rest } = deps;
          this.deps = rest;
          this.ownDoor = appKeys;
@@ -3909,19 +3930,13 @@ index 1f6197c..5b7cbd2 100644
      }
  
      /**
-@@ -1112,42 +1134,110 @@ export class ClientHost {
+@@ -1110,53 +1132,129 @@ export class ClientHost {
          channel.send({ kind: "go", app: hop.app, path: `/approve.html?${new URLSearchParams({ request: hop.request, user: this.deps.user })}` });
      }
  
--    /**
--     * A page calls its own app's plugin. Answered by a `reply` with `id`. `beside`: the call's BYTE VALUES, as the
--     * page gave them (common-lib messaging, THE BYTE VALUES OF A CALL AND OF ITS RESULT): they are passed to the
--     * broker as bytes, and the reply's come back beside its JSON. Without: the call and its reply are JSON alone.
--     * `reads`: THE CALL ONLY READS, by the frame's word (`Open.reads`): kept with the open call.
 +    /** Return only the schema installed by this channel's running plugin.
 +     * Keep the host's copy intact when the reply buffer transfers to the page.
-      */
--    call(channel: Channel, id: number, method: string, args: string, beside?: Beside, reads?: true) {
++     */
 +    schema(channel: Channel, id: number) {
 +        const fail = (message: string) =>
 +            channel.send({ kind: "reply", id, ok: false, source: "host", code: "unavailable", message });
@@ -3937,14 +3952,22 @@ index 1f6197c..5b7cbd2 100644
 +        }, (error) => fail(String(error)));
 +    }
 +
-+    /** A page calls its own plugin. Binary PSSZ carries every argument
-+     * in one packet. Legacy calls may still have separate byte values.
-+     * The frame's read-only restriction travels with either kind of call.
+     /**
+      * A page calls its own app's plugin. Answered by a `reply` with `id`. `beside`: the call's BYTE VALUES, as the
+      * page gave them (common-lib messaging, THE BYTE VALUES OF A CALL AND OF ITS RESULT): they are passed to the
+      * broker as bytes, and the reply's come back beside its JSON. Without: the call and its reply are JSON alone.
+      * `reads`: THE CALL ONLY READS, by the frame's word (frame.ts `onlyReads`): handed to the broker with the call,
+      * which holds the chain under it to its rule (`Open`, above). Nothing of it is kept here.
+-     */
+-    call(channel: Channel, id: number, method: string, args: string, beside?: Beside, reads?: true) {
++     * `args` AS BYTES: a page of the app's own (`Channel.page`) hands every argument in one PSSZ packet. The
++     * broker's entry for a packet carries no mark, so a packet said to only read, and one on a channel that shows
++     * a stored action, is refused here: the frame makes neither.
 +     */
 +    call(channel: Channel, id: number, method: string, args: string | Uint8Array, beside?: Beside, reads?: true) {
 +        if (peerMethods.has(method) || method === "shared_changed" ||
 +            (typeof args !== "string" && (
-+                !ownPage(channel) || !this.channels.has(channel) || beside !== undefined ||
++                !ownPage(channel) || !this.channels.has(channel) || beside !== undefined || reads === true || channel.ticket !== undefined ||
 +                !(args instanceof Uint8Array) || !(args.buffer instanceof ArrayBuffer) || args.byteLength > CALL_BYTES_MAX
 +            ))) {
 +            return channel.send({ kind: "reply", id, ok: false, source: "host", code: "bad-arguments", message: "expected page arguments" });
@@ -3976,7 +3999,7 @@ index 1f6197c..5b7cbd2 100644
 +                    reject(Error(payload.ok ? "Missing peer response" : payload.message));
 +                },
 +            };
-+            this.invoke(channel, 0, method, args, undefined, true, "peer");
++            this.invoke(channel, 0, method, args, undefined, undefined, "peer");
 +        });
 +    }
 +
@@ -3992,18 +4015,28 @@ index 1f6197c..5b7cbd2 100644
 -                const apart = this.apart.get(channel);
 -                if (apart !== undefined) return fail("unavailable", apart);
 -                if (!there) return fail("unavailable", `${channel.app} has no client plugin`);
+-                // ON THE CHANNEL OF A FRAME THAT SHOWS ONE STORED ACTION every call is entered under the channel's
+-                // ticket, whatever else is said of the call: the broker enters it only with an open ticket of this
+-                // app's own, and holds its chain to what a call that shows may do.
+-                // A CALL THAT ONLY READS is entered as one (with its byte values, where it has them): the broker
+-                // refuses what its chain may not do, and a `present` among it, so no view is shown for it.
 -                // THROUGH THE DOCK another app's view can be shown over the one that asked, with nobody
 -                // navigating: a request made on a dock's channel is carried so (`Broker::show_others_for`).
--                const outcome = beside
--                    ? this.broker!.callBeside(channel.app, method, args, beside, isDocked(channel), this.deps.now())
--                    : isDocked(channel)
--                      ? this.broker!.callShown(channel.app, method, args, this.deps.now())
--                      : this.broker!.call(channel.app, method, args, this.deps.now());
+-                const outcome =
+-                    channel.ticket !== undefined
+-                        ? this.broker!.callTicket(channel.app, method, args, beside, channel.ticket, this.deps.now())
+-                        : reads === true
+-                          ? this.broker!.callReads(channel.app, method, args, beside, this.deps.now())
+-                          : beside
+-                            ? this.broker!.callBeside(channel.app, method, args, beside, isDocked(channel), this.deps.now())
+-                            : isDocked(channel)
+-                              ? this.broker!.callShown(channel.app, method, args, this.deps.now())
+-                              : this.broker!.call(channel.app, method, args, this.deps.now());
 -                if (outcome.error !== null) {
 -                    const none = /no method|has no method|unknown method/i.test(outcome.error);
 -                    fail(none ? "no-method" : "bad-arguments", outcome.error);
 -                } else {
--                    this.open.set(outcome.request, { channel, id, ...(reads === true ? { reads } : {}) });
+-                    this.open.set(outcome.request, { channel, id });
 -                    this.underWay.add(outcome.request);
 -                }
 -                this.process(outcome);
@@ -4018,8 +4051,17 @@ index 1f6197c..5b7cbd2 100644
 +                    const apart = this.apart.get(channel);
 +                    if (apart !== undefined) return fail("unavailable", apart);
 +                    if (!there) return fail("unavailable", `${channel.app} has no client plugin`);
++                    // ON THE CHANNEL OF A FRAME THAT SHOWS ONE STORED ACTION every call is entered under the channel's
++                    // ticket, whatever else is said of the call: the broker enters it only with an open ticket of this
++                    // app's own, and holds its chain to what a call that shows may do.
++                    // A CALL THAT ONLY READS is entered as one (with its byte values, where it has them): the broker
++                    // refuses what its chain may not do, and a `present` among it, so no view is shown for it.
 +                    // THROUGH THE DOCK another app's view can be shown over the one that asked, with nobody
 +                    // navigating: a request made on a dock's channel is carried so (`Broker::show_others_for`).
++                    // A BACKGROUND CALLBACK AND A SHARED TABLE'S CHANGE (`internal`) are this host's own calls, with
++                    // no press of the person behind them: the broker enters each as a chain that only reads
++                    // (rust/psibase_broker/src/wasm.rs `peer_call`, `shared_changed`).
++                    // A PAGE'S PACKET (`call`) is neither a call that only reads nor one under a ticket.
 +                    const broker = this.broker!;
 +                    const now = this.deps.now();
 +                    const packed = typeof args !== "string" && !internal;
@@ -4031,16 +4073,20 @@ index 1f6197c..5b7cbd2 100644
 +                                : internal === "peer"
 +                                  ? broker.peerCall(channel.app, method, args, now)
 +                                  : broker.pageCall(channel.app, method, args, now, isDocked(channel))
-+                            : beside
-+                              ? broker.callBeside(channel.app, method, args, beside, isDocked(channel), now)
-+                              : isDocked(channel)
-+                                ? broker.callShown(channel.app, method, args, now)
-+                                : broker.call(channel.app, method, args, now);
++                            : channel.ticket !== undefined
++                              ? broker.callTicket(channel.app, method, args, beside, channel.ticket, now)
++                              : reads === true
++                                ? broker.callReads(channel.app, method, args, beside, now)
++                                : beside
++                                  ? broker.callBeside(channel.app, method, args, beside, isDocked(channel), now)
++                                  : isDocked(channel)
++                                    ? broker.callShown(channel.app, method, args, now)
++                                    : broker.call(channel.app, method, args, now);
 +                    if (outcome.error !== null) {
 +                        const none = /no method|has no method|unknown method/i.test(outcome.error);
 +                        fail(none ? "no-method" : "bad-arguments", outcome.error);
 +                    } else {
-+                        this.open.set(outcome.request, { channel, id, ...(reads === true ? { reads } : {}), ...(packed ? { packed: true as const } : {}) });
++                        this.open.set(outcome.request, { channel, id, ...(packed ? { packed: true as const } : {}) });
 +                        this.underWay.add(outcome.request);
 +                    }
 +                    this.process(outcome);
@@ -4051,7 +4097,7 @@ index 1f6197c..5b7cbd2 100644
      }
  
      /**
-@@ -1284,6 +1374,7 @@ export class ClientHost {
+@@ -1300,6 +1398,7 @@ export class ClientHost {
      /** The host is over (another account): what was open is answered so. */
      end() {
          this.ended = true;
@@ -4059,7 +4105,7 @@ index 1f6197c..5b7cbd2 100644
          this.socket?.stop();
          // (The subscriptions that are held are dropped: no moment passes one on after this.)
          this.held.clear();
-@@ -1358,6 +1449,22 @@ export class ClientHost {
+@@ -1374,6 +1473,22 @@ export class ClientHost {
          );
      }
  
@@ -4073,7 +4119,7 @@ index 1f6197c..5b7cbd2 100644
 +            for (let offset = 0; offset < changed.length; offset += 64) {
 +                await new Promise<void>((done) => {
 +                    const channel: Channel = { app, number: accountNumber(app) ?? 0n, send: () => done() };
-+                    this.invoke(channel, 0, "shared_changed", tableWire.changed.encode({ table, keys: changed.slice(offset, offset + 64) }), undefined, true, "shared");
++                    this.invoke(channel, 0, "shared_changed", tableWire.changed.encode({ table, keys: changed.slice(offset, offset + 64) }), undefined, undefined, "shared");
 +                });
 +            }
 +        }
@@ -4082,7 +4128,7 @@ index 1f6197c..5b7cbd2 100644
      /** Starts `app`'s client plugin once. False: the app has none. */
      plugin(app: string): Promise<boolean> {
          // Before anything is fetched for a name: it must be an account's.
-@@ -1419,10 +1526,12 @@ export class ClientHost {
+@@ -1435,10 +1550,12 @@ export class ClientHost {
          const tag = source instanceof WebAssembly.Module ? undefined : source.headers.get("ETag") || undefined;
          const module = source instanceof WebAssembly.Module ? source : await compilePlugin(app, source);
          const running = await this.withRoom(`the start of ${app}'s plugin`, () => startPlugin(app, module, (line) => this.deps.log(`[${app}] ${line}`), this.deps.now));
@@ -4095,7 +4141,7 @@ index 1f6197c..5b7cbd2 100644
          this.files.set(app, { runs: true, tag, asOf });
          if (before) {
              // (Not the first answer for this app: whoever asks from here on is answered by this one.)
-@@ -1621,6 +1730,7 @@ export class ClientHost {
+@@ -1637,6 +1754,7 @@ export class ClientHost {
       *     pages "live": a second time to the page that connected, and to a page of an app that has no plugin (`gone`).
       */
      private instanceOver(app: string) {
@@ -4103,7 +4149,7 @@ index 1f6197c..5b7cbd2 100644
          for (const [number, sub] of [...this.subs]) {
              if (sub.app !== app) continue;
              this.subs.delete(number);
-@@ -1847,9 +1957,11 @@ export class ClientHost {
+@@ -1863,9 +1981,11 @@ export class ClientHost {
                  } else if (message.method === "error") {
                      let text: string;
                      try {
@@ -4117,7 +4163,7 @@ index 1f6197c..5b7cbd2 100644
                      }
                      const timeout = text === "timeout" || text.startsWith("unknown-outcome");
                      // ANOTHER APP'S `needs-user` ended this call, and this host saw that app's plugin ask for its
-@@ -1870,6 +1982,16 @@ export class ClientHost {
+@@ -1886,6 +2006,16 @@ export class ClientHost {
                      });
                  } else {
                      this.refused.delete(message.inReplyTo);
@@ -4134,7 +4180,7 @@ index 1f6197c..5b7cbd2 100644
                      const body = this.deps.pql?.displayAccounts(app, message.json, this.floorOf([asked.channel])) ?? message.json;
                      // (The result's byte values, where the call was made with its own beside it, go with the JSON.)
                      const beside = message.beside ? { beside: message.beside } : {};
-@@ -1904,9 +2026,26 @@ export class ClientHost {
+@@ -1920,9 +2050,26 @@ export class ClientHost {
              } else {
                  // (A page set apart is not this instance's, and is sent nothing of it: `apart`. Asked again when the
                  // names are there, since a page may be set apart while they are looked up.)
@@ -4163,7 +4209,7 @@ index 1f6197c..5b7cbd2 100644
                  const epoch = this.epoch;
                  const send = (json: string) => {
                      if (epoch !== this.epoch) return;
-@@ -1944,6 +2083,8 @@ export class ClientHost {
+@@ -1960,6 +2107,8 @@ export class ClientHost {
      // without a turn in between, each further one waits for a turn.
      private burst = 0;
      private burstReset: unknown;
@@ -4172,7 +4218,7 @@ index 1f6197c..5b7cbd2 100644
      /** The host call `id` is answered: `hand` hands the broker the answer, in this turn or, past the burst, in a later one. */
      private answered(id: number, hand: (broker: Broker) => Outcome) {
          const give = () => {
-@@ -1960,8 +2101,20 @@ export class ClientHost {
+@@ -1976,8 +2125,20 @@ export class ClientHost {
          if (++this.burst > 200) this.deps.setTimeout(give, 50);
          else give();
      }
@@ -4195,7 +4241,7 @@ index 1f6197c..5b7cbd2 100644
      }
      /**
       * WHAT BECAME OF THE TRANSACTION of the host call `id`, which was applied: one packed `Applied`
-@@ -1972,10 +2125,18 @@ export class ClientHost {
+@@ -1988,10 +2149,18 @@ export class ClientHost {
          this.answered(id, (broker) => broker.hostApplied(id, packed, this.deps.now()));
      }
      private reply(id: number, method: "ok" | "next", value: unknown) {
@@ -4215,7 +4261,7 @@ index 1f6197c..5b7cbd2 100644
      }
  
      // ---------------------------------------------- the host's services
-@@ -2076,6 +2237,7 @@ export class ClientHost {
+@@ -2130,6 +2299,7 @@ export class ClientHost {
          // here, before the arguments are looked at. (Looked at after them it was never heard: a subscription a
          // plugin dropped stayed open on the node's socket, and nothing counted it: `letGo`.)
          if (call.method === "cancelled") {
@@ -4223,7 +4269,7 @@ index 1f6197c..5b7cbd2 100644
              // (One that is HELD was not asked for, and now never is: `due`. One that was passed on and is not answered
              // is waited for no more. What that changes for the app's pages is told when this turn is over: `saysHeld`.
              // One that is still on its way to the socket (its query is being made ready, or the floor is awaited:
-@@ -2098,6 +2260,8 @@ export class ClientHost {
+@@ -2152,6 +2322,8 @@ export class ClientHost {
          if (typeof transaction === "string") return this.fail(id, failure("host", transaction));
          // A MODULE WHOSE APP HAS NO CLIENT PLUGIN ANY MORE (`gone`; the broker cannot end it): it is given nothing here.
          const gone = call.from !== "host" && this.files.get(call.app)?.runs === false ? failure("host", `${call.app} has no client plugin on the network any more`) : undefined;
@@ -4232,7 +4278,7 @@ index 1f6197c..5b7cbd2 100644
          // A PLUGIN'S TABLE CALL IS ONE PACKED RECORD AND NO JSON, and so is its answer, a refusal too (`tableCall`):
          // taken here, before any JSON of the call is looked at, since it has none.
          if (isTableMethod(call.method)) return this.tableCall(call, call.method, gone);
-@@ -2110,7 +2274,7 @@ export class ClientHost {
+@@ -2167,7 +2339,7 @@ export class ClientHost {
          // (A transaction has no arguments by name: its `json` is the empty text, and nothing of it is read.)
          if (transaction === undefined) {
              try {
@@ -4241,7 +4287,7 @@ index 1f6197c..5b7cbd2 100644
              } catch {
                  return call.notification || this.fail(id, failure("host", `${call.method}: unreadable arguments`));
              }
-@@ -2127,12 +2291,12 @@ export class ClientHost {
+@@ -2184,12 +2356,12 @@ export class ClientHost {
              // floor: a client reads its own writes), and says its block.
              // (the floor of the page views it is for: `readFor`, floor.ts.)
              case "query":
@@ -4257,7 +4303,7 @@ index 1f6197c..5b7cbd2 100644
              case "subscribe":
                  return this.subscribe(call, args.request);
              case "submit": {
-@@ -2562,7 +2726,11 @@ export class ClientHost {
+@@ -2610,7 +2782,11 @@ export class ClientHost {
                  const of = this.deps.pql?.accountOf;
                  if (!of || call.notification) return call.notification || this.fail(id, `${UNKNOWN_METHOD}${call.method}`);
                  if (typeof args.spelling !== "string") return this.fail(id, failure("host", "account_of: unreadable arguments"));
@@ -4270,7 +4316,7 @@ index 1f6197c..5b7cbd2 100644
              }
              // (`key_checkers`, WHICH CODE CHECKS A KEY, is answered above, before the arguments are read: `keyCheckers`.)
              case "sleep":
-@@ -2614,8 +2782,10 @@ export class ClientHost {
+@@ -2659,8 +2835,10 @@ export class ClientHost {
                      // (`process` drops a plugin's event of a `host:` name), and NOT `present`:
                      // a page that navigated on it would let another app steer the user's view.
                      const hint: RequestWaiting = { route: String(args.route), request: String(args.request), asker: String(args.asker), origin: call.origin };
@@ -4283,7 +4329,7 @@ index 1f6197c..5b7cbd2 100644
                      return (
                          call.notification ||
                          this.fail(id, failure("host", `${call.app}'s page is not brought to the front from a page of ${call.origin}: the request waits in ${call.app}`))
-@@ -2647,7 +2817,10 @@ export class ClientHost {
+@@ -2692,7 +2870,10 @@ export class ClientHost {
                  const back: unknown = args.back;
                  // eslint-disable-next-line no-control-regex
                  const isPath = typeof back === "string" && back.length <= 2000 && back.startsWith("/") && !back.startsWith("//") && !back.includes("\\") && !/[\u0000-\u001f\u007f]/.test(back);
@@ -4295,7 +4341,7 @@ index 1f6197c..5b7cbd2 100644
                  if (typeof asker !== "string" || !appNamePattern.test(asker) || !isPath)
                      return call.notification || this.fail(id, failure("host", "where to go back to is an app's name and a path on its site"));
                  if (page && page.app === call.app && page.shell === undefined && this.channels.has(page)) page.send({ kind: "go", app: asker, path: back as string });
-@@ -2942,6 +3115,8 @@ export class ClientHost {
+@@ -2986,6 +3167,8 @@ export class ClientHost {
          if (!this.ended) this.fail(wake.call, failure("host", `wake_at: ${why}`));
      }
  
@@ -4304,7 +4350,7 @@ index 1f6197c..5b7cbd2 100644
      /** The block of this session's own last applied transaction; 0: none yet. */
      private floor = 0;
  
-@@ -3103,7 +3278,7 @@ export class ClientHost {
+@@ -3147,7 +3330,7 @@ export class ClientHost {
              throw error;
          }
      }
@@ -4313,7 +4359,7 @@ index 1f6197c..5b7cbd2 100644
          return this.counted(call.app, () => this.readNow(call, request, explicit));
      }
      /**
-@@ -3132,8 +3307,8 @@ export class ClientHost {
+@@ -3176,8 +3359,8 @@ export class ClientHost {
              (e) => this.fail(call.id, String((e as Error)?.message ?? e)),
          );
      }
@@ -4324,7 +4370,7 @@ index 1f6197c..5b7cbd2 100644
          const epoch = this.epoch;
          const pages = this.pagesFor(call.app, call.root);
          const held = this.floorOf(pages);
-@@ -3227,10 +3402,10 @@ export class ClientHost {
+@@ -3271,10 +3454,10 @@ export class ClientHost {
      // answers on this subscription stay ordered. Never stall another app or
      // deliver to a replacement subscription if this one has ended.
      // `time`: the block's, seconds since 1970; none where the host does not know it.
@@ -4337,7 +4383,7 @@ index 1f6197c..5b7cbd2 100644
          };
          if (!sub.pending && !(answer instanceof Promise)) return send(answer);
          // (`error`: what the lookup of the names failed with. Where its request failed as a request, that failure says
-@@ -3404,7 +3579,7 @@ export class ClientHost {
+@@ -3448,7 +3631,7 @@ export class ClientHost {
                      if (bodies.length > 0) this.raise(this.channels, block);
                      // (A notice with nothing in it, of a block the subscriber was told of already, is not said again.)
                      if (!tellsOf(sub, block, bodies.length)) return;
@@ -4346,7 +4392,7 @@ index 1f6197c..5b7cbd2 100644
                  },
                  // The chain switched forks: what was held of the other branch is no floor (the socket ends the subscriptions itself),
                  // and what each app's file was known to be of, and what was told of its site, were of that branch.
-@@ -3499,12 +3674,12 @@ export class ClientHost {
+@@ -3543,12 +3726,12 @@ export class ClientHost {
          const before = this.failedSubs.get(sub.app);
          const short = (before?.short ?? 0) + 1;
          const all = short >= SHORT_ROW || (before !== undefined && !before.passed && before.same === undefined);
@@ -4361,7 +4407,7 @@ index 1f6197c..5b7cbd2 100644
          });
      }
  
-@@ -3583,9 +3758,9 @@ export class ClientHost {
+@@ -3627,9 +3810,9 @@ export class ClientHost {
       * than the figure the first `MOST_UNATTENDED` are handed on and the rest are held again, under a record made at
       * the figure.
       */
@@ -4373,7 +4419,7 @@ index 1f6197c..5b7cbd2 100644
          if (!holds && (this.unattended.get(call.app) ?? 0) < MOST_UNATTENDED) return pass();
          if (!holds) this.subFailed(call.app, true);
          this.held.set(call.id, { app: call.app, pass: () => this.due(call, request, pass) });
-@@ -3637,14 +3812,14 @@ export class ClientHost {
+@@ -3681,14 +3864,14 @@ export class ClientHost {
          this.saysHeld();
      }
  
@@ -4391,7 +4437,7 @@ index 1f6197c..5b7cbd2 100644
          }
          const asks = sameAs(request);
          if (!this.deps.user) {
-@@ -3662,7 +3837,7 @@ export class ClientHost {
+@@ -3706,7 +3889,7 @@ export class ClientHost {
          const to = request.content_type === GRAPHQL ? undefined : door(request.content_type);
          if (request.content_type !== GRAPHQL && to?.method !== "POST")
              return this.fail(call.id, failure("host", `the event socket does not carry ${request.content_type}`));
@@ -4400,7 +4446,7 @@ index 1f6197c..5b7cbd2 100644
          let queryDoor = to ? { target: to.path, contentType: to.contentType ?? PQL } : undefined;
          // GraphQL text for a service that takes pql is compiled here, as for a read (pql.ts): the
          // compiled query goes to `/pql`, and its answer is read back into a GraphQL answer when it comes.
-@@ -3703,7 +3878,7 @@ export class ClientHost {
+@@ -3747,7 +3930,7 @@ export class ClientHost {
          start();
      }
  
@@ -4461,29 +4507,29 @@ index 958c648..a9e754b 100644
          return { call, read, waits };
      };
 diff --git a/packages/user/Supervisor/ui/src/host/live-wasm.test.ts b/packages/user/Supervisor/ui/src/host/live-wasm.test.ts
-index f2d2be2..6e68d94 100644
+index f1d8e96..5990648 100644
 --- a/packages/user/Supervisor/ui/src/host/live-wasm.test.ts
 +++ b/packages/user/Supervisor/ui/src/host/live-wasm.test.ts
-@@ -13,12 +13,14 @@ import { existsSync, readFileSync } from "node:fs";
+@@ -13,6 +13,7 @@ import { existsSync, readFileSync } from "node:fs";
  import { resolve } from "node:path";
  import { describe, expect, it } from "vitest";
  
-+import { bytes, record, u32, utf8 } from "../../../../../../external/psio/js/src/types";
++import { bytes, list, record, u32, utf8 } from "../../../../../../external/psio/js/src/types";
  import { accountName, accountNumberFromString } from "../../../../CommonApi/common/packages/common-lib/src/account-number";
+ import { methodNumber } from "../method-number";
  import { byNumber, channelOf, writtenWith } from "../test/named";
- import type { AppKeyRequest, AppKeySaid } from "./app-keys";
+@@ -20,6 +21,7 @@ import type { AppKeyRequest, AppKeySaid } from "./app-keys";
  import { memoryBackground } from "./background-store";
  import { type TableStore, createTableStore, memoryBackend } from "./tables";
  import { Broker, type HostCall, type Outcome } from "./broker";
 +import { serviceArgs } from "./service-wire";
- import { type Channel, ClientHost, type HostDeps, type Payload } from "./host";
+ import { type Channel, ClientHost, type HostDeps, type Payload, toHex } from "./host";
  import type { SubmitRequest } from "./host";
  import { createPql } from "./pql";
-@@ -991,3 +993,27 @@ describe.skipIf(!built)("a plugin's send with evidence and the host's packed lis
-         h.host.end();
+@@ -994,6 +996,49 @@ describe.skipIf(!built)("a plugin's send with evidence and the host's packed lis
      });
  });
-+
+ 
 +it.skipIf(!built)("passes raw PSSZ through the live broker, rejecting malformed input", async () => {
 +    const h = made(PLUGIN);
 +    try {
@@ -4507,6 +4553,29 @@ index f2d2be2..6e68d94 100644
 +        h.host.end();
 +    }
 +});
++
++// THE HOST'S OWN CALL ONLY READS (rust/psibase_broker/src/wasm.rs `peer_call`; show.rs `OnlyReads`): nobody pressed
++// anything to have a background callback made, so the broker marks its chain as it marks the dock's own reads, and
++// this host keeps no rule of its own. The board's `peer_pending(call)` makes the host call named `call`, as its
++// `tries` does, and answers what it was told.
++it.skipIf(!built)("a background callback only reads: a transaction's first piece made inside one is refused by the broker in the mark's words, and the same piece inside a page's call is taken", async () => {
++    const h = made(PLUGIN, { user: "alice", tables: createTableStore("alice", memoryBackend()), headStamp: async () => 12 } as unknown as Partial<HostDeps>);
++    try {
++        const board = await h.page();
++        const tries = record("Tries", { call: utf8 });
++        const inBackground = list(utf8).decode(await h.host.peerCall("board", "peer_pending", tries.encodeChecked({ call: "tx_open" })));
++        expect([inBackground, await board.call("tries", { call: "tx_open" })]).toEqual([
++            ["host: tx_open: this call may only read: the dock asked for itself, with no press of the person behind it"],
++            "answered",
++        ]);
++    } finally {
++        h.host.end();
++    }
++});
++
+ // A SHOW OF STORED ACTIONS THROUGH THE REAL `supervisor.wasm` AND REAL CLIENT PLUGINS, by the module's own entries
+ // (rust/psibase_broker/src/wasm.rs: the host call `show` handed out packed, `show_taken`, `place_gone`, `call_ticket`,
+ // `live_ticket`). The board hands the client one stored action of each of three apps (its `shows`): of the board
 diff --git a/packages/user/Supervisor/ui/src/host/peer-home.ts b/packages/user/Supervisor/ui/src/host/peer-home.ts
 new file mode 100644
 index 0000000..024a230
@@ -6881,19 +6950,19 @@ index 0575e15..8a829dd 100644
          expect(await until(() => answers.get(107))).toEqual({ method: "error", value: JOINED });
          // (The host's own check let it through: it was handed to the frame, which refused it and posted the mark.)
 diff --git a/packages/user/Supervisor/ui/src/host/remote.ts b/packages/user/Supervisor/ui/src/host/remote.ts
-index aee306f..471cffa 100644
+index df0c43d..1548203 100644
 --- a/packages/user/Supervisor/ui/src/host/remote.ts
 +++ b/packages/user/Supervisor/ui/src/host/remote.ts
-@@ -63,7 +63,7 @@ export type ToHost =
-       }
+@@ -65,7 +65,7 @@ export type ToHost =
      /** `shell`: the frame made this channel as the dock's (./shell.ts), the view of `app`. Said by a frame, which read the page's origin. Any other mark, or a member `terminal` (no frame of this tree says one): no channel is made. */
      /** `page`: the channel is a page of `app` that the person has open (host.ts `Channel.page`), by the frame's word. */
--    | { t: "attach"; ch: string; app: string; shell?: string; page?: boolean; watchSites?: readonly string[]; allowGuestSites?: boolean }
-+    | { t: "attach"; ch: string; app: string; shell?: string; page?: boolean; packed?: true; watchSites?: readonly string[]; allowGuestSites?: boolean }
+     /** `ticket`: the channel is one that shows a stored action of `app` (host.ts `Channel.ticket`), by the frame's word: the ticket's number in digits. Taken only with the dock's mark, only as a ticket's number (./show.ts `ticketOf`) and never beside `page`; said any other way, no channel is made. */
+-    | { t: "attach"; ch: string; app: string; shell?: string; page?: boolean; watchSites?: readonly string[]; allowGuestSites?: boolean; ticket?: string }
++    | { t: "attach"; ch: string; app: string; shell?: string; page?: boolean; packed?: true; watchSites?: readonly string[]; allowGuestSites?: boolean; ticket?: string }
      | { t: "detach"; ch: string }
      /**
       * `beside`: the call's byte values, as the page gave them (bytes; host.ts `call`).
-@@ -71,7 +71,9 @@ export type ToHost =
+@@ -73,7 +73,9 @@ export type ToHost =
       * `onlyReads`). A frame is this origin's own code, as the host is: its word for the channel's app is taken the
       * same way. Anything but `true` is no word.
       */
@@ -6904,7 +6973,7 @@ index aee306f..471cffa 100644
      /** The page `ch` opens a live query on its app's plugin (`query`: bytes, as the page gave them), and lets go of one (host.ts `live`, `liveStop`). `reads`: as a call's. */
      | { t: "live"; ch: string; id: number; query: Uint8Array; reads?: true }
      | { t: "live-stop"; ch: string; id: number }
-@@ -122,6 +124,7 @@ export type ToHost =
+@@ -124,6 +126,7 @@ export type ToHost =
      | { t: "token"; token: string | undefined };
  
  export type FromHost =
@@ -6912,7 +6981,7 @@ index aee306f..471cffa 100644
      | { t: "payload"; ch: string; payload: Payload }
      /** `needToken`: the host has no token for its user: read it from the key store and say it (`token`). */
      | { t: "welcome"; needToken: boolean }
-@@ -144,9 +147,16 @@ export type FromHost =
+@@ -146,9 +149,16 @@ export type FromHost =
      | { t: "renew" }
      | { t: "refused"; reason: string };
  
@@ -6931,15 +7000,15 @@ index aee306f..471cffa 100644
  
  /** Either end's port: a MessagePort, or anything that carries these messages. */
  export type Port<In, Out> = {
-@@ -686,6 +696,7 @@ export const serveHost = (
+@@ -693,6 +703,7 @@ export const serveHost = (
                      ...(message.shell !== undefined ? { shell: message.shell } : {}),
                      ...(message.page === true ? { page: true } : {}),
                      ...(message.watchSites ? { watchSites: message.watchSites, allowGuestSites: message.allowGuestSites === true } : {}),
 +                    ...(message.packed === true && message.page === true ? { packed: true as const } : {}),
+                     ...(ticket !== undefined ? { ticket } : {}),
                      send: (payload) => port.post({ t: "payload", ch, payload }),
                  };
-                 frame.channels.set(ch, channel);
-@@ -707,7 +718,23 @@ export const serveHost = (
+@@ -715,7 +726,23 @@ export const serveHost = (
                  const channel = frame.channels.get(message.ch);
                  frame.channels.delete(message.ch);
                  if (channel) void host?.then((h) => h.detach(channel));
@@ -6964,7 +7033,7 @@ index aee306f..471cffa 100644
                  const channel = frame.channels.get(message.ch);
                  if (!channel) return;
                  const fail = (text: string) =>
-@@ -715,7 +742,11 @@ export const serveHost = (
+@@ -723,7 +750,11 @@ export const serveHost = (
                  const run = () => {
                      if (signedOut || !host) return fail(signedOut ? SIGNED_OUT : "the host could not start");
                      host.then(
@@ -6977,7 +7046,7 @@ index aee306f..471cffa 100644
                          (e) => fail(`the host could not start: ${(e as Error)?.message ?? e}`),
                      );
                  };
-@@ -798,7 +829,22 @@ export const memoryPorts = (): { host: Port<ToHost, FromHost>; frame: Port<FromH
+@@ -806,7 +837,22 @@ export const memoryPorts = (): { host: Port<ToHost, FromHost>; frame: Port<FromH
  // ----------------------------------------------------------- a frame's end
  
  /** What a frame uses of a host, wherever the host is. */
@@ -7001,7 +7070,7 @@ index aee306f..471cffa 100644
  
  /** The host behind `port`, for this frame. `sign` has a transaction signed here. */
  export const remoteHost = (
-@@ -818,9 +864,11 @@ export const remoteHost = (
+@@ -826,9 +872,11 @@ export const remoteHost = (
  ): HostLike => {
      const channels = new Map<string, Channel>();
      const names = new Map<Channel, string>();
@@ -7014,16 +7083,15 @@ index aee306f..471cffa 100644
          else if (message.t === "refused") refused(message.reason);
          else if (message.t === "renew" || (message.t === "welcome" && message.needToken))
              renew().then(
-@@ -877,7 +925,7 @@ export const remoteHost = (
-             const ch = `${++last}`;
-             channels.set(ch, channel);
-             names.set(channel, ch);
--            port.post({ t: "attach", ch, app: channel.app, ...(channel.shell ? { shell: channel.shell } : {}), ...(channel.page ? { page: true } : {}), ...(channel.watchSites ? { watchSites: channel.watchSites, allowGuestSites: channel.allowGuestSites === true } : {}) });
-+            port.post({ t: "attach", ch, app: channel.app, ...(channel.shell ? { shell: channel.shell } : {}), ...(channel.page ? { page: true } : {}), ...(channel.packed ? { packed: true } : {}), ...(channel.watchSites ? { watchSites: channel.watchSites, allowGuestSites: channel.allowGuestSites === true } : {}) });
-         },
-         detach(channel) {
-             const ch = names.get(channel);
-@@ -886,6 +934,25 @@ export const remoteHost = (
+@@ -891,6 +939,7 @@ export const remoteHost = (
+                 app: channel.app,
+                 ...(channel.shell ? { shell: channel.shell } : {}),
+                 ...(channel.page ? { page: true } : {}),
++                ...(channel.packed ? { packed: true } : {}),
+                 ...(channel.watchSites ? { watchSites: channel.watchSites, allowGuestSites: channel.allowGuestSites === true } : {}),
+                 ...(channel.ticket !== undefined ? { ticket: channel.ticket.toString() } : {}),
+             });
+@@ -902,6 +951,25 @@ export const remoteHost = (
              names.delete(channel);
              port.post({ t: "detach", ch });
          },
@@ -7049,7 +7117,7 @@ index aee306f..471cffa 100644
          call(channel, id, method, args, beside, reads) {
              const ch = names.get(channel);
              if (ch === undefined) return;
-@@ -927,6 +994,7 @@ export const remoteHost = (
+@@ -943,6 +1011,7 @@ export const remoteHost = (
              if (ch !== undefined) port.post({ t: "background-answer", ch, ask, answer });
          },
          end() {

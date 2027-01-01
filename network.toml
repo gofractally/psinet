@@ -25,10 +25,11 @@
 # The sets of the pin (psibase:CMakeLists.txt): Minimal is the smallest boot, 37 packages with
 # what its packages name in turn, with no billing, no token service and no store. ProdDefault
 # and DevDefault are larger; DevDefault adds AuthAny, under which an account is anybody's.
-# psibase:tools/basesdk/ties-to-billing-and-wallet.txt counts the billing service, the token
-# service, Nft and the store as content of a launched network that stays in psibase's tree
-# "until it has a home". Those four are "not-placed" here, though the pin still builds them;
-# Credentials remains in the base while Invite is built by Psinet.
+# psibase:tools/basesdk/ties-to-billing-and-wallet.txt counts the token service, Nft and the
+# store as content of a launched network that stays in psibase's tree "until it has a home".
+# Those three are "not-placed" here, though the pin still builds them; the billing service has
+# left the base and is the folder fuel here; Credentials remains in the base while Invite is
+# built by Psinet.
 
 # ---- in the smallest set of the pin ---------------------------------------------------------
 
@@ -68,23 +69,25 @@ gofractally/profiles exists too (last push 2026-12-27)."""
 says = "SharedAccount"
 base = "ProdDefault"
 packages = ["MultiAuth", "Roles"]
-needs = ["AppStore", "Profiles", "Tokens", "VirtualServer"]
+needs = ["AppStore", "Profiles", "Tokens"]
 note = """
 psibase:packages/system/MultiAuth (the auth service of a shared account, with its pages) and \
-psibase:packages/system/Roles. MultiAuth names AppStore, and AppStore names Profiles, Tokens \
-and VirtualServer: it installs only where the store, the token service and billing are."""
+psibase:packages/system/Roles. MultiAuth names AppStore, and AppStore names Profiles and \
+Tokens: it installs only where the store and the token service are."""
 
 # ---- no source decided: still built by the pin ----------------------------------------------
 
 [part.billing]
 says = "billing"
-not-placed = "psibase:packages/system/VirtualServer"
-packages = ["VirtualServer"]
-needs = ["Tokens"]
+folder = "fuel"
+packages = ["Fuel"]
+needs = ["Tokens", "AppStore", "Ipfs"]
 note = """
-The pin builds it (sets TestDefault, DevDefault, ProdDefault). What switched billing on at a \
+The account fuel: what was psibase's billing service, copied with the account's name turned \
+(fuel/FROM.md). The base has none since its commit 5f8b65d269; the last that holds the \
+source is psibase@ec444a025a:packages/system/VirtualServer. What switched billing on at a \
 boot and made the network's token was the package Genesis, which has left: \
-psibase@ca1951cb05:packages/user/Genesis."""
+psibase@ca1951cb05:packages/user/Genesis. Here tools/signup.sh does both."""
 
 [part.tokens]
 says = "tokens"
@@ -106,14 +109,14 @@ Minimal. No repository of that name."""
 says = "(not in the launch list: the invite service gives its invites as credentials)"
 not-placed = "psibase:packages/system/Credentials"
 packages = ["Credentials"]
-needs = ["Tokens", "VirtualServer", "Nft", "Base64"]
+needs = ["Tokens", "Nft", "Base64"]
 note = "The pin builds it (sets DevDefault, ProdDefault). No repository of that name."
 
 [part.app-store]
 says = "app store"
 not-placed = "psibase:packages/user/AppStore"
 packages = ["AppStore"]
-needs = ["Profiles", "Tokens", "VirtualServer"]
+needs = ["Profiles", "Tokens"]
 note = """
 The pin builds it (sets DevDefault, ProdDefault). gofractally/appstore exists too (last push \
 2026-12-27)."""

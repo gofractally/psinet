@@ -9,10 +9,7 @@
 # the address without its slash), or calls a helper that sends a GraphQL request for it.
 # The count of a file is all of them together.
 # home/ui (a page)
-home/ui/src/asks.ts 1
 home/ui/src/billing.ts 1
-home/ui/src/brand.ts 1
-home/ui/src/main.ts 1
 home/ui/src/roles-hooks.ts 1
 # invite/ui (a page)
 invite/ui/src/accept.ts 1

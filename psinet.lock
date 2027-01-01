@@ -81,10 +81,10 @@ host = "any"
 # without its tester is refused.
 
 [[file]]
-name = "psitestw-0f5315366f.wasm"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.12/psitestw-0f5315366f.wasm"
-sha256 = "11989af71cb4b8b7242e08103505bf15740d06b1fabd5e14aebc6f1086243930"
-bytes = 5499846
+name = "psitestw-7a689e2a41.wasm"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.12/psitestw-7a689e2a41.wasm"
+sha256 = "e773aadf00b3275157d3ed9850a4418c80658107f1654a4448800f8f988cec74"
+bytes = 5496863
 host = "any"
 
 # The outside crates Psibase's macro modules are made of, as the pin's

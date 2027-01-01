@@ -801,7 +801,7 @@ def check_psi_icon(token, logo_id):
 
 
 def store_choices():
-    return query("appstore", '{preAdded app(account:"vserver"){card{version}}}')
+    return query("appstore", "{preAdded}")
 
 
 def verify_front_page():
@@ -844,8 +844,7 @@ def check_network(pin, packages):
     require(signup["open"] and signup["unit"] == "psi" and float(signup["fuel"]) > 0,
             "signup does not grant test fuel")
     store = store_choices()
-    require("fuel" in store["preAdded"] and "vserver" not in store["preAdded"]
-            and not store["app"], "wrong Fuel defaults")
+    require("fuel" in store["preAdded"], "wrong Fuel defaults")
     card = query("appstore", '{app(account:"fuel"){card{version}}}')["app"]
     folder = query("ipfs", '{folder(account:"fuel",path:"/site/listing"){id}}')["folder"]
     require(card and folder and card["card"]["version"] == folder["id"], "wrong Fuel listing")
