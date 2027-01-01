@@ -284,6 +284,34 @@ def reusable(app, last):
     return True
 
 
+def non_tester_inputs(raw):
+    """Remove exactly one browser tester from the list of fetched inputs."""
+    lock = tomllib.loads(raw.decode())
+    files = lock["file"]
+    other = [f for f in files if not re.fullmatch(r"psitestw-[0-9a-f]{10}\.wasm", f["name"])]
+    if len(other) + 1 != len(files):
+        raise ValueError("expected one browser tester")
+    return {**lock, "file": other}
+
+
+def only_tester_changed(previous, current):
+    # A new service pin changes the browser test chain. Its lock is only
+    # staged for rustTests. Compare the rest of the SDK inputs exactly.
+    before = previous.get("recipe", {})
+    commit = previous.get("psinet", "")
+    if (before.keys() != current.keys() or not re.fullmatch("[0-9a-f]{40}", commit)
+            or {k for k in before if before[k] != current[k]} != {"psinet.lock", "tester.lock"}):
+        return False
+    result = run("git", "show", commit + ":psinet.lock", stdout=subprocess.PIPE,
+                 stderr=subprocess.DEVNULL, check=False)
+    if result.returncode or digest(result.stdout) != before["psinet.lock"]:
+        return False
+    try:
+        return non_tester_inputs(result.stdout) == non_tester_inputs((ROOT/"psinet.lock").read_bytes())
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def build_apps(apps, jobs, rebuild):
     previous = read(BUILD) if BUILD.exists() and not rebuild else {}
     # Only the packager consumes compiler output. When it alone changes,
@@ -292,10 +320,12 @@ def build_apps(apps, jobs, rebuild):
     current = recipe()
     repack = before != current and before.keys() == current.keys() and all(
         before[k] == v for k, v in current.items() if k != "tools/app_package.py")
-    old = previous.get("apps", {}) if (repack or before == current) and SDK.is_file() else {}
+    tester_only = only_tester_changed(previous, current)
+    old = previous.get("apps", {}) if (repack or tester_only or before == current) and SDK.is_file() else {}
     pending = []
     for app in apps:
-        cached = reusable(app, old.get(app["account"]))
+        needs_tester = tester_only and any(deps["tester_locks"](ROOT/app["source"]))
+        cached = not needs_tester and reusable(app, old.get(app["account"]))
         if not cached or repack:
             pending.append((app, cached))
     repacks = sum(cached for _, cached in pending)

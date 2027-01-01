@@ -513,6 +513,46 @@ class TestPackage(unittest.TestCase):
                     self.assertEqual(compiler.call_count, compiles)
                     self.assertEqual(packager.call_count, packs)
 
+    def test_tester_swap_preserves_every_other_locked_input(self):
+        project = playground["only_tester_changed"]
+        sdk = b'[[file]]\nname="sdk"\nbytes=42\n'
+        old = sdk + b'[[file]]\nname="psitestw-1234567890.wasm"\n'
+        new = old.replace(b"1234567890", b"123456789a")
+        before = {"psinet.lock": hashlib.sha256(old).hexdigest(), "tester.lock": "a", "tool": "x"}
+        history = {"psinet": "0"*40, "recipe": before}
+        current = {"psinet.lock": hashlib.sha256(new).hexdigest(), "tester.lock": "b", "tool": "x"}
+        show = Mock(return_value=Mock(returncode=0, stdout=old))
+        with patch.dict(project.__globals__, ROOT=self.root, run=show):
+            lock = self.root/"psinet.lock"
+            lock.write_bytes(new)
+            self.assertTrue(project(history, current))
+            self.assertFalse(project(history, {**current, "tool": "y"}))
+            lock.write_bytes(new.replace(b"42", b"43"))
+            self.assertFalse(project(history, current))
+            lock.write_bytes(new)
+            show.return_value.stdout = old + b"# drift"
+            self.assertFalse(project(history, current))
+
+    def test_only_chain_suites_rebuild_for_a_tester_change(self):
+        run_build = playground["build_apps"]
+        compiler = Mock()
+        current = playground["recipe"]()
+        history = self.root/"previous.json"
+        history.write_text(json.dumps(dict(recipe=current, apps={})))
+        with patch.dict(run_build.__globals__, OUT=self.root, PACKAGES=self.out.parent, ROOT=self.root,
+                        BUILD=history, SDK=history, run=compiler, pack=Mock(return_value=[]),
+                        recipe=lambda: current, only_tester_changed=lambda *_: True,
+                        reusable=lambda *_: True, check_files=lambda *_: None):
+            app = {**self.app, "source": "app"}
+            suite = self.root/"app/tests/suite.json"
+            suite.parent.mkdir(parents=True, exist_ok=True)
+            suite.write_text("{}")
+            run_build([app], 1, False)
+            compiler.assert_not_called()
+            suite.write_text('{"rustTests": {}}')
+            run_build([app], 1, False)
+            compiler.assert_called_once()
+
     def test_cache_rejects_drift(self):
         build(self.app, self.folder, self.out)
         check = playground["reusable"]
