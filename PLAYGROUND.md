@@ -26,6 +26,7 @@ A bad platform, or one that is not the one named, stops the build.
 
 Open [App Store under Home](https://home.devchain.localhost:8793/@appstore/),
 [Exchange](https://home.devchain.localhost:8793/@ex/),
+[Pit](https://home.devchain.localhost:8793/@pit/) ([three-node review](PIT.md)),
 [Git](https://home.devchain.localhost:8793/@git/),
 [GitHub](https://home.devchain.localhost:8793/@github/),
 [Activity](https://home.devchain.localhost:8793/@activity/),
