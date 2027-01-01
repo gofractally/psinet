@@ -20,12 +20,12 @@ paths = [primary / "socket"]
 workers = []
 
 
-def request(i, service, endpoint, method="GET", **body):
+def request(i, service, endpoint, method="GET", *, syncing=False, **body):
     args = ["curl", "--unix-socket", paths[i], "-fsS", "--max-time", "15", "-X", method,
             f"http://{service}.{hosts[i]}/{endpoint}"]
     if body:
         args.extend(["-H", "Content-Type: application/json", "--data-binary", json.dumps(body)])
-    return sp.check_output(args)
+    return sp.check_output(args, stderr=sp.PIPE if syncing else None)
 
 
 def peers(i, endpoint):
@@ -67,7 +67,7 @@ def follow(folder, i):
 def synced():
     for i in (1, 2):
         try:
-            if request(i, "pit", "desk/pit+1/0/0")[:33] != network:
+            if request(i, "pit", "desk/pit+1/0/0", syncing=True)[:33] != network:
                 return False
         except sp.CalledProcessError:
             return False

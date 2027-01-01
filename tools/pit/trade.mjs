@@ -23,9 +23,7 @@ assert.equal(
   ).size,
   3,
 )
-const {
-  codecs: { introCodec },
-} = require(resolve(out, 'codec.cjs'))
+const { resolvedIntroCodec } = require(resolve(out, 'codec.cjs'))
 const fs = mkdtempSync(join(tmpdir(), 'pit-roundtrip-'))
 const sockets = [],
   pages = [],
@@ -65,16 +63,17 @@ function cli(i, args, input, negative) {
     )
   return r.stdout.trim()
 }
-function local(i, service, path, authorization) {
+function local(i, service, path, authorization, query) {
   return new Promise((ok, fail) => {
     const headers = { Host: service + '.' + hosts[i] }
     if (authorization) headers.Authorization = authorization
+    if (query) headers['Content-Type'] = 'application/graphql'
     const req = http.request(
       {
         socketPath: paths[i],
         headers,
         path,
-        method: authorization ? 'POST' : 'GET',
+        method: authorization || query ? 'POST' : 'GET',
       },
       (r) => {
         const parts = []
@@ -87,7 +86,7 @@ function local(i, service, path, authorization) {
       },
     )
     req.on('error', fail)
-    req.end()
+    req.end(query)
   })
 }
 function push(user, actions, negative) {
@@ -209,6 +208,10 @@ function finance(a) {
   ])
 }
 async function socket(i, actor, page, market) {
+  const introCodec = resolvedIntroCodec(async (query) => {
+    const response = await local(i, 'accounts', '/graphql', undefined, query)
+    return JSON.parse(response).data?.accountNames
+  })
   const login = cli(i, ['login', actor.name, '-s', actor.file])
   assert(/^bearer /i.test(login))
   const { ticket } = JSON.parse(
@@ -229,7 +232,7 @@ async function socket(i, actor, page, market) {
   ws.on('message', (raw) => {
     queue = queue
       .then(async () => {
-        const m = introCodec.unpack(new Uint8Array(raw))
+        const m = await introCodec.unpack(new Uint8Array(raw))
         if (m.type === 'hello') {
           assert.equal(m.account, actor.name)
           await page.evaluate((s) => window.market.open(s), market)

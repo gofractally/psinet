@@ -10,7 +10,7 @@ psio=$src/external/psio/js/src/types.ts
 test -f "$codec" && test -f "$psio"
 for target in node browser; do
     case "$target" in
-        node) entry=apps/chat/side-channels/tests/codec.ts; dest=codec.cjs ;;
+        node) entry="$codec"; dest=codec.cjs ;;
         browser) entry=tools/pit/browser.ts; dest=browser.js ;;
     esac
     esbuild "$entry" --platform="$target" --bundle --outfile="$out/$dest" \
