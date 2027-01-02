@@ -74,10 +74,10 @@ host = "any"
 # tester is refused.
 
 [[file]]
-name = "psitestw-125e17e9f8.wasm"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.13/psitestw-125e17e9f8.wasm"
-sha256 = "e773aadf00b3275157d3ed9850a4418c80658107f1654a4448800f8f988cec74"
-bytes = 5496863
+name = "psitestw-7bbd82ff73.wasm"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.13/psitestw-7bbd82ff73.wasm"
+sha256 = "107682ca3ecb2a6df593d9465145bc9b23f7084de180fffa9d4d6f59250cc3c7"
+bytes = 5496371
 host = "any"
 
 # The pin's packages that tester holds: each one an app's suite names
@@ -92,12 +92,12 @@ host = "any"
 # release above, and its name carries the pin like the tester's.
 
 [[file]]
-name = "tester-packages-125e17e9f8.tar.gz"
-url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.13/tester-packages-125e17e9f8.tar.gz"
-sha256 = "0b7bdc49afb53e845e74bce2e3fd9dc36737a4994fe7b6efa07cdbf114634634"
-bytes = 21413856
+name = "tester-packages-7bbd82ff73.tar.gz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.13/tester-packages-7bbd82ff73.tar.gz"
+sha256 = "28c600e41d7dfa210825eb7dc5f80af33dfe7b94cb8088210baf6d985b94f695"
+bytes = 21393245
 host = "any"
-unpack = "tester-packages/125e17e9f8"
+unpack = "tester-packages/7bbd82ff73"
 
 # The outside crates Psibase's macro modules are made of, as the pin's
 # rust/Cargo.lock names them. The SDK holds no copy of them as libraries:

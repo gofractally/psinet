@@ -1,7 +1,7 @@
 [submodule "psibase"]
 	path = psibase
 	url = https://github.com/gofractally/psibase.git
-	branch = bytemaster/head
+	branch = claude/sign-up-trial-1b
 [submodule "apps/devstore"]
 	path = apps/devstore
 	url = https://github.com/gofractally/devstore.git
@@ -137,8 +137,8 @@
 [submodule "apps/invite"]
 	path = apps/invite
 	url = https://github.com/gofractally/invite.git
-	branch = psinet
+	branch = codex/enrollment-trial-1b
 [submodule "home"]
 	path = home
 	url = https://github.com/gofractally/home.git
-	branch = psinet
+	branch = codex/psinet-signup-1b
