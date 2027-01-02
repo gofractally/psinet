@@ -22,7 +22,7 @@ class TestNetwork(unittest.TestCase):
         for pages in (8, 31, 33):
             query = Mock(side_effect=[{"billingService": "fuel"}, {"getBillingConfig": {}},
                                       {"proofPages": pages}])
-            with patch.dict(check.__globals__, query=query), self.assertRaisesRegex(
+            with patch.dict(check.__globals__, compiled=query), self.assertRaisesRegex(
                     SystemExit, f"proof memory is {pages} pages, expected 32"):
                 check("pin", {})
             query.assert_called_with("fuel", "{proofPages}")
@@ -126,7 +126,7 @@ class TestNetwork(unittest.TestCase):
     def test_token_check_rejects_wrong_issuer_and_swapped_image(self):
         check = playground["check_psi_icon"]
         token = dict(issuer="psi", name="psi", icon="cid")
-        with patch.dict(check.__globals__, query=lambda *_: {"token":token},
+        with patch.dict(check.__globals__, compiled=lambda *_: {"token":token},
                         request=lambda *_: b"logo"):
             self.assertEqual(check(3,"cid"), token)
             with self.assertRaises(SystemExit):
@@ -246,7 +246,7 @@ class TestNetwork(unittest.TestCase):
     def test_verify_rejects_other_billing_services(self):
         verify = playground["check_network"]
         for billing in (None, "another"):
-            with patch.dict(verify.__globals__, query=lambda *_: {"billingService": billing}):
+            with patch.dict(verify.__globals__, compiled=lambda *_: {"billingService": billing}):
                 with self.assertRaisesRegex(SystemExit, "must name @fuel"):
                     verify("pin", {"Fuel": {}, "Home": {}})
 

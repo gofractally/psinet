@@ -211,7 +211,8 @@ This check does not inspect precompiled third-party libraries or test code.
 Psinet allows 32 Wasm pages (2 MiB) for proof execution. Transact creates
 the native limits at the end of boot. Fuel then changes only the default
 8-page proof field. Existing custom limits and ordinary execution settings
-are preserved. Verify the result with `{proofPages}` on Fuel's GraphQL endpoint.
+are preserved. `python3 -I tools/playground.py verify` reads the result back with
+Fuel's `{proofPages}`, compiled and sent to Fuel's `/pql`.
 
 This is a Psinet consensus choice. The deployed Playground services did not
 require the increase. In the pinned Rust node, the original Ethereum verifier

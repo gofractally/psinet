@@ -546,7 +546,48 @@ def request(account, path, body=None, content="application/graphql", method=None
 
 
 def query(account, expression):
+    """A query as text, for what no service answers compiled at the pin.
+
+    Setcode, Exchange and Relay serve no /pql-schema, and the schema Files
+    serves lacks `folder`. Each use goes to `compiled` when its service
+    publishes the field.
+    """
     response = json.loads(request(account, "/graphql", expression.encode()))
+    require("data" in response and not response.get("errors"), f"query failed on {account}: {response}")
+    return response["data"]
+
+
+class Compiler:
+    """The run's one tools/pql-query.ts process, bundled from the pin's sources."""
+    process = None
+    work = None
+
+
+def compiled(account, expression):
+    """A query compiled against the schema its service serves and sent to /pql.
+
+    The answer reads as a text query's did, so a caller is the same for both.
+    Nothing is sent to /graphql.
+    """
+    if Compiler.process is None:
+        pin = runpy.run_path(str(ROOT/"tools/set-folder.py"))["pinned_commit"]()
+        source = OUT/"src"/pin
+        tools = list((OUT/"pages"/pin/".yarn/unplugged").glob("@esbuild-*/node_modules/@esbuild/*/bin/esbuild"))
+        require(len(tools) == 1 and (source/"external/psio/js/src/index.ts").is_file(),
+                "prepare the pinned page tools and PSIO before a compiled query")
+        Compiler.work = tempfile.TemporaryDirectory(dir=OUT, prefix="pql-")
+        tool = Path(Compiler.work.name)/"pql-query.mjs"
+        run(tools[0], ROOT/"tools/pql-query.ts", "--bundle", "--platform=node", "--format=esm",
+            "--log-level=warning", f"--alias:PSIO={source}/external/psio/js/src", f"--alias:BASE={source}",
+            f"--outfile={tool}")
+        Compiler.process = subprocess.Popen(["node", tool, SOCKET, HOST], text=True,
+                                            stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    asked = Compiler.process
+    asked.stdin.write(json.dumps({"account": account, "query": expression}) + "\n")
+    asked.stdin.flush()
+    line = asked.stdout.readline()
+    require(line, f"the compiled-query tool ended while asking {account}")
+    response = json.loads(line)
     require("data" in response and not response.get("errors"), f"query failed on {account}: {response}")
     return response["data"]
 
@@ -661,7 +702,7 @@ def verify(apps, report, pin):
         report[name]["compressed"] = sum(f["encoding"] == "br" for f in physical.values())
         report[name]["site"] = remote
         if app.get("lists") == "yes":
-            listing = query("appstore", f'{{app(account:"{name}"){{card{{version}}}}}}')["app"]
+            listing = compiled("appstore", f'{{app(account:"{name}"){{card{{version}}}}}}')["app"]
             require(listing and listing["card"]["version"] == remote, f"stale listing for {name}")
         code = {}
         for path, suffix in read(folder/"psibase.json").get("code", {}).items():
@@ -700,9 +741,7 @@ def verify(apps, report, pin):
             0 <= book["indexed"]["done"] <= book["indexed"]["handed"],
             "unexpected Exchange configuration or index counts")
     check_relays(pin)
-    response = json.loads(request("oply", "/graphql", b'{inspect(session:""){network sandbox}}'))
-    require("data" in response, f"Coinopoly inspect failed: {response}")
-    game = response["data"]["inspect"]
+    game = compiled("oply", '{inspect(session:""){network sandbox}}')["inspect"]
     require(game["network"].lower() == network and game["sandbox"] is False,
             "Coinopoly did not bind to the running chain")
     return network
@@ -738,7 +777,7 @@ def check_catalog(apps):
         if row.get("lists") == "yes":
             expected[row["account"]] = ROOT/row["source"]/"listing/appstore/img/icon.svg"
     expected["tokens"] = ROOT/"psibase/packages/user/Tokens/listing/appstore/img/icon.svg"
-    store = query("appstore", "{apps(first:100){edges{node{account name icon}} hasNextPage} featured{account}}")
+    store = compiled("appstore", "{apps(first:100){edges{node{account name icon}} hasNextPage} featured{account}}")
     require(not store["apps"]["hasNextPage"], "extend the Store check for pagination")
     cards = {e["node"]["account"]: e["node"] for e in store["apps"]["edges"]}
     require([c["account"] for c in store["featured"]] ==
@@ -774,7 +813,7 @@ def check_branding(pin):
         Path(image).write_bytes(logo)
         Path(profile).write_bytes(document)
         ids = build["handles"](str(binary(pin)), [image, profile])
-    actual = query("branding", "{networkName networkProfile logo}")
+    actual = compiled("branding", "{networkName networkProfile logo}")
     require(actual == {"networkName": name, "networkProfile": ids[profile], "logo": "/network_logo"},
             "unexpected network name, profile or logo")
     require(request("ipfs", "/ipfs/" + ids[profile]) == document, "wrong branding document")
@@ -788,7 +827,7 @@ def check_psi_icon(token, logo_id):
     # The record and the path the Tokens view actually loads must agree.
     token = int(token)
     require(0 < token < 2**32, "invalid billing token")
-    info = query("tokens", "{token(tokenId:%d){issuer name icon}}" % token)["token"]
+    info = compiled("tokens", "{token(tokenId:%d){issuer name icon}}" % token)["token"]
     require(info == {"issuer": "psi", "name": "psi", "icon": logo_id},
             "PSI does not use the published Psinet logo")
     require(request("tokens", "/proxy/ipfs/ipfs/" + logo_id) == request("branding", "/network_logo"),
@@ -797,7 +836,7 @@ def check_psi_icon(token, logo_id):
 
 
 def store_choices():
-    return query("appstore", "{preAdded}")
+    return compiled("appstore", "{preAdded}")
 
 
 def verify_front_page():
@@ -827,10 +866,10 @@ def check_code(pin, account, module):
 
 def check_network(pin, packages):
     """Read back the real boot choices. Never change an existing chain during verify."""
-    service = query("transact", "{billingService}")["billingService"]
+    service = compiled("transact", "{billingService}")["billingService"]
     require(service == "fuel", "Transact must name @fuel")
-    config = query("fuel", "{getBillingConfig{enabled token feeReceiver}}")["getBillingConfig"]
-    proof_pages = query("fuel", "{proofPages}")["proofPages"]
+    config = compiled("fuel", "{getBillingConfig{enabled token feeReceiver}}")["getBillingConfig"]
+    proof_pages = compiled("fuel", "{proofPages}")["proofPages"]
     require(proof_pages == 32, f"proof memory is {proof_pages} pages, expected 32")
     print(f"Proof memory: {proof_pages} pages")
     require(config and config["enabled"] and config["feeReceiver"] == "psi" and
@@ -841,7 +880,7 @@ def check_network(pin, packages):
             "signup does not grant test fuel")
     store = store_choices()
     require("fuel" in store["preAdded"], "wrong Fuel defaults")
-    card = query("appstore", '{app(account:"fuel"){card{version}}}')["app"]
+    card = compiled("appstore", '{app(account:"fuel"){card{version}}}')["app"]
     folder = query("ipfs", '{folder(account:"fuel",path:"/site/listing"){id}}')["folder"]
     require(card and folder and card["card"]["version"] == folder["id"], "wrong Fuel listing")
     for name, record in packages.items():
