@@ -104,12 +104,16 @@
 #   share/psibase/packages/     index.json and the packages
 #   share/psibase/config.in
 #   SHA256SUMS                  made where the set was built (sha256sum)
-#   BUILT-FROM                  one line: the commit the set was built from
-# The set is refused unless BUILT-FROM is the pin, or a commit psibase/ has
-# whose TREE is the pin's (git's id of every file: a merge that changed
-# nothing, as when a tested line is joined with the branch), and every file
-# that is taken has the sha256 the list gives. Nothing of two trees is ever
-# mixed.
+#   BUILT-FROM                  first line: the commit the set was built from;
+#                               a line `tree <id>` may follow: that commit's tree
+# The set is refused unless BUILT-FROM is the pin, or a commit whose TREE is
+# the pin's (git's id of every file: a merge that changed nothing, as when a
+# tested line is joined with the branch), and every file that is taken has
+# the sha256 the list gives. Where psibase/ has that commit its tree is read
+# from git; where it does not (the join was made on the machine that built
+# the set and pushed nowhere) the tree is the one the `tree` line gives. Both
+# are the set's own word for what it was built from, as the first line is.
+# Nothing of two trees is ever mixed.
 # What is taken: index.json, the packages it names, config.in. The manifest
 # records that the part was taken, not built here.
 #
@@ -899,12 +903,17 @@ packages_from() { # <folder>: a set built elsewhere from the same commit
         case $from in ""|*[!0-9a-f]*) from_tree= ;;
             *) from_tree=$(git -C "$tree" rev-parse -q --verify "$from^{tree}" 2> /dev/null) ;;
         esac
+        held="whose tree is this commit's"
+        if [ -z "$from_tree" ]; then
+            from_tree=$(awk '$1 == "tree" && NF == 2 { print $2; exit }' "$set_dir/BUILT-FROM")
+            held="a commit psibase/ does not hold, whose tree the set gives as this commit's"
+        fi
         [ ${#from} = 40 ] && [ -n "$from_tree" ] &&
             [ "$from_tree" = "$(git -C "$tree" rev-parse "$pin^{tree}")" ] ||
             refuse "the set of $set_dir says it was built from '$from';" \
-                "the pin is $pin, and psibase/ does not have that commit with the pin's" \
-                "tree. Nothing of two trees is mixed: nothing was taken"
-        built_at="$from, whose tree is this commit's ($from_tree)"
+                "the pin is $pin, and neither psibase/ nor the set's own tree line gives" \
+                "that commit the pin's tree. Nothing of two trees is mixed: nothing was taken"
+        built_at="$from, $held ($from_tree)"
     fi
     check_index "$set_dir"
     sums=$set_dir/SHA256SUMS

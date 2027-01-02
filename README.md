@@ -181,10 +181,11 @@ sh tools/build.sh --packages-from <folder>
 <folder>/share/psibase/packages/    index.json and the packages
 <folder>/share/psibase/config.in
 <folder>/SHA256SUMS                 made where the set was built (sha256sum)
-<folder>/BUILT-FROM                 one line: the commit the set was built from
+<folder>/BUILT-FROM                 first line: the commit the set was built from; a line `tree <id>` may follow
 ```
 
-The set is refused when `BUILT-FROM` is neither the pin nor a commit `psibase/` has with the pin's tree (a merge that changed no file): nothing of two trees is ever mixed. Every
+The set is refused when `BUILT-FROM` is neither the pin nor a commit with the pin's tree (a merge that changed no file): nothing of two trees is ever mixed. The tree of a commit
+`psibase/` holds is read from git; for a join made where the set was built and pushed nowhere, it is the one the set's `tree` line gives. Every
 file that is taken must have the sha256 that `SHA256SUMS` gives, and each package the one that
 `index.json` gives. Only `index.json`, the packages it names and `config.in` are copied. The
 manifest then says that the part was taken, not built here.
