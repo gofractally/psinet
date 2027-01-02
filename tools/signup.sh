@@ -2,23 +2,21 @@
 # Opens sign-up on the TEST chain tools/boot.sh left running, where the
 # chain is psinet's: the account `fuel` bills.
 #
-#   tools/signup.sh [<argument of psibase's open-signup.sh>...]
-#   tools/signup.sh --billing-only                    steps 1 to 3 and 5: the
-#                                                     token, the fuel, the
-#                                                     switch; SIGN-UP IS LEFT
-#                                                     AS IT IS
-#   tools/boot.sh --signup     the boot, then this
-#                                                     with --dev-provider
+#   tools/signup.sh [--dev-provider]     all five steps; with --dev-provider
+#                                        the node's own test provider is on
+#   tools/signup.sh --billing-only       steps 1 to 3 and 5: the token, the
+#                                        fuel, the switch; SIGN-UP IS LEFT
+#                                        AS IT IS
+#   tools/boot.sh --signup               the boot, then this with
+#                                        --dev-provider
 #
-# WHY PSINET HAS A STEP OF ITS OWN. psibase's boot script (tools/page-load/
-# boot-chain.sh, which tools/boot.sh runs) opens sign-up by psibase's own
-# script, tools/signup/open-signup.sh, which asks the chain who bills and
-# in which token. On a chain of psibase's own sets nobody bills, and that
-# is all it takes. On psinet's chain `fuel` bills from the boot and names
-# no token until it is told one (fuel.init_billing): psibase's script
-# stops there ("the billing service fuel named no token") and the boot
-# goes on with sign-up closed. And the node's sign-up service gives an
-# invite only where billing is ON. So this script does, in this order:
+# WHY PSINET HAS A STEP OF ITS OWN. On psinet's chain `fuel` bills from the
+# boot and names no token until it is told one (fuel.init_billing), and a
+# new account enters through psinet's own Invite: the node's sign-up
+# service (x-signup) signs an invitation for a visitor a provider vouches
+# for, and Invite's CAMPAIGN pays what the new account starts with. The
+# host holds no money and makes no account. So this script does, in this
+# order:
 #
 #   1. THE TOKEN'S ACTS, as tools/demo-fuel.sh has them in stage B (its
 #      steps 1 to 3; the figures are that stage's, and the two are changed
@@ -38,12 +36,23 @@
 #      which the account `accounts` pays for). What a real launch funds is
 #      not decided by this tool.
 #   3. THE SWITCH (stage B's step 6): fuel.enable_billing, sent by fuel.
-#   4. SIGN-UP OPENED, by psibase's own script of the pin, `open-signup.sh
-#      --from prod` with the arguments this script was given (--dev-provider,
-#      a provider's settings, what an invite gives, the limits: that
-#      script's --help says each). The producer pays the inviting account
-#      its fuel and its tokens out of its half. Nothing of that script is
-#      done here a second way.
+#   4. SIGN-UP OPENED THROUGH INVITE:
+#      a. the host's public signing point is read (GET x-signup/issuer, over
+#         the node's socket: the node's vault holds the key);
+#      b. Invite's campaign for that point is made and paid by the producer,
+#         by Invite's own script of the pin (apps/invite/tools/campaign.py,
+#         whose --settings names them): the sponsor's account, its child
+#         that is the campaign, the seats, what a new account is given.
+#         Left out where Invite's check says the campaign is approved for
+#         this point already;
+#      c. the host's WHOLE configuration is written (PUT x-signup/config:
+#         a member left out of it is unset): open, the invite service, the
+#         campaign, how many invitations one sign-in and all together are
+#         given in an hour, the test provider as asked, no outside
+#         provider. Left out where the host names this campaign already, so
+#         that a provider set later is not written over;
+#      d. Invite's check of the campaign (its seats, the point, the two
+#         allowances), and the host's own word that it can issue.
 #   5. The token's number, in the file psi-token of the chain's folder,
 #      where psibase's boot script puts it on a chain that names one.
 #
@@ -52,11 +61,10 @@
 # a visitor through the port.
 #
 # A STEP THAT IS DONE IS NOT DONE AGAIN: where `fuel` names a token already
-# the token's acts are left out, and where billing is on the fuel is not
-# bought again and the switch is not sent. Step 4 runs each time (psibase's
-# script sets the whole configuration anew, and pays the inviting account
-# again). So a chain whose billing was switched on with --billing-only has
-# sign-up opened later by this script run again without it.
+# the token's acts are left out, where billing is on the fuel is not bought
+# again and the switch is not sent, and step 4 leaves out what is there. So
+# a chain whose billing was switched on with --billing-only has sign-up
+# opened later by this script run again without it.
 #
 # THIS IS A TEST CHAIN'S TOOL. It sends as psi, as fuel and as the producer
 # with no key, which works where the producer's account is anybody's (a
@@ -65,8 +73,9 @@
 # every sender on the chain needs fuel, and tools/demo-fuel.sh stage B,
 # which shows the switch, has nothing left to show on that chain.
 #
-# NEEDS: a chain of tools/boot.sh (psinet's set: the package
-# Fuel, the account psi), bash and python3 (psibase's script needs them).
+# NEEDS: a chain of tools/boot.sh (psinet's set: the package Fuel, the
+# accounts psi and invite), python3, curl and node, and what
+# tools/playground.py build made of Invite (its campaign check).
 # What is sent and what the chain answered is kept in the chain's folder
 # (out/chain/psinet-first/signup/), which `boot.sh stop` removes with it.
 # THIS SCRIPT REMOVES NOTHING.
@@ -83,8 +92,9 @@ producer=prod
 # THE ONE LIST of the accounts that are bought fuel before the switch. fuel
 # sends the switch; the producer pays and asks; psi is owed the fees and
 # asks for them; `accounts` pays for an account made by the admin tool (a
-# step of a TEST chain's boot: see 2 above).
-fueled="fuel $producer psi accounts"
+# step of a TEST chain's boot: see 2 above); `invite` sends its own acts of
+# the campaign.
+fueled="fuel $producer psi accounts invite"
 # The figures of tools/demo-fuel.sh, stage B.
 supply=210000000000000
 half=105000000000000
@@ -100,11 +110,13 @@ fail() {
 have() { command -v "$1" > /dev/null 2>&1; }
 
 billing_only=0
-if [ "${1:-}" = --billing-only ]; then
-    billing_only=1
-    shift
-    [ $# -eq 0 ] || refuse "--billing-only takes no argument more: sign-up is not opened by it"
-fi
+dev_provider=false
+case $#:${1:-} in
+    0:) ;;
+    1:--billing-only) billing_only=1 ;;
+    1:--dev-provider) dev_provider=true ;;
+    *) refuse "usage: signup.sh [--dev-provider | --billing-only]" ;;
+esac
 case $host in
     "" | *[!a-z0-9.-]*) refuse "'$host' is not a host name" ;;
 esac
@@ -116,7 +128,7 @@ case $pin in
 esac
 tool=$top/out/cache/$pin/rust/release/psibase
 [ -x "$tool" ] || refuse "there is no $tool. First: sh tools/build.sh"
-for t in bash python3 curl; do
+for t in python3 curl; do
     have "$t" || refuse "the tool '$t' is not on PATH"
 done
 [ -S "$chain/socket" ] ||
@@ -125,10 +137,31 @@ done
 [ -e "$top/psibase/.git" ] || refuse "psibase/ is empty"
 at=$(git -C "$top/psibase" rev-parse HEAD) || refuse "psibase/ is not a git tree"
 [ "$at" = "$pin" ] || refuse "psibase/ is at $at; psibase.lock pins $pin"
-opener=$top/psibase/tools/signup/open-signup.sh
-[ -f "$opener" ] || refuse "there is no psibase/tools/signup/open-signup.sh"
-git -C "$top/psibase" diff --quiet HEAD -- tools/signup ||
-    refuse "psibase/tools/signup is not as the pin has it"
+campaign_tool=$top/apps/invite/tools/campaign.py
+probe=$top/out/own/$pin/check-invite-campaign.cjs
+if [ "$billing_only" = 0 ]; then
+    have node || refuse "the tool 'node' is not on PATH (Invite's campaign check runs in it)"
+    [ -f "$campaign_tool" ] || refuse "there is no apps/invite/tools/campaign.py: the Invite" \
+        "of this commit has no campaign script"
+    [ -z "$(git -C "$top/apps/invite" status --porcelain -- tools)" ] ||
+        refuse "apps/invite/tools is not as its commit has it"
+    [ -f "$probe" ] || refuse "there is no $probe. First: tools/playground.py build"
+    # The campaign Invite's script makes, in its own words: the sponsor, its
+    # child that is the campaign, and what a new account is given (the gift
+    # and the starter fuel, in the token's smallest unit).
+    setting() {
+        python3 -I "$campaign_tool" --settings | python3 -I -c '
+import json, re, sys
+value = json.load(sys.stdin)[sys.argv[1]]
+text = value if isinstance(value, str) else json.dumps(value)
+if not re.fullmatch(r"[a-z0-9+-]{1,40}", text):
+    raise SystemExit(1)
+print(text)' "$1"
+    }
+    sponsor=$(setting primary) && campaign=$(setting child) && gift=$(setting gift) &&
+        starter=$(setting starter) ||
+        refuse "apps/invite/tools/campaign.py --settings did not name its campaign"
+fi
 mkdir -p "$kept" "$top/out/tmp" || refuse "could not make $kept"
 
 # ---- what is sent, and what the chain answered ------------------------------
@@ -278,18 +311,83 @@ esac
 
 # ---- 4. sign-up, opened by psibase's own script ------------------------------
 
+# The node's sign-up service, asked as its admin: over the node's own socket.
+A() { curl -sS --max-time 30 --unix-socket "$chain/socket" "$@"; }
+asked() { # <name> <path>: the answer in $kept/<name>.json; only 200 is taken
+    code=$(A -o "$kept/$1.json" -w '%{http_code}' "http://x-signup.$host$2") ||
+        fail "the sign-up service did not answer GET $2"
+    [ "$code" = 200 ] ||
+        fail "the sign-up service answered $code to GET $2: $(cut -c1-300 "$kept/$1.json")"
+}
+member() { # <name> <member>: a member of the answer kept as <name>, as text
+    python3 -I -c '
+import json, sys
+value = json.load(open(sys.argv[1])).get(sys.argv[2])
+print(value if isinstance(value, str) else json.dumps(value))' "$kept/$1.json" "$2"
+}
+checked() { # <name>: Invite's check of the campaign, its words in $kept/<name>.log
+    node "$probe" "$chain/socket" "$host" "$campaign" "$point" "$gift" "$starter" \
+        > "$kept/$1.log" 2>&1
+}
 if [ "$billing_only" = 1 ]; then
     say "4. SIGN-UP IS LEFT AS IT IS (--billing-only): this script, run again without it," \
         "opens it"
-elif TMPDIR="$top/out/tmp" bash "$opener" --from "$producer" "$@" \
-        "$chain/socket" "$host" "$tool" -a "http://$host/" --proxy "unix:$chain/socket" \
-        > "$kept/open.log" 2>&1; then
-    say "4. psibase's script opened sign-up (tools/signup/open-signup.sh --from $producer $*)." \
-        "Its last line: $(tail -n 1 "$kept/open.log" | cut -c1-400)"
 else
-    say "what psibase's script said last:"
-    tail -n 6 "$kept/open.log" | cut -c1-400 | sed 's/^/signup:     /'
-    fail "psibase's script did not open sign-up (out/chain/psinet-first/signup/open.log)"
+    asked issuer /issuer
+    point=$(member issuer key)
+    case $point in
+        04*) [ ${#point} = 130 ] || point= ;;
+        *) point= ;;
+    esac
+    case $point in
+        "" | *[!0-9a-fA-F]*)
+            fail "the sign-up service named no signing point (GET /issuer):" \
+                "$(member issuer why | cut -c1-300)" ;;
+    esac
+    if checked campaign-before; then
+        say "4b. Invite's campaign $campaign is approved for this host's point already:" \
+            "it is not made again"
+    else
+        python3 -I "$campaign_tool" --host "$host" --socket "$chain/socket" --psibase "$tool" \
+            --producer "$producer" --issuer "$point" > "$kept/campaign.log" 2>&1 || {
+            tail -n 6 "$kept/campaign.log" | cut -c1-400 | sed 's/^/signup:     /'
+            fail "Invite's script did not make the campaign (out/chain/psinet-first/signup/campaign.log)"
+        }
+        say "4b. $(tail -n 1 "$kept/campaign.log" | cut -c1-300)"
+    fi
+    asked config-before /config
+    if [ "$(member config-before open)" = true ] &&
+            [ "$(member config-before invite_service)" = invite ] &&
+            [ "$(member config-before campaign)" = "$campaign" ]; then
+        say "4c. the host is open through invite and $campaign already: its configuration" \
+            "is left as it is"
+    else
+        config="{\"open\":true,\"dev_provider\":$dev_provider,\"inviter\":\"$sponsor\",\
+\"invite_service\":\"invite\",\"campaign\":\"$campaign\",\
+\"max_per_identity\":3,\"identity_window_seconds\":3600,\
+\"max_in_all\":100,\"all_window_seconds\":3600,\"providers\":[]}"
+        printf '%s\n' "$config" > "$kept/config-sent.json"
+        code=$(A -o "$kept/config.out" -w '%{http_code}' -X PUT "http://x-signup.$host/config" \
+            -H 'Content-Type: application/json' -d "$config") ||
+            fail "the sign-up service did not answer PUT /config"
+        case $code in
+            2??) ;;
+            *) fail "the sign-up service answered $code to PUT /config:" \
+                "$(cut -c1-300 "$kept/config.out")" ;;
+        esac
+        say "4c. the host's configuration is written: open through invite and $campaign," \
+            "3 invitations a sign-in and 100 in all in an hour, test provider $dev_provider"
+    fi
+    checked campaign-after || {
+        tail -n 3 "$kept/campaign-after.log" | cut -c1-400 | sed 's/^/signup:     /'
+        fail "Invite's check of the campaign did not pass"
+    }
+    asked issuer-after /issuer
+    [ "$(member issuer-after ready)" = true ] ||
+        fail "the sign-up service says it cannot issue: $(member issuer-after why | cut -c1-300)"
+    [ "$(member issuer-after key)" = "$point" ] ||
+        fail "the sign-up service names another signing point than the campaign was made for"
+    say "4d. $(tail -n 1 "$kept/campaign-after.log" | cut -c1-300)"
 fi
 
 # ---- 5. the token's number beside the chain ----------------------------------
@@ -312,6 +410,6 @@ status=$(curl -sS --max-time 20 --cacert "$ca/ca.pem" \
     fail "the sign-up service did not answer through the port: $status"
 say "the sign-up service answers a visitor: $status"
 case $status in
-    *'"open":true'*) ;;
-    *) fail "the sign-up service does not say that it is open" ;;
+    *'"open":true'*'"invite_service":"invite"'*) ;;
+    *) fail "the sign-up service does not say that it is open through invite" ;;
 esac

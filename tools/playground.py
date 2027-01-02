@@ -423,6 +423,7 @@ def network_packages(pin, build):
         require(not path.is_symlink() and not note.is_symlink(), f"unexpected link for {name}")
         if not path.is_file() or not note.is_file() or not expected.issubset(note.read_text().splitlines()):
             stale = True
+    stale = stale or invite["probe_kept"]() is None
     if build and stale:
         run("sh", "tools/prepare-pages.sh")
         run(sys.executable, "-I", "tools/invite.py")
@@ -430,6 +431,7 @@ def network_packages(pin, build):
         _, checksum, _, tree = packages["own_package"](name, account, source, index)
         result[name] = {"sha256": checksum, "tree": tree}
     invite["verify"](OUT/"packages")
+    require(invite["probe_kept"]() is not None, "Invite's campaign check is not the one its package was built with")
     return result
 
 
@@ -875,6 +877,25 @@ def check_code(pin, account, module):
     return expected
 
 
+def check_campaign():
+    """Invite's own check of the campaign the host issues for: its seats, the
+    host's public point and what a new account is given, as Invite's script
+    of the pin names them. Returns the check's line."""
+    invite = runpy.run_path(str(ROOT/"tools/invite.py"))
+    probe = invite["probe_kept"]()
+    require(probe is not None, "Invite's campaign check is missing; run build")
+    said = run(sys.executable, "-I", ROOT/invite["SOURCE"]/"tools/campaign.py", "--settings",
+               stdout=subprocess.PIPE).stdout
+    settings = json.loads(said)
+    issuer = json.loads(request("x-signup", "/issuer"))
+    require(issuer.get("ready") and issuer.get("invite_service") == "invite" and
+            issuer.get("campaign") == settings["child"] and re.fullmatch("04[0-9a-fA-F]{128}", issuer.get("key") or ""),
+            "the sign-up service is not ready to issue for Invite's campaign: " + str(issuer.get("why", ""))[:200])
+    checked = run("node", probe, SOCKET, HOST, settings["child"], issuer["key"],
+                  str(settings["gift"]), str(settings["starter"]), stdout=subprocess.PIPE, text=True).stdout
+    return checked.strip().splitlines()[-1]
+
+
 def check_network(pin, packages):
     """Read back the real boot choices. Never change an existing chain during verify."""
     service = compiled("transact", "{billingService}")["billingService"]
@@ -887,8 +908,8 @@ def check_network(pin, packages):
             str(config["token"]) == (SOCKET.parent/"psi-token").read_text().strip(),
             "Fuel is not billing in the test token")
     signup = json.loads(request("x-signup", "/status"))
-    require(signup["open"] and signup["unit"] == "psi" and float(signup["fuel"]) > 0,
-            "signup does not grant test fuel")
+    require(signup["open"] and signup.get("invite_service") == "invite", "sign-up is not open through @invite")
+    campaign = check_campaign()
     store = store_choices()
     require("fuel" in store["preAdded"], "wrong Fuel defaults")
     card = compiled("appstore", '{app(account:"fuel"){card{version}}}')["app"]
@@ -937,8 +958,8 @@ def check_network(pin, packages):
             if name == "Fuel":
                 record["code"] = check_code(pin, "fuel", archive.read("service/fuel.wasm"))
         print(f"@{account}: {record['files']} stored files, entry points matched", flush=True)
-    print(f"Transact bills through @fuel in token {config['token']}, signup gives {signup['fuel']} fuel")
-    return {"service": service, **config, "signupFuel": signup["fuel"], "proofPages": proof_pages}
+    print(f"Transact bills through @fuel in token {config['token']}, sign-up is open through @invite: {campaign}")
+    return {"service": service, **config, "signupCampaign": campaign, "proofPages": proof_pages}
 
 
 def install_introducer(pin):

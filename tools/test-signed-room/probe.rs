@@ -134,7 +134,7 @@ fn main() {
     let signup: serde_json::Value =
         serde_json::from_slice(&query("x-signup", "status", "", &[])).unwrap();
     assert_eq!(signup["open"], true);
-    assert_eq!(signup["unit"], "psi");
+    assert_eq!(signup["invite_service"], "invite");
 
     let room = "lobby";
     let read = || {

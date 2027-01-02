@@ -15,6 +15,19 @@ ROOT = HERE.parent
 OUT = ROOT / "out"
 SOURCE = "apps/invite"
 PACKAGES = ("PsinetInvite",)
+# Invite's check of its sign-up campaign on a running chain, which its build
+# writes beside the app and never into it. tools/signup.sh and the boot's
+# verification run it. Kept beside the package, its sha256 in the note.
+PROBE = "check-invite-campaign.cjs"
+
+
+def probe_kept():
+    """The kept check, if it is the one the package's note names."""
+    path, note = OUT/"packages"/PROBE, OUT/"packages"/(PACKAGES[0] + ".from")
+    if not path.is_file() or path.is_symlink() or not note.is_file():
+        return None
+    said = "probe " + hashlib.sha256(path.read_bytes()).hexdigest()
+    return path if said in note.read_text().splitlines() else None
 
 
 def inputs():
@@ -82,12 +95,16 @@ def build():
         archive = stage/"PsinetInvite.psi"
         runpy.run_path(str(HERE/"app_package.py"))["build_package"](app, stage/"app", archive)
         verify(stage)
+        probe = stage/PROBE
+        require(probe.is_file() and not probe.is_symlink(),
+                "Invite's build wrote no " + PROBE + " beside the app: this Invite has no campaign check")
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
         note = archive.with_suffix(".from")
-        note.write_text(f"package PsinetInvite\naccount invite\nsource {SOURCE}\nagainst {pin}\ntree {app['pin']}\ninputs {inputs()}\nsha256 {digest}\n")
+        note.write_text(f"package PsinetInvite\naccount invite\nsource {SOURCE}\nagainst {pin}\ntree {app['pin']}\ninputs {inputs()}\nsha256 {digest}\n"
+                        f"probe {hashlib.sha256(probe.read_bytes()).hexdigest()}\n")
         dest = OUT/"packages"
         dest.mkdir(parents=True, exist_ok=True)
-        for file in (archive, note):
+        for file in (archive, probe, note):
             shutil.copyfile(file,dest/file.name)
 
 
