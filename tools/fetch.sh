@@ -13,6 +13,8 @@
 #
 # A file that is already at out/fetched/<name> is not fetched again: its
 # length and sha256 are checked again. Check the extracted CLI as well.
+# An archive that is unpacked already is not unpacked again: every path it
+# names must still be in out/<unpack>/, folders too, or this script stops.
 #
 # Nothing is installed on the machine and nothing is run: what a fetched
 # file holds is another party's, and this script only keeps it.
@@ -75,6 +77,27 @@ wanted() { # <name>: asked for on the command line, or nothing was asked for
     return 1
 }
 
+# The paths of a listing on stdin that <folder> does not hold: how many, and
+# the first. A clean-up of a temporary place removes the empty folders of an
+# unpacked tree and leaves its files: a compiler then finds no header where
+# a folder was. A name with a backslash is the listing's own spelling of
+# another character and is not judged.
+gone() { # <folder>
+    count=0
+    first=
+    while IFS= read -r member; do
+        case $member in
+            "" | *\\*) continue ;;
+        esac
+        if [ -e "$1/$member" ] || [ -L "$1/$member" ]; then
+            continue
+        fi
+        count=$((count + 1))
+        [ -n "$first" ] || first=$member
+    done
+    echo "$count $first"
+}
+
 asked="$*"
 found=0
 while read -r name url sha bytes host unpack; do
@@ -131,6 +154,15 @@ while read -r name url sha bytes host unpack; do
                     tar -xOf "$file" psidk | cmp -s - "$into/psidk" ||
                     refuse "cached executable does not match $name in out/$unpack"
                 ;;
+        esac
+        listing=$(tar -tf "$file") || refuse "$file could not be listed"
+        missing=$(printf '%s\n' "$listing" | gone "$into")
+        case $missing in
+            "0 "*) ;;
+            *) refuse "out/$unpack no longer holds ${missing%% *} of the paths $name names" \
+                "(the first: ${missing#* }). Something has removed them since it was" \
+                "unpacked; a clean-up of a temporary place removes empty folders." \
+                "Remove out/$unpack and run this again" ;;
         esac
         say "$name is unpacked already in out/$unpack"
         continue
