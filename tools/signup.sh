@@ -138,7 +138,9 @@ done
 at=$(git -C "$top/psibase" rev-parse HEAD) || refuse "psibase/ is not a git tree"
 [ "$at" = "$pin" ] || refuse "psibase/ is at $at; psibase.lock pins $pin"
 campaign_tool=$top/apps/invite/tools/campaign.py
-probe=$top/out/own/$pin/check-invite-campaign.cjs
+# Where tools/invite.py keeps the check it built with Invite's package (its
+# PsinetInvite.from names the file's sha256; tools/playground.py holds it to that).
+probe=$top/out/packages/check-invite-campaign.cjs
 if [ "$billing_only" = 0 ]; then
     have node || refuse "the tool 'node' is not on PATH (Invite's campaign check runs in it)"
     [ -f "$campaign_tool" ] || refuse "there is no apps/invite/tools/campaign.py: the Invite" \
