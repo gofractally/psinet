@@ -430,5 +430,48 @@ class TestPackage(unittest.TestCase):
             build(self.app, self.folder, self.out)
 
 
+class Campaign(unittest.TestCase):
+    """The campaign check: Invite's own probe is run for the campaign the host says it issues for."""
+    POINT = "04" + "ab" * 64
+    SETTINGS = dict(primary="signupsvc", child="signupsvc+1", seats=100, gift=80000, starter=250000)
+
+    def check(self, issuer, probe=Path("kept/check.cjs"), said="one line\ncampaign approved\n"):
+        check = playground["check_campaign"]
+        ran = []
+
+        def run(*args, **kw):
+            ran.append(args)
+            out = json.dumps(self.SETTINGS) if args[-1] == "--settings" else said
+            return Mock(stdout=out)
+        kit = Mock(run_path=lambda _: dict(probe_kept=lambda: probe, SOURCE="apps/invite"))
+        with patch.dict(check.__globals__, run=run, runpy=kit,
+                        request=lambda service, path: json.dumps(issuer).encode()):
+            return check(), ran
+
+    def issuer(self, **other):
+        return dict(dict(ready=True, why="", invite_service="invite", campaign="signupsvc+1", key=self.POINT), **other)
+
+    def test_the_probe_is_run_for_the_hosts_campaign_and_point(self):
+        line, ran = self.check(self.issuer())
+        self.assertEqual(line, "campaign approved")
+        g = playground["check_campaign"].__globals__
+        self.assertEqual(ran[-1], ("node", Path("kept/check.cjs"), g["SOCKET"], g["HOST"],
+                                   "signupsvc+1", self.POINT, "80000", "250000"))
+
+    def test_a_host_that_cannot_issue_is_refused_with_its_reason(self):
+        with self.assertRaisesRegex(SystemExit, "not ready to issue.*the vault is locked"):
+            self.check(self.issuer(ready=False, why="the vault is locked"))
+
+    def test_another_campaign_service_or_point_is_refused(self):
+        for other in (dict(campaign="other+1"), dict(invite_service="other"), dict(key="04ab"), dict(key=None),
+                      dict(key="05" + "ab" * 64)):
+            with self.subTest(other=other), self.assertRaisesRegex(SystemExit, "not ready to issue"):
+                self.check(self.issuer(**other))
+
+    def test_a_build_without_the_check_is_refused(self):
+        with self.assertRaisesRegex(SystemExit, "campaign check is missing"):
+            self.check(self.issuer(), probe=None)
+
+
 if __name__ == "__main__":
     unittest.main()
