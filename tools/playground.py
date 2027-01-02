@@ -122,13 +122,16 @@ def prepare_platform(platform, pin, cache, source):
         present = deps["platform_location"](platform, cache, source or cache)
     run("sh", "tools/accounts.sh", "--install-sdk")
     run(SDK, "doctor")
+    # The pin's sources and its PSIO, whether or not the platform is compiled
+    # here: check_platform_sources reads PSIO's folders from that checkout, and
+    # a checkout handed both caches would otherwise never have fetched it.
+    run("sh", "tools/build.sh", "page-sources")
     if not present:
         if source is None:
             # The platform is every library of Psibase an app links, built
             # from the pin by tools/platform/build.mjs. What it makes is
             # installed only if it is the platform that platform.lock names.
             print(f"Building platform {platform['handle']} from Psibase {pin}", flush=True)
-            run("sh", "tools/build.sh", "page-sources")
             with tempfile.TemporaryDirectory(dir=SDK.parent.parent) as scratch:
                 output = Path(scratch)/"platform"
                 run("node", "--stack-size=12288", ROOT/"tools/platform/build.mjs",

@@ -86,6 +86,9 @@ class Bootstrap(unittest.TestCase):
         self.assertEqual(self.calls[5:], [(self.sdk, "platform", "check", self.root)])
         self.calls.clear()
         self.prepare(self.lock, self.pin, self.cache, None)
+        # The sources are fetched where nothing is compiled too: the check of
+        # the installed platform's sources reads them.
+        self.assertIn(("sh", "tools/build.sh", "page-sources"), self.calls)
         self.assertEqual(self.calls[-1], (self.sdk, "platform", "check", self.root))
         self.assertFalse(any(c[0] == "node" or c[1:3] == ("platform", "install") for c in self.calls))
 
