@@ -393,7 +393,8 @@ def own_package(name, account, source, by_name, in_place=False):
     file = os.path.join(OUT, "packages", name + ".psi")
     note = os.path.join(OUT, "packages", name + ".from")
     first = "First: sh tools/accounts.sh %s; sh tools/package.sh %s" % (account, account)
-    if source == "invite":
+    if source == "apps/invite":
+        runpy.run_path(os.path.join(HERE, "invite.py"))["checkout"]()
         first = "First: python3 -I tools/invite.py"
     if name == "Www":
         first = "First: python3 -I tools/landing.py"
@@ -412,7 +413,7 @@ def own_package(name, account, source, by_name, in_place=False):
         for line in f:
             key, _, value = line.rstrip("\n").partition(" ")
             said[key] = value
-    if source == "invite" and said.get("inputs") != runpy.run_path(os.path.join(HERE, "invite.py"))["inputs"]():
+    if source == "apps/invite" and said.get("inputs") != runpy.run_path(os.path.join(HERE, "invite.py"))["inputs"]():
         refuse("The Invite build inputs changed. " + first)
     if name == "Www" and said.get("inputs") != runpy.run_path(os.path.join(HERE, "landing.py"))["inputs"]():
         refuse("The landing page kit or Home branding changed. " + first)

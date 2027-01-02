@@ -91,27 +91,25 @@ class TestNetwork(unittest.TestCase):
         self.assertFalse(set(config["start"]) - available)
         self.assertEqual(len(set(config["start"])), len(config["start"]))
 
-    def test_invite_comes_from_the_network_tree(self):
+    def test_invite_comes_from_its_pinned_submodule(self):
         kit = runpy.run_path(str(TOOLS/"set-folder.py"))
         native = kit["formula_packages"]("native")
-        self.assertEqual(native, [("InviteService", "invite", "invite"), ("Invite", "invite", "invite")])
+        self.assertEqual(native, [("PsinetInvite", "invite", "apps/invite")])
         self.assertFalse({name for name, _, _ in kit["formula_packages"]("base")} &
                          {name for name, _, _ in native})
-        self.assertEqual(kit["all_needed"](["InviteService", "Tokens"],
-                         {"Tokens": {"depends": []}}, {"InviteService": object()}), (["Tokens"], []))
+        self.assertEqual(kit["all_needed"](["PsinetInvite", "Tokens"],
+                         {"Tokens": {"depends": []}}, {"PsinetInvite": object()}), (["Tokens"], []))
         for name, account, source in native:
             with self.assertRaises(SystemExit), patch("sys.stderr", io.StringIO()):
                 kit["own_package"](name, account, source, {name: {}})
 
     def test_invite_listing_matches_the_network_catalog(self):
         root = TOOLS.parent
-        profile = json.loads((root/"invite/listing/profile.json").read_bytes())
-        for filename in ("postinstall.json", "postboot.json"):
-            actions = json.loads((root/"invite"/filename).read_bytes())
-            self.assertEqual([a["data"] for a in actions if a["sender"] == "invite"
-                              and a["service"] == "appstore" and a["method"] == "listIfReady"],
-                             [dict(folder="/site", name=profile["name"], line=profile["summary"],
-                                   category=profile["category"])])
+        row = runpy.run_path(str(TOOLS/"invite.py"))["checkout"]()
+        profile = json.loads((root/row["source"]/"listing/profile.json").read_bytes())
+        self.assertEqual(profile["name"],"Invite")
+        self.assertEqual(row.get("lists"),"yes")
+        self.assertIn("github.com/gofractally/invite",profile["links"]["source"])
         self.assertIn("invite", json.loads((root/"home/ui/src/app-catalog.json").read_bytes())["start"])
 
     def test_token_icon_uses_the_shared_raw_logo_handle(self):

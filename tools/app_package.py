@@ -125,6 +125,11 @@ def build_package(app, root, dest):
         listed = dict(sender=name, service="appstore", method="listIfReady", data=listing)
         actions.append(listed)
         files["script/postboot.json"] = json_bytes([listed])
+    extra = app.get("requires", [])
+    require(isinstance(extra, list) and all(isinstance(item, str) and
+            re.fullmatch("[A-Za-z][A-Za-z0-9-]*", item) for item in extra)
+            and len(set(needs + extra)) == len(needs + extra), "invalid package dependencies")
+    needs.extend(extra)
     if actions:
         files["script/postinstall.json"] = json_bytes(actions)
     package, version = identity(app)
