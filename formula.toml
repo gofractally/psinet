@@ -131,9 +131,9 @@ place = "packages/user/Home"
 [[native]]
 account = "invite"
 source = "apps/invite"
-pin = "cc53361ade0a9749435a42da18b92857a22d1e34"
+pin = "b489283dd02637be15989754754e6e2a5e3e6604"
 requires = ["Accounts", "AuthSig", "Tokens", "Transact", "Vault"]
-packageVersion = "0.2.1"
+packageVersion = "0.2.2"
 packages = ["PsinetInvite"]
 lists = "yes"
 
