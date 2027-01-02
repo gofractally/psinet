@@ -35,20 +35,21 @@ flowchart LR
 
 ## One inventory schema
 
-The [PSIO definitions and Rust fixtures](https://github.com/gofractally/psibase/blob/codex/xrooms/packages/local/XRooms/tests/inventory.rs) generate the schema consumed by the [browser SDK](https://github.com/gofractally/psibase/blob/codex/xrooms/packages/user/CommonApi/common/packages/common-lib/src/rooms/inventory.mjs). A WebRTC message contains one PSSZ inventory. An advertisement and a request can each contain up to 32 IDs. Replies include the full ID, an optional key for signed lines and the payload. The SDK fits up to 16 ranked replies into the 12 KiB packet budget using actual encoded sizes.
+The [PSIO definitions and Rust fixtures](https://github.com/gofractally/psibase/blob/codex/xrooms/packages/local/XRooms/tests/inventory.rs) generate the schema consumed by the [browser SDK](https://github.com/gofractally/psibase/blob/codex/xrooms/packages/user/CommonApi/common/packages/common-lib/src/rooms/inventory.ts). A WebRTC message contains one PSSZ inventory. An advertisement and a request can each contain up to 32 IDs. Replies include the full ID, an optional key for signed lines and the payload. The SDK fits up to 16 ranked replies into the 12 KiB packet budget using actual encoded sizes.
 
-The receiver checks the decoded scope against the data channel. Each app still authenticates its own body. The browser test [observes outgoing frames](tools/pit/inventory.ts) and fails on a malformed inventory, wrong channel, unexpected signed-line key or missing phase. Look for the Chat and Pit PSSZ inventory counts in the trading run.
+The SDK checks and decodes the reflected inventory once. Its TypeScript reader borrows payload bytes for synchronous use and copies accepted bodies before queueing asynchronous work. The receiver checks the decoded scope against the data channel. Each app still authenticates its own body. The browser test [observes outgoing frames](tools/pit/inventory.ts) and fails on a malformed inventory, wrong channel, unexpected signed-line key or missing phase. Look for the Chat and Pit PSSZ inventory counts in the trading run.
 
 ## Review sources
 
 | Branch | Review focus |
 | --- | --- |
+| [PSIO](https://github.com/gofractally/psio/tree/codex/xrooms/js) | TypeScript validator, checked decoding with borrowed byte fields and 64-bit integer lists |
 | [Psibase](https://github.com/gofractally/psibase/compare/aaf0c98480f54a6d034846e9bef3ed041a397e81...codex/xrooms) | Generic stream and peer hooks, [XRooms](https://github.com/gofractally/psibase/tree/codex/xrooms/packages/local/XRooms), XDefault, Home and the [common SDK](https://github.com/gofractally/psibase/blob/codex/xrooms/packages/user/CommonApi/common/packages/common-lib/src/rooms.ts) |
 | [Chat](https://github.com/gofractally/chat/tree/codex/xrooms) | [Rust reflection](https://github.com/gofractally/chat/blob/codex/xrooms/native/view-schema.rs), public room hints and optional signed-line verifier |
 | [Pit](https://github.com/gofractally/exchange/tree/codex/xrooms) | SDK room adapter, signed batch admission and market priority |
 | [Psinet](https://github.com/gofractally/psinet/tree/codex/xrooms) | Separate Pit and Exchange packages, local review assembly, Home and the two test modes |
 
-For inspection, run the following in a clean parent directory. The script fetches detached snapshots, checks the Chat and Pit pins against the formula's gitlinks and verifies the service, SDK, client and test files. It needs no running node.
+For inspection, run the following in a clean parent directory. The script fetches detached snapshots, checks the PSIO pin against Psibase plus the Chat and Pit pins against the formula and gitlinks and verifies the service, SDK, client and test files. It needs no running node.
 
 ```sh
 git clone --branch codex/xrooms https://github.com/gofractally/psinet.git psinet-rooms
@@ -81,7 +82,7 @@ python3 -I tools/playground.py verify
 
 **Current Psibase** uses three fresh psinoder processes and a minimal chain with signed test accounts. The test leaves both operator lists untouched. It checks two negotiated node links, three direct browser links per app and delivery of a Chat refresh hint above JavaScript's safe integer range to exactly the other two Chat frames. It tests discovery and messaging only.
 
-**Psinet** uses its existing platform and tester pin `01a90c3663`. The [temporary assembler](tools/pit/rooms.py) stages the new XDefault, XRooms and the common SDK JavaScript. It preserves the pinned CommonApi service, XIntro and XPeers. Current XIntro calls `Accounts.recoveryOf` on each send. The older Accounts contract cannot answer that call. The disposable Playground explicitly enables XRooms on those older local services. The trading test additionally checks token deltas at all three sites, replay protection, directed and public fills, revocation and withdrawal.
+**Psinet** uses its existing platform and tester pin `01a90c3663`. The [temporary assembler](tools/pit/rooms.py) stages the new XDefault, XRooms and the browser bundle compiled from the TypeScript SDK. It preserves the pinned CommonApi service, XIntro and XPeers. Current XIntro calls `Accounts.recoveryOf` on each send. The older Accounts contract cannot answer that call. The disposable Playground explicitly enables XRooms on those older local services. The trading test additionally checks token deltas at all three sites, replay protection, directed and public fills, revocation and withdrawal.
 
 Both tests use real WebSockets, Chrome WebRTC, served SDK bytes and the Home stream router. The fixture supplies the signed-in Home greeting, serves the client modules inside separate app frames and bridges WebSockets to the nodes' private Unix sockets. It injects a confirmed-post notification into Chat's adapter. The trading test signs test transactions with the CLI and submits at the producer. It does not test the interactive wallet, real-world NAT traversal or private and external-chain settlement.
 

@@ -8,18 +8,15 @@ export function observeInventory() {
   RTCDataChannel.prototype.send = function (data) {
     try {
       if (!(data instanceof Uint8Array) || data.length > MAX_PACKET) throw Error('expected binary inventory')
-      const valid = inventory.validate(data)
-      if (!valid.ok || valid.hasUnknown) throw Error('invalid PSSZ inventory')
-      const packet = inventory.view(data)
-      if (!this.label.endsWith(hex(packet.get('scope')))) throw Error('wrong room')
-      const replies = packet.get('replies')
-      const offers = packet.get('offers').length + packet.get('exact_offers').length
-      const wants = packet.get('wants').length + packet.get('exact_wants').length
+      const packet = inventory.decode(data, { rejectUnknown: true, borrowBytes: true })
+      if (!this.label.endsWith(hex(packet.scope))) throw Error('wrong room')
+      const replies = packet.replies
+      const offers = packet.offers.length + packet.exact_offers.length
+      const wants = packet.wants.length + packet.exact_wants.length
       if (!offers && !wants && !replies.length) throw Error('empty inventory')
-      if (packet.get('effort') !== 1) throw Error('unexpected work request')
-      for (let i = 0; i < replies.length; i++) {
-        const reply = replies.at(i)
-        if (reply.get('key') != null || !reply.get('line').length) throw Error('expected application body')
+      if (packet.effort !== 1) throw Error('unexpected work request')
+      for (const reply of replies) {
+        if (reply.key != null || !reply.line.length) throw Error('expected application body')
       }
       traffic.offers += offers
       traffic.wants += wants
