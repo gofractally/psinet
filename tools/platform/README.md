@@ -20,15 +20,13 @@ The builder reads sources from git objects, never from a working tree, and the c
 - [`recipe.json`](recipe.json): which crates are compiled, in which order, with which settings.
 - The folders of Psibase and psio the recipe reads. `abi.json` names each by its git id, not by the commit: a later commit that leaves those folders as they are gives the same platform, with the same handle.
 - The eighteen outside crates the macro modules are made of. The SDK holds no copy of them as libraries, so they are compiled here from the archives `psinet.lock` names, and each archive must also be the one the commit's `rust/Cargo.lock` names.
-- [`plugin-host.patch`](plugin-host.patch), below.
 
 Two builds from the same inputs give the same handle.
 
 ## Where it differs from the commit
 
-Every library is compiled from the commit's files as they are, with two exceptions the recipe states.
+Every library of Psibase is compiled from the commit's files as they are. No file of Psibase or psio is changed: the builder has no way to patch one. One outside crate is the exception, and the recipe states it.
 
-- **The client plugin library** has four host calls added by `plugin-host.patch`: `http_credential`, `git_public_key`, `git_sign_commit` and `git_sign_tag`. The apps `ai`, `git` and `github` call them, and Psibase does not have them. The patch goes when Psibase has the calls or those apps stop using them.
 - **syn 1.0.109**, an outside crate, leaves out its macro support where the target is WebAssembly with WASI, and the SDK's compiler runs macro modules as exactly that. One piece of text is replaced, in the eight places the recipe counts.
 
 ## Change the recipe

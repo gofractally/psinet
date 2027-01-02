@@ -128,13 +128,10 @@ class Bootstrap(unittest.TestCase):
         # The record a platform carries, and the ids git gives for the pin.
         recipe = self.root/"tools/platform/recipe.json"
         recipe.write_text("{}")
-        fix = self.root/"tools/platform/plugin-host.patch"
-        fix.write_text("patch")
         item = lambda path: dict(path=path, sha256=pg["digest"]((self.root/path).read_bytes()))
         record = dict(source=dict(psibase=dict(trees={"rust/psibase": "1"*40, "rust/psibase_names": "2"*40}),
                                   psio=dict(trees={"rust/psio": "3"*40})),
-                      recipe=dict(file=item("tools/platform/recipe.json"),
-                                  patches=[item("tools/platform/plugin-host.patch")]))
+                      recipe=dict(file=item("tools/platform/recipe.json")))
         folder = self.populate(self.cache/"platforms-v1")
         (folder/"abi.json").write_text(json.dumps(dict(compatibility=record)))
         ids = {(str(self.root/"psibase"), self.pin+":rust/psibase"): "1"*40,
@@ -146,26 +143,22 @@ class Bootstrap(unittest.TestCase):
                          git=lambda *args: ids[(str(args[1]), args[-1])])
         ctx.start()
         self.addCleanup(ctx.stop)
-        return check, recipe, fix
+        return check, recipe
 
     def test_an_installed_platform_is_held_to_the_pin_and_the_recipe(self):
-        check, recipe, fix = self.sources()
+        check, recipe = self.sources()
         check(self.lock, self.pin, self.cache)
         recipe.write_text('{"changed": true}')
         with self.assertRaisesRegex(SystemExit, "another tools/platform/recipe.json"):
             check(self.lock, self.pin, self.cache)
-        recipe.write_text("{}")
-        fix.write_text("another patch")
-        with self.assertRaisesRegex(SystemExit, "another tools/platform/plugin-host.patch"):
-            check(self.lock, self.pin, self.cache)
 
     def test_a_platform_of_another_commits_sources_is_refused(self):
-        check, _, _ = self.sources(ids={(str(self.root/"psibase"), self.pin+":rust/psibase_names"): "9"*40})
+        check, _ = self.sources(ids={(str(self.root/"psibase"), self.pin+":rust/psibase_names"): "9"*40})
         with self.assertRaisesRegex(SystemExit, "another psibase rust/psibase_names"):
             check(self.lock, self.pin, self.cache)
 
     def test_a_platform_of_another_psio_is_refused(self):
-        check, _, _ = self.sources(ids={(str(self.out/"src"/self.pin/"external/psio"), "HEAD:rust/psio"): "9"*40})
+        check, _ = self.sources(ids={(str(self.out/"src"/self.pin/"external/psio"), "HEAD:rust/psio"): "9"*40})
         with self.assertRaisesRegex(SystemExit, "another psio rust/psio"):
             check(self.lock, self.pin, self.cache)
 

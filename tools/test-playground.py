@@ -27,39 +27,6 @@ class TestNetwork(unittest.TestCase):
                 check("pin", {})
             query.assert_called_with("fuel", "{proofPages}")
 
-    def test_base_listing_preserves_code_and_both_boot_paths(self):
-        attach = runpy.run_path(str(TOOLS/"set-folder.py"))["attach_listing"]
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(attach.__globals__, TOP=tmp):
-            root = Path(tmp)
-            repo = root/"apps/relay"
-            (repo/"appstore/img").mkdir(parents=True)
-            (repo/"appstore/img/icon.svg").write_text("<svg/>")
-            (repo/"appstore/listing.md").write_text("# Example")
-            (repo/"profile.json").write_text(json.dumps(
-                dict(name="Example", summary="Status", category="network")))
-            row = dict(package="Relay", account="relay", source="apps/relay")
-            package = root/"Relay.psi"
-            modules = {"service/relay.wasm": b"service", "service/verify-rly.wasm": b"proof",
-                       "service/verify-rly.json": b'{"flags":["isVerify"]}',
-                       "site/relay/client/client-plugin.wasm": b"plugin"}
-            init = {"service": "relay", "method": "init"}
-            with ZipFile(package, "w") as z:
-                z.writestr("meta.json", json.dumps(dict(name="Relay", accounts=["relay"], depends=[])))
-                z.writestr("script/postinstall.json", json.dumps([init]))
-                for name, data in modules.items():
-                    z.writestr(name, data)
-            attach(package, row)
-            with ZipFile(package) as z:
-                self.assertEqual({key: z.read(key) for key in modules}, modules)
-                self.assertEqual(json.loads(z.read("meta.json"))["depends"][0]["name"], "AppStore")
-                action, = json.loads(z.read("script/postboot.json"))
-                self.assertEqual(json.loads(z.read("script/postinstall.json")), [init, action])
-                self.assertEqual(action, dict(sender="relay", service="appstore", method="listIfReady",
-                                              data=dict(folder="/site/listing", name="Example",
-                                                        line="Status", category="network")))
-            with self.assertRaises(SystemExit):
-                attach(package, row)
-
     def test_store_screenshots_are_readable_as_stored(self):
         stored = runpy.run_path(str(TOOLS/"app_package.py"))["stored_file"]
         with tempfile.TemporaryDirectory() as tmp:
@@ -97,24 +64,6 @@ class TestNetwork(unittest.TestCase):
             bad.unlink()
             with self.assertRaises(SystemExit):
                 check(folder)
-
-    def test_platform_artwork_only_augments_missing_paths(self):
-        prepare = runpy.run_path(str(TOOLS/"set-folder.py"))
-        additions = prepare["SITE_ASSETS"]["MultiAuth"]
-        path, = additions
-        with tempfile.TemporaryDirectory() as tmp:
-            target = Path(tmp)/"MultiAuth.psi"
-            with ZipFile(target, "w") as z:
-                z.writestr("meta.json", b"{}")
-            prepare["add_site_assets"](target, additions)
-            with ZipFile(target) as z:
-                self.assertEqual(z.read("meta.json"), b"{}")
-                data = subprocess.check_output(["brotli", "-dc"], input=z.read(path+".br"))
-                self.assertEqual(data, (TOOLS.parent/additions[path]).read_bytes())
-            before = target.read_bytes()
-            with self.assertRaises(SystemExit), patch("sys.stderr", io.StringIO()):
-                prepare["add_site_assets"](target, {path.upper(): additions[path]})
-            self.assertEqual(target.read_bytes(), before)
 
     def test_suite_uses_locked_kit_even_if_other_sdk_is_set(self):
         sdk = playground["SDK"]
@@ -164,41 +113,6 @@ class TestNetwork(unittest.TestCase):
                              [dict(folder="/site", name=profile["name"], line=profile["summary"],
                                    category=profile["category"])])
         self.assertIn("invite", json.loads((root/"home/ui/src/app-catalog.json").read_bytes())["start"])
-
-    def test_tokens_display_metadata_preserves_icons_and_code(self):
-        rename = runpy.run_path(str(TOOLS/"set-folder.py"))["tokens_metadata"]
-        compress = runpy.run_path(str(TOOLS/"app_package.py"))["compress"]
-        source = TOOLS.parent/"psibase/packages/user/Tokens/listing"
-        prefix = "site/tokens/listing/"
-        script = dict(sender="tokens", service="appstore", method="listIfReady",
-                      data=dict(name="Wallet", category="money", folder="/site/listing", line="held"))
-        with tempfile.TemporaryDirectory() as tmp:
-            for kind, files in (
-                    ("Tokens", {prefix+n+".br": compress((source/n).read_bytes())
-                                for n in ("profile.json", "appstore/listing.md")}),
-                    ("AppStore", {f"script/{phase}.json": json.dumps([script]).encode()
-                                  for phase in ("postinstall", "postboot")})):
-                package = Path(tmp)/(kind+".psi")
-                kept = {"service/code.wasm": b"code", prefix+"appstore/img/icon.svg": b"icon"}
-                if kind == "Tokens":
-                    kept["script/postinstall.json"] = b"init"
-                with ZipFile(package, "w") as z:
-                    for key, data in {**files, **kept}.items():
-                        z.writestr(key, data)
-                rename(package, kind)
-                with ZipFile(package) as z:
-                    for key, data in kept.items():
-                        self.assertEqual(z.read(key), data)
-                    for key in files:
-                        if kind == "AppStore":
-                            self.assertEqual(json.loads(z.read(key)), [
-                                dict(script, data=dict(script["data"], name="Tokens"))])
-                        else:
-                            raw = subprocess.check_output(["brotli", "-dc"], input=z.read(key))
-                            if key.endswith("json.br"):
-                                self.assertEqual(json.loads(raw), dict(json.loads((source/"profile.json").read_bytes()), name="Tokens"))
-                            else:
-                                self.assertEqual(raw.splitlines()[0], b"# Tokens")
 
     def test_token_icon_uses_the_shared_raw_logo_handle(self):
         issue = runpy.run_path(str(TOOLS/"set-folder.py"))["psi_icon"]
@@ -338,37 +252,6 @@ class TestNetwork(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, "must name @fuel"):
                     verify("pin", {"Fuel": {}, "Home": {}})
 
-
-
-class TestClientPackages(unittest.TestCase):
-    def test_only_ui_and_client_are_replaced(self):
-        package = runpy.run_path(str(TOOLS/"client-sites.py"))["package"]
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)/"base.psi"
-            out = Path(tmp)/"result.psi"
-            kept = {"service/tokens.wasm": b"service", "site/tokens/cli/cli.wasm.br": b"cli",
-                    "site/tokens/_csp": b"policy", "script/postinstall.json": b"[]"}
-            with ZipFile(base, "w") as z:
-                for path, body in kept.items():
-                    z.writestr(path, body)
-                z.writestr("site/tokens/client/client-plugin.wasm.br", b"old")
-                z.writestr("site/tokens/assets/old.js.br", b"old")
-                z.writestr("site/tokens/index.html", b"old")
-            files = {"client/client-plugin.wasm": b"module" * 100, "index.html": b"ok",
-                     "assets/new.js": b"let x", "_immutable.txt": b"assets/new.js"}
-            package(base, out, "tokens", files)
-            with ZipFile(out) as z:
-                for path, body in kept.items():
-                    self.assertEqual(z.read(path), body)
-                self.assertEqual(z.read("site/tokens/index.html"), b"ok")
-                self.assertNotIn("site/tokens/assets/old.js.br", z.namelist())
-                self.assertEqual(z.read("site/tokens/_immutable.txt"), b"assets/new.js")
-                self.assertEqual(z.read("site/tokens/assets/new.js"), b"let x")
-                module = z.read("site/tokens/client/client-plugin.wasm.br")
-                self.assertEqual(subprocess.check_output(["brotli", "-dc"], input=module),
-                                 files["client/client-plugin.wasm"])
-            with self.assertRaisesRegex(SystemExit, "unexpected"):
-                package(base, out, "tokens", {**files, "_csp": b"wrong"})
 
 
 class TestPackage(unittest.TestCase):

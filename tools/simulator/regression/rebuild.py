@@ -51,9 +51,8 @@ def run():
     check(not any(work.is_relative_to(p) for p in (net, cache, base, psio, *apps.values())),
           "Use scratch space outside all input trees")
     pin = tomllib.loads((net / "psibase.lock").read_text())["pin"]["commit"]
-    formula = tomllib.loads((net / "formula.toml").read_text())
-    rows = formula["base"] + formula["catalog"]["account"]
-    pins = {row["account"]: row["pin"] for row in rows if row["account"] in apps}
+    pins = {name: sp.check_output(["git", "-C", net, "ls-tree", "HEAD", "apps/" + name], text=True).split()[2]
+            for name in apps}
     work.mkdir(parents=True, exist_ok=False)
     modules(cache, pin, work)
     expected = (work / "pin-verify-rly.wasm").read_bytes()

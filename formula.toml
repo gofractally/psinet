@@ -127,13 +127,6 @@ source = "home"
 package = "Home"
 place = "packages/user/Home"
 
-# Site listener, packed browser broker and device sync applied to the pinned source.
-[[site]]
-account = "supervisor"
-source = "supervisor"
-package = "Supervisor"
-place = "packages/user/Supervisor"
-
 # Psinet builds these two packages together. Each has its own set entry
 # and receipt. The Invite app depends on the three services in InviteService.
 [[native]]
@@ -270,13 +263,10 @@ pin = "1f22f3c6f90fa64db45a11da1057bea93cc25921"
 new = "accounts"
 lists = "yes"
 
-# Relay, its verifier and its clients are one unit in the platform pin.
-# The standalone app supplies only the Store listing and artwork.
+# Relay, its verifier and its clients are one package of the platform pin,
+# taken as the base made it.
 [[base]]
 package = "Relay"
-account = "relay"
-source = "apps/relay"
-pin = "1d56185fdb94e9743efb13cbe3fb14f806a14d0d"
 
 # Additional build candidates from the trial at bd5d7814f0. These are
 # opt-in inputs to accounts.sh, never part of the default image or deploy
@@ -348,14 +338,3 @@ new = "accounts"
 # Show both on the Store front page without adding either to personal grids.
 [store]
 featured = ["chat", "pside"]
-
-# Network client changes on top of the base's packaged Accounts and Tokens.
-# "since" is the reviewed starting tree in each app. The selected revision
-# is its gitlink in this repository. Never replace the system services.
-[[client]]
-source = "apps/accounts"
-since = "ab8324dc604e5ddeb3c3ce1423d2c268148e523c"
-
-[[client]]
-source = "apps/tokens"
-since = "0f395a707a9997d7080929751bcacedd22844ff0"

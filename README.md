@@ -83,7 +83,7 @@ and which `sh tools/test-safe-remove.sh` tries on made-up folders.
 | `tools/set-folder.py` | combines platform, network and tested SDK app packages into one checked index |
 | `tools/prepare-pages.sh` | prepares or reuses the pinned Yarn and PSIO build inputs for Home and Fuel |
 | `tools/page-tree.sh` | makes the tree psinet's pages are compiled in: a copy of the pin with what psibase's page build has first, nothing fetched |
-| `tools/site-package.sh` | Build the Home page or the Supervisor page and browser broker against the platform pin. |
+| `tools/site-package.sh` | Build the Home page against the platform pin and pack it with the base package's other members. |
 | `tools/test-fuel-package.py` | holds the package `Fuel` to what a chain needs of it, without a chain: the listing action, the page, the modules |
 | `tools/demo-fuel.sh` | checks billing on a fresh unsigned test chain (stage C) |
 | `tools/fuel.sh` | gives an account fuel on a test chain, from the first producer's treasury |
@@ -297,8 +297,8 @@ many files of the cache are the official ones, and refuses the others only with 
 | Table | Role |
 |---|---|
 | `[[native]]` | Build [InviteService and Invite](invite/FROM.md) together from Psinet sources. |
-| `[[base]]` | Add Relay with its platform verifier and a pinned app listing. |
-| `[[site]]` | Build Psinet Home, the Supervisor site listener and the typed browser broker. Keep the base package metadata. |
+| `[[base]]` | Add a package of the base that its own set does not need (Relay), as the pin makes it. |
+| `[[site]]` | Build Psinet Home. Keep the base package metadata. |
 | `[[page]]` | Build the public [Www site](www/FROM.md) from Psinet sources and the pinned page kit. |
 | `[[account]]` | Build Fuel and the sixteen SDK applications, including their provider dependencies. |
 | `[store]` | Select featured apps among the accounts listed at boot. |
@@ -677,20 +677,17 @@ replacement retains the base package metadata. The dock asks Transact which
 app bills the account, then asks that app for its balance. For the upstream
 revision and network-owned features see [Home provenance](home/FROM.md).
 
-**Supervisor.** The browser host supports packed PSSZ calls, live peer sessions
-and opt-in shared tables for devices on the same account and chain. The
-[site builder](tools/site-package.sh) applies the site listener first, then
-the host changes in `supervisor/host.patch`. Only that build sees the
-temporary CommonApi sources. The published CommonApi stays at the platform
-pin. [The broker build](supervisor/build-broker.sh) applies
-`supervisor/broker.patch` to a temporary Rust workspace and builds
-`supervisor.wasm` for `wasm32-unknown-unknown`. The host frame's connection
-policy allows the same network's XIntro socket.
+**Everything below Home is the base's.** The Supervisor, its host frame and
+broker, the page library under `/common/`, the client plugin library every
+app links, and every other package of Psibase in the set are the pin's own
+bytes: the set builder holds each to the sha256 in the base's index and
+changes none. What Psinet needs there is asked of Psibase, never patched in
+here.
 
-When upgrading Psibase, review the Home, Supervisor, CommonApi, broker and
-client plugin changes against the recorded Git trees. Retire patches as
-the pinned platform adopts their behavior. Run the [Playground checks](PLAYGROUND.md#home-checks)
-on a fresh node before publishing the new pins.
+When upgrading Psibase, review the Home and CommonApi changes against the
+Git trees recorded in `home/upstream.trees`. Run the
+[Playground checks](PLAYGROUND.md#home-checks) on a fresh node before
+publishing the new pins.
 
 ### Updating the name and logo
 

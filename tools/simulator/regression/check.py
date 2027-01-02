@@ -58,9 +58,8 @@ def run():
     check(not dest.is_relative_to(src) and not dest.is_relative_to(net),
           "Choose new scratch space outside the checked-out source trees")
     pin = tomllib.loads((net / "psibase.lock").read_text())["pin"]["commit"]
-    formula = tomllib.loads((net / "formula.toml").read_text())
     relay = net / "apps/relay"
-    expected = next(r["pin"] for r in formula["base"] if r["account"] == "relay")
+    expected = sp.check_output(["git", "-C", net, "ls-tree", "HEAD", "apps/relay"], text=True).split()[2]
     rev = sp.check_output(["git", "-C", relay, "rev-parse", "HEAD"], text=True).strip()
     check(rev == expected, "Check out the pinned Relay submodule")
     check(not sp.check_output(["git", "-C", relay, "status", "--porcelain", "--", "rust"]),

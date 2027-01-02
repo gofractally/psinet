@@ -136,40 +136,6 @@ function archive(bytes, root) {
   }
   return files;
 }
-// A patch names its lines by their text: each change goes where the lines
-// around it are found, and they must be found in one place only.
-function patch(files, patchText, name) {
-  const lines = patchText.split("\n");
-  if (lines.at(-1) === "") lines.pop();
-  let at = 0, changed = 0;
-  while (at < lines.length) {
-    assert(lines[at].startsWith("--- a/") && lines[at + 1] === "+++ b/" + lines[at].slice(6), name + ": not a patch of one file's lines");
-    const path = lines[at].slice(6);
-    at += 2;
-    assert(files.has(path), name + ": no " + path);
-    const source = text(files.get(path)).split("\n");
-    while (at < lines.length && lines[at].startsWith("@@")) {
-      const counts = /^@@ -\d+,(\d+) \+\d+,(\d+) @@/.exec(lines[at++]);
-      const before = [], after = [];
-      for (; at < lines.length && !lines[at].startsWith("@@") && !lines[at].startsWith("--- a/"); at++) {
-        const mark = lines[at][0], rest = lines[at].slice(1);
-        assert(mark === " " || mark === "-" || mark === "+", name + ": an unexpected line");
-        if (mark !== "+") before.push(rest);
-        if (mark !== "-") after.push(rest);
-      }
-      assert(before.length === Number(counts[1]) && after.length === Number(counts[2]), name + ": a change of the wrong length");
-      const places = [];
-      for (let line = 0; line + before.length <= source.length; line++)
-        if (before.every((value, index) => source[line + index] === value)) places.push(line);
-      assert.equal(places.length, 1, name + ": the lines of a change are in " + places.length + " places of " + path);
-      source.splice(places[0], before.length, ...after);
-      changed++;
-    }
-    files.set(path, bytesOf(source.join("\n")));
-  }
-  assert(changed, name + ": no change");
-}
-
 held(psibaseGit, commit);
 const declared = /FetchContent_Declare\(psio\s+GIT_REPOSITORY\s+(https:\/\/\S+?)(?:\.git)?\s+GIT_TAG\s+([0-9a-f]{40})\s/
   .exec(text(blob(psibaseGit, commit, "cmake/PsibaseDependencies.cmake")));
@@ -209,7 +175,6 @@ function versionOf(name, lock = "rust/Cargo.lock") {
 const recipeBytes = read(join(here, "recipe.json"));
 const recipe = JSON.parse(text(recipeBytes));
 assert.equal(recipe.format, 1);
-const patches = [];
 
 // ---- compile, in the recipe's order ----
 const built = new Map(), platform = new Map(), helpers = [];
@@ -301,11 +266,6 @@ for (const crate of recipe.libraries) {
     for (const [path, bytes] of tree(repo, at, folder)) files.set(path, bytes);
     source[crate.source].trees[folder] = git(repo, ["rev-parse", "--verify", at + ":" + folder]).toString().trim();
   }
-  if (crate.patch) {
-    const bytes = read(join(here, crate.patch));
-    patch(files, text(bytes), crate.patch);
-    patches.push(digest("tools/platform/" + crate.patch, bytes));
-  }
   const { file, bytes } = compile(crate, versionOf(crate.package, crate.lock), files, crate.root);
   if (!crate.inside) platform.set(file, bytes);
 }
@@ -319,7 +279,7 @@ const folder = new Map([["abi.json", encode({
     format, abiSha256, abi,
     source: Object.fromEntries(Object.entries(source).map(([name, { repository, trees }]) =>
       [name, { repository, trees: Object.fromEntries(Object.entries(trees).sort(([a], [b]) => a < b ? -1 : 1)) }])),
-    recipe: { file: digest("tools/platform/recipe.json", recipeBytes), patches, helpers },
+    recipe: { file: digest("tools/platform/recipe.json", recipeBytes), helpers },
   },
   guests,
 })]]);

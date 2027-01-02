@@ -24,10 +24,6 @@
 # file for file): a change there needs a tool that builds that part, and
 # this is not it.
 #
-# Supervisor additionally compiles its broker and permits the local XIntro
-# socket in the host frame. These changes live under supervisor/ alongside
-# the page patch. The --as-the-pin path still reproduces the base package.
-#
 # HOW THE PAGE IS COMPILED. As tools/package.sh compiles an account's
 # page: in the page tree (out/pages/<pin>/, tools/page-tree.sh), the copy
 # put in the place of its source (what stands there is moved aside, never
@@ -173,39 +169,30 @@ else
         refuse "psinet's commit holds no folder $source"
     [ -z "$(git -C "$top" status --porcelain -- "$source")" ] ||
         refuse "$source/ holds a change that is not committed. Commit it first"
-    if [ "$source" = supervisor ]; then
-        git -C "$top/psibase" ls-tree "$pin" packages/user/Supervisor packages/user/CommonApi |
-            cmp -s - "$top/supervisor/upstream.trees" ||
-            refuse "review Supervisor and CommonApi changes before applying the site watcher"
-        git -C "$top/psibase" ls-tree "$pin" rust/psibase_broker rust/psibase_client_plugin rust/Cargo.lock |
-            cmp -s - "$top/supervisor/broker.trees" ||
-            refuse "review upstream broker changes before updating the browser runtime"
-    else
-        [ -f "$top/$source/ui/package.json" ] || refuse "$source holds no page (ui/package.json)"
-        # Bring changes in the upstream dock and the shared library to the
-        # maintainer's attention when the platform pin moves. Never overlay
-        # upstream files on psinet's dock automatically.
-        if [ "$source" = home ]; then
-            git -C "$top/psibase" ls-tree "$pin" packages/user/Home packages/user/CommonApi |
-                cmp -s - "$top/home/upstream.trees" ||
-                refuse "upstream Home or CommonApi changed. Review the diff per home/FROM.md"
-        fi
-        page_name() { sed -n 's/^ *"name": *"\([^"]*\)",*$/\1/p' "$1" | head -n 1; }
-        [ -n "$(page_name "$top/$source/ui/package.json")" ] &&
-            [ "$(page_name "$top/$source/ui/package.json")" = "$(page_name "$src/$place/ui/package.json")" ] ||
-            refuse "$source/ui/package.json does not name the page as the pin's does at $place/ui:" \
-                "psibase's yarn project knows the page by that name, and its lock names it"
-        # Every part this tool does not build must be the pin's, as the two
-        # commits hold it: psibase's build leaves files in the copy of the pin.
-        for part in client-plugin site-settings postinstall.json; do
-            ours=$(git -C "$top" rev-parse --verify -q "HEAD:$source/$part")
-            pins=$(git -C "$top/psibase" rev-parse --verify -q "$pin:$place/$part")
-            [ "$ours" = "$pins" ] ||
-                refuse "$source/$part is not the pin's $place/$part. This tool compiles the page" \
-                    "and takes every other part of the package from the pin's own package: a" \
-                    "change to $part needs a tool that builds it"
-        done
+    [ -f "$top/$source/ui/package.json" ] || refuse "$source holds no page (ui/package.json)"
+    # Bring changes in the upstream dock and the shared library to the
+    # maintainer's attention when the platform pin moves. Never overlay
+    # upstream files on psinet's dock automatically.
+    if [ "$source" = home ]; then
+        git -C "$top/psibase" ls-tree "$pin" packages/user/Home packages/user/CommonApi |
+            cmp -s - "$top/home/upstream.trees" ||
+            refuse "upstream Home or CommonApi changed. Review the diff per home/FROM.md"
     fi
+    page_name() { sed -n 's/^ *"name": *"\([^"]*\)",*$/\1/p' "$1" | head -n 1; }
+    [ -n "$(page_name "$top/$source/ui/package.json")" ] &&
+        [ "$(page_name "$top/$source/ui/package.json")" = "$(page_name "$src/$place/ui/package.json")" ] ||
+        refuse "$source/ui/package.json does not name the page as the pin's does at $place/ui:" \
+            "psibase's yarn project knows the page by that name, and its lock names it"
+    # Every part this tool does not build must be the pin's, as the two
+    # commits hold it: psibase's build leaves files in the copy of the pin.
+    for part in client-plugin site-settings postinstall.json; do
+        ours=$(git -C "$top" rev-parse --verify -q "HEAD:$source/$part")
+        pins=$(git -C "$top/psibase" rev-parse --verify -q "$pin:$place/$part")
+        [ "$ours" = "$pins" ] ||
+            refuse "$source/$part is not the pin's $place/$part. This tool compiles the page" \
+                "and takes every other part of the package from the pin's own package: a" \
+                "change to $part needs a tool that builds it"
+    done
 fi
 
 # ---- the page, compiled in the place of its source ----
@@ -214,37 +201,8 @@ aside=$top/out/pages.before/$pin
 mkdir -p "$aside" "$top/out/packages.before" || refuse "could not make $aside"
 [ ! -e "$tree/$place" ] || mv "$tree/$place" "$aside/$account.$stamp" ||
     refuse "could not move what stands at $tree/$place aside"
-# Supervisor builds with its own request types in the page tree's common
-# library. The pin's library is put back when that page is built or its
-# build is refused, before any other application builds in this tree.
-common_aside=
-common_back() {
-    [ -n "$common_aside" ] || return 0
-    [ ! -d "$tree/$protocol" ] || mv "$tree/$protocol" "$aside/typed.$stamp" || return 1
-    mv "$common_aside" "$tree/$protocol" || return 1
-    common_aside=
-}
-refuse_page() {
-    common_back || echo "site-package: the pin's common library is still at $common_aside" >&2
-    refuse "$@"
-}
 if [ -n "$as_the_pin" ]; then
     cp -R "$src/$place" "$tree/$place" || refuse "could not put the pin's $place in the page tree"
-elif [ "$source" = supervisor ]; then
-    cp -R "$src/$place" "$tree/$place" || refuse "could not stage Supervisor"
-    git -C "$top" apply --no-index --whitespace=error --directory="out/pages/$pin" \
-        --include="out/pages/$pin/$place/ui/src/*" "$source/sites.patch" &&
-        grep -q 'dock-sites' "$tree/$place/ui/src/host/frame.ts" ||
-        refuse "the site watcher does not apply cleanly to the pinned Supervisor"
-    # Build with the packed request types in this host, then restore the
-    # common library before any other application builds in this tree.
-    protocol=packages/user/CommonApi/common/packages/common-lib/src
-    diff -rq "$src/$protocol" "$tree/$protocol" >/dev/null || refuse "unexpected shared protocol in page tree"
-    mv "$tree/$protocol" "$aside/common.$stamp" || refuse "could not stage shared protocol"
-    common_aside=$aside/common.$stamp
-    cp -R "$src/$protocol" "$tree/$protocol" || refuse_page "could not stage shared types"
-    git -C "$top" apply --no-index --whitespace=error --directory="out/pages/$pin" \
-        "$source/host.patch" || refuse_page "the typed host does not apply after the site watcher"
 else
     mkdir -p "$tree/$place" &&
         git -C "$top" archive "HEAD:$source" | tar -x -C "$tree/$place" ||
@@ -262,15 +220,8 @@ what=$source/ui
 [ -z "$as_the_pin" ] || what="the pin's own $place/ui"
 say "$account: building the page ($what) in the place of $place/ui of the page tree, the" \
     "network off for yarn${run:+ (through '$run')}"
-# The stand-alone query tool contains the word "inline". Keep its output
-# outside Tailwind's scan, as the platform build does.
-if [ "$account" = supervisor ]; then
-    (cd "$tree/$place/ui" && YARN_ENABLE_NETWORK=0 YARN_ENABLE_TELEMETRY=0 $run yarn queries &&
-        mv .tmp "$aside/queries.$stamp") || refuse_page "could not prepare Supervisor queries"
-fi
 (cd "$tree/$place/ui" && export YARN_ENABLE_NETWORK=0 YARN_ENABLE_TELEMETRY=0 && $run yarn build) ||
-    refuse_page "the page was not built. What the build said is above"
-common_back || refuse "could not put the pin's common library back in the page tree (it is at $common_aside)"
+    refuse "the page was not built. What the build said is above"
 dist=$tree/$place/ui/dist
 [ -f "$dist/index.html" ] && [ -f "$dist/_immutable.txt" ] ||
     refuse "the page's build ended well and $dist holds no index.html, or no _immutable.txt"
@@ -307,25 +258,10 @@ if [ -d "$settings" ]; then
     for file in "$settings"/* "$settings"/.[!.]*; do
         [ -f "$file" ] || continue
         cp "$file" "$site/$(basename "$file")" || refuse "could not stage $(basename "$file")"
-        if [ "$account" = supervisor ] && [ -z "$as_the_pin" ] && [ "$(basename "$file")" = _csp-paths ]; then
-            # Device sync opens the same-network introducer from the host frame.
-            node -e '
-                const fs = require("fs"), path = process.argv[1];
-                const text = fs.readFileSync(path, "utf8"), old = JSON.parse(text)["/host.html"];
-                const next = old.replace("wss://x-events.{{root}};", "wss://x-events.{{root}} wss://x-intro.{{root}};");
-                if (old === next || !text.includes(old)) process.exit(1);
-                fs.writeFileSync(path, text.replace(old, next));
-            ' "$site/_csp-paths" || refuse "review the pinned host frame policy"
-        else
-            kept="$kept site/$account/$(basename "$file")"
-        fi
+        kept="$kept site/$account/$(basename "$file")"
     done
 fi
 plugin=site/$account/client/client-plugin.wasm
-if [ "$account" = supervisor ]; then
-    plugin=site/supervisor/supervisor.wasm
-    [ -f "$staged/base/$plugin.br" ] || refuse "missing pinned broker"
-fi
 from_base() { # <member>: the base's own bytes of it are staged, if the base has it
     if [ -f "$staged/base/$1.br" ]; then
         mkdir -p "$(dirname "$staged/package/$1")" && node -e '
@@ -342,17 +278,7 @@ from_base() { # <member>: the base's own bytes of it are staged, if the base has
         return 1
     fi
 }
-if [ "$account" = supervisor ] && [ -z "$as_the_pin" ]; then
-    $run sh "$top/supervisor/build-broker.sh" "$pin" "$staged/package/$plugin" \
-        "${PSINET_CARGO:-$(in_file PSINET_CARGO)}" || refuse "could not build the browser broker"
-else
-    from_base "$plugin" || :
-fi
-if [ "$account" = supervisor ]; then
-    # The host frame fetches this module to make a transaction. The pin
-    # builds it and no patch here touches it: the base's bytes are kept.
-    from_base site/supervisor/transaction-maker.wasm || refuse "missing pinned transaction maker"
-fi
+from_base "$plugin" || :
 "$cargo_psibase" compress-site "$site" || refuse "the pin's cargo-psibase did not compress the site"
 # What was taken from the base's package is the base's bytes again.
 kept_count=0

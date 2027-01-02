@@ -149,8 +149,8 @@ def prepare_tester():
 
 def check_platform_sources(platform, pin, cache):
     # What the installed platform says it is made of, held to the pin and to
-    # the recipe here: the git id of each folder it was compiled from, the
-    # recipe and its patches. Nothing is compiled. A platform of another
+    # the recipe here: the git id of each folder it was compiled from and
+    # the recipe. Nothing is compiled. A platform of another
     # commit's sources, or of another recipe, is refused by name, whether it
     # was built here, supplied or found in the cache.
     record = read(cache/"platforms-v1"/platform["handle"]/"abi.json")["compatibility"]
@@ -159,10 +159,9 @@ def check_platform_sources(platform, pin, cache):
         for folder, tree in record["source"][name]["trees"].items():
             require(git("-C", repo, "rev-parse", "--verify", f"{at}:{folder}") == tree,
                     f"platform.lock names a platform of another {name} {folder}: {again}")
-    made = record["recipe"]
-    for item in [made["file"], *made["patches"]]:
-        require(digest((ROOT/item["path"]).read_bytes()) == item["sha256"],
-                f"platform.lock names a platform of another {item['path']}: {again}")
+    item = record["recipe"]["file"]
+    require(digest((ROOT/item["path"]).read_bytes()) == item["sha256"],
+            f"platform.lock names a platform of another {item['path']}: {again}")
 
 
 def prepare_providers(apps, links):
@@ -187,8 +186,7 @@ def inputs(prepare):
             "start with a clean checkout, including submodules")
     formula = tomllib.loads(Path("formula.toml").read_text())
     apps = [a for a in formula["account"] if a["source"].startswith("apps/")]
-    listings = [r for r in formula["base"] if "source" in r]
-    declared = formula["account"] + formula["catalog"]["account"] + listings + formula["native"]
+    declared = formula["account"] + formula["catalog"]["account"] + formula["native"]
     require(len(set(a["account"] for a in declared)) == len(declared), "duplicate profile account")
     links = {p: info.split()[2] for row in git("ls-tree", "-r", "HEAD", "apps").splitlines()
              for info, p in [row.split("\t", 1)] if info.startswith("160000 ")}
@@ -199,11 +197,7 @@ def inputs(prepare):
     require(apps, "empty Playground profile")
     pin = tomllib.loads(Path("psibase.lock").read_text())["pin"]["commit"]
     modules = {"psibase": pin}
-    for client in formula["client"]:
-        src = client["source"]
-        require(src in links, f"missing client source {src}")
-        modules[src] = links[src]
-    for a in apps + listings:
+    for a in apps:
         name, src = a["account"], a["source"]
         require(re.fullmatch("[a-z][a-z0-9-]*", name) and re.fullmatch("apps/[a-z0-9-]+", src),
                 "invalid account or source in Playground profile")
@@ -364,7 +358,7 @@ def network_packages(pin, build):
     native = packages["formula_packages"]("native")
     invite = runpy.run_path(str(ROOT/"tools/invite.py"))
     require(native == [(n, "invite", "invite") for n in invite["PACKAGES"]], "review native Invite packages")
-    plan = [("account", "Fuel"), ("site", "Home"), ("site", "Supervisor"), ("page", "Www")]
+    plan = [("account", "Fuel"), ("site", "Home"), ("page", "Www")]
     for kind, name in plan:
         options = [p for p in packages["formula_packages"](kind) if p[0] == name]
         require(len(options) == 1, f"expected one {name} package in formula.toml")
@@ -730,22 +724,19 @@ def check_catalog(apps):
     """Verify the public card, served icon and platform helpers, not just the package."""
     expected = {a["account"]: (OUT/"accounts"/a["account"]/"appstore/img/icon.svg")
                 for a in apps if a.get("lists") == "yes"}
-    for row in tomllib.loads(Path("formula.toml").read_text())["base"]:
-        if "source" in row:
-            expected[row["account"]] = ROOT/row["source"]/"appstore/img/icon.svg"
     expected["fuel"] = ROOT/"fuel/listing/appstore/img/icon.svg"
     for row in tomllib.loads(Path("formula.toml").read_text())["native"]:
         if row.get("lists") == "yes":
             expected[row["account"]] = ROOT/row["source"]/"listing/appstore/img/icon.svg"
-    expected["auth-multi"] = ROOT/"branding/shared-accounts.svg"
     expected["tokens"] = ROOT/"psibase/packages/user/Tokens/listing/appstore/img/icon.svg"
     store = query("appstore", "{apps(first:100){edges{node{account name icon}} hasNextPage} featured{account}}")
     require(not store["apps"]["hasNextPage"], "extend the Store check for pagination")
     cards = {e["node"]["account"]: e["node"] for e in store["apps"]["edges"]}
     require([c["account"] for c in store["featured"]] ==
             tomllib.loads(Path("formula.toml").read_text())["store"]["featured"], "wrong featured apps")
-    for account, title in (("ex", "Exchange"), ("fuel", "Fuel"), ("tokens", "Tokens"), ("invite", "Invite"),
-                           ("activity", "Activity"), ("relay", "Psibase Relay"),
+    # Tokens is the base's package: the Store shows the base's own name for it.
+    for account, title in (("ex", "Exchange"), ("fuel", "Fuel"), ("tokens", "Wallet"), ("invite", "Invite"),
+                           ("activity", "Activity"),
                            ("git", "Git"), ("github", "GitHub"), ("teams", "Teams")):
         require(cards.get(account, {}).get("name") == title, f"unexpected Store name for {account}")
     require(request("teams", "/message-schema") == teams_schema(),
@@ -761,12 +752,7 @@ def check_catalog(apps):
             route = f"/listing/{account}/shot/{n}"
             require(request("appstore", route) == file.read_bytes(), f"wrong Store screenshot at {route}")
             screenshots += 1
-    helpers = runpy.run_path(str(ROOT/"tools/set-folder.py"))["SITE_ASSETS"]["CommonApi"]
-    for item, path in helpers.items():
-        url = item.removeprefix("site/common-api")
-        for name in ("forum", "teams", "chat"):
-            require(request(name, url) == (ROOT/path).read_bytes(), f"wrong resource at {name}{url}")
-    print(f"Store: {len(cards)} listings, {len(icons)} icons and {screenshots} screenshots matched and shared helpers verified")
+    print(f"Store: {len(cards)} listings, {len(icons)} icons and {screenshots} screenshots matched")
     return icons
 
 
@@ -864,7 +850,7 @@ def check_network(pin, packages):
         tree = verify_files(account, path, binary(pin), "index.html")
         record.update(site=tree["root"], files=len(tree["files"]))
         with zipfile.ZipFile(path) as archive:
-            module = "supervisor.wasm" if name == "Supervisor" else "client/client-plugin.wasm"
+            module = "client/client-plugin.wasm"
             if name == "Www":
                 verify_front_page()
                 module = "signing.html"
@@ -966,15 +952,13 @@ def main():
     if build:
         # After psinet's own packages: a suite may name one of them (Fuel).
         prepare_tester()
-    # Use the app clients with the base's system services and current interfaces.
-    clients = runpy.run_path(str(ROOT/"tools/client-sites.py"))["clients"](build)
     if build:
         build_apps(apps, args.jobs, args.rebuild)
     require(SDK.is_file() and SDK_TOOL.is_file() and digest(SDK.read_bytes()) == digest(SDK_TOOL.read_bytes()),
             "SDK version mismatch")
     report = validate(apps, pin, packages)
     receipt = {"psinet": git("rev-parse", "HEAD"), "psibase": pin, "recipe": recipe(),
-               "apps": report, "packages": packages, "clients": clients}
+               "apps": report, "packages": packages}
     if build:
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
             for name, count in pool.map(suite, apps):
@@ -983,7 +967,7 @@ def main():
         BUILD.write_text(json.dumps(receipt, indent=2)+"\n")
     else:
         previous = read(BUILD)
-        require(previous["recipe"] == recipe() and previous["psibase"] == pin and previous.get("clients") == clients,
+        require(previous["recipe"] == recipe() and previous["psibase"] == pin,
                 "the build inputs changed; run build")
         for name, item in report.items():
             item["passed"] = previous["apps"][name]["passed"]

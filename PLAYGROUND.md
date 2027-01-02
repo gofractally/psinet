@@ -253,8 +253,8 @@ The Ethereum status page is available. Its verifier remains disabled. The
 binary proof module passed the isolated fixture checks above. Granting
 `isVerify` and choosing a trusted checkpoint are separate operator decisions.
 The new wire format needs a matching proof producer and fresh state.
-The Psibase relay uses the platform's matching services, verifier and clients.
-Only its listing and artwork come from the standalone app.
+The Psibase relay is the platform's package as the pin makes it. It has no
+Store listing on this network.
 Veil is unlisted because this App Store does not accept its category. The checks cover
 the published application packages. They do not provision model weights, the optional
 Civility and Veil host integrations, Vault key enrollment, or Coinopoly's offline worker.
@@ -283,21 +283,12 @@ python3 -I tools/test-restore-app.py
 sh tools/test-safe-remove.sh
 ```
 
-## Accounts and Tokens clients
+## The base's packages
 
-The app gitlinks select the clients for account pictures and token images.
-The pinned base has additional account publication and fuel billing methods.
-To keep them, the build applies just the app changes since each reviewed
-`[[client]]` revision in `formula.toml` to a disposable build tree. It builds
-both client plugins and the Tokens UI. The node, services, CLI modules and
-the Psibase checkout stay unchanged. A shallow clone may need one initial
-fetch of the two starting revisions. Run `python3 -I tools/client-sites.py`
-after preparing the page tree and building Fuel if assembling by hand.
-`tools/playground.py build` already includes that step. A changed base or
-app revision invalidates the cached packages. Resolve any patch conflicts
-in the relevant app and review the two base interfaces before advancing pins.
-
-Only Accounts contains the drawing and robot artwork. The Tokens client
-chooses registered icons first and asks Accounts to draw missing faces in
-batches. A missing ring or failed image load shows a lettered disc.
-The publisher cannot force a fetch of an unaccepted token's icon.
+Every package of Psibase in the set is the base's own file, held to the
+sha256 the base's index gives for it. Psinet replaces none of their files,
+adds none and rewrites no listing: the Supervisor, the page library under
+`/common/`, the Accounts and Tokens clients, the App Store's defaults and
+Relay are the pin's, byte for byte. Two packages carry a base name and are
+Psinet's: Home, built from Psinet's own copy of the page, and the set
+package ProdDefault, which holds no code.
