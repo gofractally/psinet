@@ -71,6 +71,57 @@ unpack = "sdk/{name}"
             installed.symlink_to(binary)
             fetch("cached executable")
 
+    def test_unpacked_tree_that_lost_a_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            top = Path(tmp)
+            tools = top/"tools"
+            tools.mkdir()
+            shutil.copyfile(TOOLS/"fetch.sh", tools/"fetch.sh")
+            script(tools/"curl", "exit 42")
+            source = top/"source"
+            (source/"include/c++/v1").mkdir(parents=True)
+            (source/"lib").mkdir()
+            (source/"lib/one.a").write_text("one")
+            (source/"lib/two words.a").write_text("two")
+            archive = top/"out/fetched/compiler-test.tar.gz"
+            archive.parent.mkdir(parents=True)
+            with tarfile.open(archive, "w:gz") as tar:
+                tar.add(source, arcname="compiler")
+            data = archive.read_bytes()
+            (top/"psinet.lock").write_text(f'''[[file]]
+name = "{archive.name}"
+url = "https://example.invalid/"
+sha256 = "{sha256(data).hexdigest()}"
+bytes = {len(data)}
+host = "any"
+unpack = "toolchains/test"
+''')
+            into = top/"out/toolchains/test/compiler"
+
+            def fetch():
+                return subprocess.run(["sh", tools/"fetch.sh"], cwd=top,
+                                      env=dict(os.environ, PATH=str(tools)+os.pathsep+os.environ["PATH"]),
+                                      capture_output=True, text=True)
+
+            for _ in range(2):
+                result = fetch()
+                self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("unpacked already", result.stdout)
+            (into/"include/c++/v1").rmdir()
+            (into/"include/c++").rmdir()
+            result = fetch()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("no longer holds 2 of the paths", result.stderr)
+            self.assertIn("the first: compiler/include/c++", result.stderr)
+            self.assertIn("Remove out/toolchains/test", result.stderr)
+            (into/"include/c++/v1").mkdir(parents=True)
+            self.assertEqual(fetch().returncode, 0)
+            (into/"lib/two words.a").unlink()
+            result = fetch()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("no longer holds 1 of the paths", result.stderr)
+            self.assertIn("the first: compiler/lib/two words.a", result.stderr)
+
     @patch("sys.platform", "darwin")
     def test_locked_wasi_and_node_discovery(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"HOME":tmp}):
