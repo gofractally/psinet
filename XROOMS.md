@@ -37,14 +37,16 @@ flowchart LR
 
 The [PSIO definitions and Rust fixtures](https://github.com/gofractally/psibase/blob/codex/xrooms/packages/local/XRooms/tests/inventory.rs) generate the schema consumed by the [browser SDK](https://github.com/gofractally/psibase/blob/codex/xrooms/packages/user/CommonApi/common/packages/common-lib/src/rooms/inventory.ts). A WebRTC message contains one PSSZ inventory. An advertisement and a request can each contain up to 32 IDs. Replies include the full ID, an optional key for signed lines and the payload. The SDK fits up to 16 ranked replies into the 12 KiB packet budget using actual encoded sizes.
 
-The SDK checks and decodes the reflected inventory once. Its TypeScript reader borrows payload bytes for synchronous use and copies accepted bodies before queueing asynchronous work. The receiver checks the decoded scope against the data channel. Each app still authenticates its own body. The browser test [observes outgoing frames](tools/pit/inventory.ts) and fails on a malformed inventory, wrong channel, unexpected signed-line key or missing phase. Look for the Chat and Pit PSSZ inventory counts in the trading run.
+Each room stream reuses a [validated PSIO reader](https://github.com/gofractally/psio/blob/1bfcab53b6790cb61852403293948770614ce07d/js/src/pssz-reader.ts). PSIO validates the entire inventory and saves offsets. The receiver checks the channel scope and every reply's policy before changing any queue. A [binary index](https://github.com/gofractally/psibase/blob/codex/xrooms/packages/user/CommonApi/common/packages/common-lib/src/rooms/inventory-id.ts) compares all 64 or 128 bits, even when two IDs share a local hash bucket. Short IDs select candidates. A full-ID repair can request a different suffix under the same prefix. Only requested, live replies have their bytes copied for asynchronous admission.
+
+The wire format stays the same. The SDK converts a short ID to a PSSZ u64 on first send and reuses that value. Hex IDs remain part of the app interface. Each app still authenticates its own body. The browser test [observes outgoing frames](tools/pit/inventory.ts) and fails on a malformed inventory, wrong channel, unexpected signed-line key or missing phase. Look for the Chat and Pit PSSZ inventory counts in the trading run.
 
 ## Review sources
 
 | Branch | Review focus |
 | --- | --- |
-| [PSIO](https://github.com/gofractally/psio/tree/codex/xrooms/js) | TypeScript validator, checked decoding with borrowed byte fields and 64-bit integer lists |
-| [Psibase](https://github.com/gofractally/psibase/compare/aaf0c98480f54a6d034846e9bef3ed041a397e81...codex/xrooms) | Generic stream and peer hooks, [XRooms](https://github.com/gofractally/psibase/tree/codex/xrooms/packages/local/XRooms), XDefault, Home and the [common SDK](https://github.com/gofractally/psibase/blob/codex/xrooms/packages/user/CommonApi/common/packages/common-lib/src/rooms.ts) |
+| [PSIO](https://github.com/gofractally/psio/tree/codex/xrooms/js) | Reusable TypeScript reader, borrowed views and validation |
+| [Psibase](https://github.com/gofractally/psibase/compare/6f54849662ffe922761c06cf09e281fa55c38e2d...codex/xrooms) | Generic stream and peer hooks, [XRooms](https://github.com/gofractally/psibase/tree/codex/xrooms/packages/local/XRooms), XDefault, Home and the [common SDK](https://github.com/gofractally/psibase/blob/codex/xrooms/packages/user/CommonApi/common/packages/common-lib/src/rooms.ts) |
 | [Chat](https://github.com/gofractally/chat/tree/codex/xrooms) | [Rust reflection](https://github.com/gofractally/chat/blob/codex/xrooms/native/view-schema.rs), public room hints and optional signed-line verifier |
 | [Pit](https://github.com/gofractally/exchange/tree/codex/xrooms) | SDK room adapter, signed batch admission and market priority |
 | [Psinet](https://github.com/gofractally/psinet/tree/codex/xrooms) | Separate Pit and Exchange packages, local review assembly, Home and the two test modes |
@@ -93,3 +95,23 @@ Both tests use real WebSockets, Chrome WebRTC, served SDK bytes and the Home str
 - On a site without XRooms, Chat still reads and writes posts through its plugin. Live peer hints are unavailable. Pit loses automatic discovery and clears the live book. Existing on-chain balances remain accessible.
 - The old RoomLink protocol and XRooms use different service names. Upgrade participating sites together. No additional signaling daemon or service-specific certificates are required. WebRTC can expose network addresses. Discovery does not guarantee confidentiality or reachability.
 - Before promoting Psinet, publish a matching platform and tester release, refresh the dependency locks, remove the review overlay and old-pin policy setup, then repeat both tests. The Psibase review preserves account freeze checks. No consensus changes are required for these local services.
+
+## Measure the inventory receiver in Chrome
+
+Use Node 22.22 or newer, Chrome and the driver dependencies installed above. Run from the Psinet review checkout with the built Psibase repo next to it. The two detached sources use their own pinned PSIO revisions. This test makes no network connections.
+
+```sh
+base="$PWD/../psibase-rooms"
+rooms=packages/user/CommonApi/common/packages/common-lib/src/rooms
+dir="$PWD/out/pit-driver/receiver"
+mkdir -p "$dir/old/external/psio"
+git -C "$base" archive 2bbf012761 "$rooms" | tar -x -C "$dir/old"
+git -C "$base/external/psio" archive b76ddee25f js/src | tar -x -C "$dir/old/external/psio"
+esbuild "$dir/old/$rooms/pull.ts" --bundle --format=esm --platform=browser --outfile="$dir/before.mjs"
+esbuild "$base/$rooms/pull.ts" --bundle --format=esm --platform=browser --outfile="$dir/after.mjs"
+cp tools/pit/receive.ts out/pit-driver/
+HEAP=1 node --experimental-strip-types out/pit-driver/receive.ts "$dir"
+HEAP=1 EXACT=1 node --experimental-strip-types out/pit-driver/receive.ts "$dir"
+```
+
+The [receiver benchmark](tools/pit/receive.ts) compares the full synchronous pull receiver on 32 previously seen advertisements, 32 unmatched requests and 16 unsolicited signed replies. Each implementation must produce identical packets and accept the same shifted input buffers. The benchmark measures warmed lookups, including validation and rejection of unsolicited bodies. It excludes insertion of new keys, outbound encoding, admission and signature checks. Allocation figures are estimates from Chrome heap sampling including collected objects. Use the empty loop control to interpret small values.
