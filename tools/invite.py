@@ -61,11 +61,20 @@ def verify(folder):
                      "site/invite/site/index.html","site/invite/site/join.html","site/invite/site/guest.js",
                      "site/invite/site/sponsor.js","site/invite/site/membership/contract.md"):
             require(sum(n.removesuffix(".br")==path for n in z.namelist())==1, "missing or duplicated "+path)
-        for script in ("postinstall","postboot"):
-            calls = json.loads(z.read("script/"+script+".json"))
-            require([x["method"] for x in calls]==(["init"] if script=="postinstall" else [])+["listIfReady"],
-                    "wrong Invite install sequence")
-            require(calls[-1]["data"]["name"]=="Invite", "wrong app listing")
+        # What the package sends when it is installed, each as the account
+        # invite and in this order: the service's own start; the word that
+        # makes the app public, so that a visitor who is not signed in reaches
+        # its pages and queries on a node that asks who is asking, and the app
+        # pays for what they ask (a sign-up page nobody signed out can open is
+        # no sign-up); the listing. The end of a boot sends the listing only.
+        install = json.loads(z.read("script/postinstall.json"))
+        require([(x.get("sender"), x.get("service"), x.get("method")) for x in install] ==
+                [("invite","invite","init"), ("invite","http","setPublic"), ("invite","appstore","listIfReady")],
+                "wrong Invite install sequence")
+        require(install[0]["data"] == {}, "Invite's start takes nothing")
+        require(install[1]["data"] == {"isPublic": True}, "Invite's install does not make the app public")
+        require(install[2]["data"].get("name") == "Invite", "wrong app listing")
+        require(json.loads(z.read("script/postboot.json")) == install[2:], "wrong Invite boot sequence")
 
 
 def build():

@@ -374,11 +374,21 @@ say "booting $set_name on https://$host:$port (the output is in out/boot.log)"
 # The node and what it reads are the cache's, whatever the caller's
 # environment names.
 unset PSINODE_BIN PSINODE_RS_PREFIX
+# PSINET OPENS SIGN-UP ITSELF OR NOT AT ALL. The base's boot script is told to
+# leave it closed (BOOT_SIGNUP=closed). Its own opener writes the node's
+# sign-up settings the base's way and makes the account signupsvc with the
+# node's key; on psinet that account is the sponsor of Invite's campaign and
+# tools/signup.sh makes it. A base whose script does not know the switch would
+# open sign-up all the same, so the script's own line that it left sign-up
+# closed is looked for, and the boot is refused without it.
 if ! TMPDIR="$top/out/tmp" PSIBASE_HOST="$host" BOOT_PACKAGES="$set_name$with_files" \
-        PSIBASE_CA="$ca" PSIBASE_TLS_CERT="$cert" PSIBASE_TLS_KEY="$key" \
+        PSIBASE_CA="$ca" PSIBASE_TLS_CERT="$cert" PSIBASE_TLS_KEY="$key" BOOT_SIGNUP=closed \
         bash "$script" "$install" "$port" "$chain" > "$log" 2>&1; then
     refuse "the boot failed; out/boot.log says why. Then: boot.sh stop"
 fi
+grep -q '^sign-up: left closed (BOOT_SIGNUP=closed)' "$log" ||
+    refuse "the pinned psibase's boot script did not say it left sign-up closed: it does" \
+        "not know BOOT_SIGNUP and has opened sign-up its own way. Then: boot.sh stop"
 pid=$(cat "$chain/psinode.pid")
 failed=0
 
