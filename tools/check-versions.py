@@ -29,7 +29,8 @@ def git(*args):
 def versions(text, source):
     result = {}
     try:
-        for app in tomllib.loads(text).get("account", []):
+        formula = tomllib.loads(text)
+        for app in formula.get("account", []) + formula.get("native", []):
             # Catalog candidates and base packages have no Psinet SDK package.
             if not app["source"].startswith("apps/"):
                 continue

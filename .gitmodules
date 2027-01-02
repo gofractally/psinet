@@ -134,3 +134,7 @@
 	path = apps/activity
 	url = https://github.com/gofractally/activity.git
 	branch = main
+[submodule "apps/invite"]
+	path = apps/invite
+	url = https://github.com/gofractally/invite.git
+	branch = psinet

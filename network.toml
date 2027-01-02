@@ -28,8 +28,7 @@
 # psibase:tools/basesdk/ties-to-billing-and-wallet.txt counts the token service, Nft and the
 # store as content of a launched network that stays in psibase's tree "until it has a home".
 # Those three are "not-placed" here, though the pin still builds them; the billing service has
-# left the base and is the folder fuel here; Credentials remains in the base while Invite is
-# built by Psinet.
+# left the base and is the folder fuel here; the pinned Invite submodule uses signed invitations.
 
 # ---- in the smallest set of the pin ---------------------------------------------------------
 
@@ -106,7 +105,7 @@ The pin builds it (sets TestDefault, DevDefault, ProdDefault). Names no package 
 Minimal. No repository of that name."""
 
 [part.credentials]
-says = "(not in the launch list: the invite service gives its invites as credentials)"
+says = "(legacy package at this pin, unused by Invite)"
 not-placed = "psibase:packages/system/Credentials"
 packages = ["Credentials"]
 needs = ["Tokens", "Nft", "Base64"]
@@ -123,12 +122,13 @@ The pin builds it (sets DevDefault, ProdDefault). gofractally/appstore exists to
 
 [part.invite]
 says = "invite"
-folder = "invite"
-packages = ["InviteService", "Invite"]
-needs = ["Credentials", "Nft", "Tokens", "Base64", "Vault", "AppStore", "Ipfs"]
+folder = "apps/invite"
+packages = ["PsinetInvite"]
+needs = ["Accounts", "AuthSig", "Tokens", "Transact", "Vault", "HttpServer", "Ipfs", "AppStore"]
 note = """
-Psinet supplies the service, both query handlers, page, listing, plugins and
-terminal view. The node's XSignup service calls the published Invite interface."""
+The psinet branch of gofractally/invite owns the service, query handler,
+sponsor client and guest page. Live use requires compatible Home and Vault.
+The WWW entry additionally requires XSignup's signed host offer."""
 
 # ---- no source decided: left the pin's tree -------------------------------------------------
 

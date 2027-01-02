@@ -62,7 +62,7 @@ and which `sh tools/test-safe-remove.sh` tries on made-up folders.
 | `tools/playground.py` | Build, test and assemble psinet, then boot and verify a local node |
 | `fuel/` | the billing service as the account `fuel`: psibase's own, copied, the name turned |
 | `home/` | the dock (the account `home`): psibase's own, copied, with psinet's own changes laid on it |
-| `invite/` | Invite, its services, listing and client modules |
+| `apps/invite/` | [Invite](https://github.com/gofractally/invite/tree/psinet) submodule, service, query, listing and client |
 | `psibase.lock` | the pin; later also the sha256 of each file of an official package set |
 | `formula.toml` | the accounts of the network, in order: account, source, pin, special acts |
 | `psinet.lock` | the files psinet fetches and never builds, each with its sha256 |
@@ -296,7 +296,7 @@ many files of the cache are the official ones, and refuses the others only with 
 
 | Table | Role |
 |---|---|
-| `[[native]]` | Build [InviteService and Invite](invite/FROM.md) together from Psinet sources. |
+| `[[native]]` | Build [PsinetInvite](apps/invite/README.md) from the exact `psinet` branch commit in the gitlink. |
 | `[[base]]` | Add Relay with its platform verifier and a pinned app listing. |
 | `[[site]]` | Build Psinet Home, the Supervisor site listener and the typed browser broker. Keep the base package metadata. |
 | `[[page]]` | Build the public [Www site](www/FROM.md) from Psinet sources and the pinned page kit. |
@@ -653,8 +653,7 @@ formula's key `page` names (`packages/system/Fuel/ui`): a folder of Psinet's own
 Psibase's yarn project, which the pin does not hold. `tools/page-member.py` does it in a private
 copy of the page tree: the page is added to the project under its own name with the network
 off, and the rest of the project's lock must stay the pin's, byte for byte, so a page that
-needs a package the pin's project does not hold is refused. (Invite's page is compiled by the
-same tool.) Then the page's queries are prepared against the schema of `fuel`'s own client
+needs a package the pin's project does not hold is refused. Then the page's queries are prepared against the schema of `fuel`'s own client
 plugin, and `yarn build` and the page's own tests run, through `PSINET_RUN`. It refuses a page
 that holds a folder of the machine by name, and a package that lacks `index.html`,
 `_immutable.txt` or a file that list names. No folder of Psibase's billing service is built
@@ -878,3 +877,17 @@ an edited tree is committed here, and nothing of the edited cache enters a pin's
 - A catalog entry is a build candidate. Its dependencies and live behavior
   still need review before inclusion in `ProdDefault`. See
   [coverage](PLAYGROUND.md#coverage).
+
+## Invite review build
+
+Run `git submodule update --init apps/invite` to review the selected revision.
+The native build uses the pinned platform's Cargo tools and the prepared page tree.
+`python3 -I tools/invite.py` checks the formula, commit and working tree, builds
+the app and writes the package and receipt to `out/packages`. The sponsor
+page is served at `/@invite/` in Home.
+
+This branch is for integration. The stock pin here cannot complete signup by signed
+invitation. Accounts must support approved child setup, Home and Vault must support
+the enrollment and activation rounds, and WWW needs the host's signed invitation
+endpoint. Do not advertise live enrollment until both routes have passed on a
+fresh chain. See [the application notes](apps/invite/README.md).

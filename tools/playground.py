@@ -203,7 +203,7 @@ def inputs(prepare):
         src = client["source"]
         require(src in links, f"missing client source {src}")
         modules[src] = links[src]
-    for a in apps + listings:
+    for a in apps + listings + formula["native"]:
         name, src = a["account"], a["source"]
         require(re.fullmatch("[a-z][a-z0-9-]*", name) and re.fullmatch("apps/[a-z0-9-]+", src),
                 "invalid account or source in Playground profile")
@@ -363,7 +363,7 @@ def network_packages(pin, build):
     # If building both from source, accounts.sh also prepares cargo-psibase for Home.
     native = packages["formula_packages"]("native")
     invite = runpy.run_path(str(ROOT/"tools/invite.py"))
-    require(native == [(n, "invite", "invite") for n in invite["PACKAGES"]], "review native Invite packages")
+    require(native == [(n, "invite", "apps/invite") for n in invite["PACKAGES"]], "review native Invite packages")
     plan = [("account", "Fuel"), ("site", "Home"), ("site", "Supervisor"), ("page", "Www")]
     for kind, name in plan:
         options = [p for p in packages["formula_packages"](kind) if p[0] == name]
@@ -399,9 +399,8 @@ def network_packages(pin, build):
         elif kind == "account":
             run(sys.executable, "-I", "tools/test-fuel-package.py", path, stdout=subprocess.PIPE)
         result[name] = {"sha256": checksum, "tree": tree}
-    # A service and its clients must describe the same protocol. If one
-    # artifact is stale, rebuild both before reading either receipt.
-    expected = {"tree " + git("rev-parse", "HEAD:invite"), "against " + pin, "inputs " + invite["inputs"]()}
+    # Bind the service, query and page to one Git revision.
+    expected = {"tree " + git("rev-parse", "HEAD:apps/invite"), "against " + pin, "inputs " + invite["inputs"]()}
     stale = False
     for name, _, _ in native:
         path = OUT/"packages"/(name+".psi")
@@ -853,13 +852,24 @@ def check_network(pin, packages):
         account = name.lower()
         path = OUT/"packages"/(name+".psi")
         require(digest(path.read_bytes()) == record["sha256"], f"{name} package changed")
-        if name == "InviteService":
-            # The service package installs three modules. The companion
-            # Invite package owns the Files site checked below.
-            with zipfile.ZipFile(path) as backend:
+        if name == "PsinetInvite":
+            account = "invite"
+            with zipfile.ZipFile(path) as archive:
                 record["code"] = {service: check_code(pin, service,
-                                  backend.read("service/" + service.replace("+", "/") + ".wasm"))
-                                  for service in ("invite", "invite+1", "invite+2")}
+                                  archive.read("service/" + service.replace("+", "/") + ".wasm"))
+                                  for service in ("invite", "invite+1")}
+            tree = verify_files(account, path, binary(pin))
+            record.update(site=tree["root"], files=len(tree["files"]))
+            # The HTTP query serves the site/ subdirectory. The plugin lives
+            # at /client in Files and is covered by verify_files.
+            with zipfile.ZipFile(path) as archive:
+                for asset in ("index.html","join.html","sponsor.js","guest.js","membership/contract.md"):
+                    physical = "site/invite/site/" + asset
+                    if physical+".br" in archive.namelist():
+                        expected = run("brotli","-dc",input=archive.read(physical+".br"),stdout=subprocess.PIPE).stdout
+                    else:
+                        expected = archive.read(physical)
+                    require(request(account, "/"+asset)==expected, "wrong Invite asset "+asset)
             continue
         tree = verify_files(account, path, binary(pin), "index.html")
         record.update(site=tree["root"], files=len(tree["files"]))
@@ -869,8 +879,6 @@ def check_network(pin, packages):
                 verify_front_page()
                 module = "signing.html"
             assets = ["index.html", module]
-            if name == "Invite":
-                assets += ["accept.js", "accept.css", "cli/cli.wasm", "plugin.wasm", "profile.json"]
             for asset in assets:
                 site_file = f"site/{account}/{asset}"
                 data = request(account, "/"+asset)

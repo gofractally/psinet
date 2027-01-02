@@ -10,17 +10,12 @@
 # The count of a file is all of them together.
 # home/ui (a page)
 home/ui/src/roles-hooks.ts 1
-# invite/ui (a page)
-invite/ui/src/accept.ts 1
 
 # == plugins that send GraphQL text ==
 # A plugin source that sends GraphQL text itself: a call of the old plugin library's sender,
 # a body made as GraphQL text, or the address, spelled as a page may spell it. A client
 # plugin that reads through its host is not one of these; one that posts to `/graphql`
 # itself is.
-# invite/plugin (an old plugin)
-invite/plugin/src/db.rs 1
-invite/plugin/src/lib.rs 1
 
 # == a host's door for a plugin's read ==
 # NOT a page that went round its client plugin. Here a read that DID go through a client

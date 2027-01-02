@@ -1,4 +1,0 @@
-# Match the toolchain in psibase/packages/rust-toolchain.toml.
-[toolchain]
-channel = "1.100.0"
-targets = ["wasm32-wasip1", "wasm32-unknown-unknown"]
