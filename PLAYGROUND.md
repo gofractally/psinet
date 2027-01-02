@@ -279,6 +279,7 @@ live service calls. The last trial ran on a different base.
 python3 -I tools/test-prepare-pages.py
 python3 -I tools/test-playground.py
 python3 -I tools/test-versions.py
+python3 -I tools/test-tester.py
 python3 -I tools/test-restore-app.py
 sh tools/test-safe-remove.sh
 ```

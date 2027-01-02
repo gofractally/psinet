@@ -207,6 +207,12 @@ def inputs(prepare):
         require(re.fullmatch("[a-z][a-z0-9-]*", name) and re.fullmatch("apps/[a-z0-9-]+", src),
                 "invalid account or source in Playground profile")
         modules[src] = a["pin"]
+    # The catalog's apps are not built here, but the tester's packages are
+    # read from every app's suite (tools/tester.py): each is checked out at
+    # its pin too, so every checkout makes the tester that tester.lock names.
+    for a in formula["catalog"]["account"]:
+        require(re.fullmatch("apps/[a-z0-9-]+", a["source"]), "invalid source in the catalog")
+        modules[a["source"]] = a["pin"]
     for path, commit in modules.items():
         require(git("ls-tree", "HEAD", path) == f"160000 commit {commit}\t{path}",
                 f"{path} gitlink does not match its declared pin")

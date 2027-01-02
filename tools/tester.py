@@ -67,8 +67,15 @@ def suites():
     """The suite of each app the formula builds or offers."""
     formula = tomllib.loads((ROOT/"formula.toml").read_text())
     for app in formula["account"] + formula["catalog"]["account"]:
+        if not app["source"].startswith("apps/"):
+            continue
+        # An app that is not checked out would silently name nothing, and the
+        # folder would then depend on which checkouts happen to be there.
+        require((ROOT/app["source"]/".git").exists(),
+                f"{app['source']} is not checked out, and the tester's packages are read from every app's "
+                f"suite: git submodule update --init {app['source']}")
         suite = ROOT/app["source"]/"tests/suite.json"
-        if app["source"].startswith("apps/") and suite.is_file():
+        if suite.is_file():
             yield suite, json.loads(suite.read_bytes())
 
 
