@@ -27,6 +27,21 @@ class TestNetwork(unittest.TestCase):
                 check("pin", {})
             query.assert_called_with("fuel", "{proofPages}")
 
+    def test_receipt_says_where_the_pins_packages_came_from(self):
+        said = playground["base_packages"]
+        with tempfile.TemporaryDirectory() as tmp:
+            top = Path(tmp)
+            (top/"out/cache/pin").mkdir(parents=True)
+            (top/"out/cache/pin/MANIFEST").write_text(
+                "# The cache of one psibase commit.\ncommit pin\nprograms built here\n"
+                "packages built here by cmake\nsha256 00  share/psibase/packages/index.json\n")
+            (top/"psinet.lock").write_text(
+                '[[file]]\nname = "psitestw-pin.wasm"\nsha256 = "11"\n'
+                '[[file]]\nname = "tester-packages-pin.tar.gz"\nsha256 = "22"\n')
+            with patch.dict(said.__globals__, ROOT=top, OUT=top/"out"):
+                self.assertEqual(said("pin"), {"chain": "built here by cmake",
+                                               "tester": "tester-packages-pin.tar.gz of psinet.lock, sha256 22"})
+
     def test_store_screenshots_are_readable_as_stored(self):
         stored = runpy.run_path(str(TOOLS/"app_package.py"))["stored_file"]
         with tempfile.TemporaryDirectory() as tmp:

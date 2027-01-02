@@ -80,6 +80,25 @@ sha256 = "e773aadf00b3275157d3ed9850a4418c80658107f1654a4448800f8f988cec74"
 bytes = 5496863
 host = "any"
 
+# The pin's packages that tester holds: each one an app's suite names
+# before its own, and all they depend on, with their index, from ONE build
+# of the pin (BUILT-FROM in the archive names the commit). Psibase's build
+# gives other bytes on another machine, and tester.lock names the tester by
+# its bytes: one made from what a checkout built itself is another tester.
+# So tools/tester.py takes these, whatever the checkout built, and adds
+# psinet's own packages. The chain a checkout boots is made of what that
+# checkout built or took (tools/build.sh): the same sources, and not always
+# the same bytes. Written by `tools/tester.py inputs`. It is a file of the
+# release above, and its name carries the pin like the tester's.
+
+[[file]]
+name = "tester-packages-125e17e9f8.tar.gz"
+url = "https://github.com/gofractally/psisdk/releases/download/v0.4.0-local.13/tester-packages-125e17e9f8.tar.gz"
+sha256 = "0b7bdc49afb53e845e74bce2e3fd9dc36737a4994fe7b6efa07cdbf114634634"
+bytes = 21413856
+host = "any"
+unpack = "tester-packages/125e17e9f8"
+
 # The outside crates Psibase's macro modules are made of, as the pin's
 # rust/Cargo.lock names them. The SDK holds no copy of them as libraries:
 # tools/platform/build.mjs compiles them, and holds each archive to the pin's

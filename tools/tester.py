@@ -14,12 +14,27 @@ byte it reads against it.
                   Fuel, the service that bills), so the folder is made after
                   psinet's own packages are built
 
+The pin's packages are never the ones this checkout built: Psibase's build
+gives other bytes on another machine, and the folder's name is of its bytes.
+They are an archive psinet.lock names, tester-packages-<pin>.tar.gz: the
+packages of one build of the pin, with their index. What the chain boots
+from is another matter (tools/build.sh), and the build's receipt says both.
+
 usage: tester.py make FOLDER    write the folder; `psidk tester lock FOLDER`
                                 then prints the tester.lock of a new pin
        tester.py install        make it, hold its name to tester.lock, and
                                 install it where the SDK looks
+       tester.py inputs ARCHIVE SET
+                                for a new pin: write that archive from SET,
+                                a package set built from the pin (the folder
+                                `build.sh --packages-from` takes). Psinet's
+                                own packages are built first. The archive
+                                names no owner and no time: the same set
+                                gives the same bytes
 """
+import gzip
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -28,6 +43,7 @@ import runpy
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import tomllib
 import zipfile
@@ -50,17 +66,31 @@ def pin():
     return tomllib.loads((ROOT/"psibase.lock").read_text())["pin"]["commit"]
 
 
-def module(commit):
-    """The tester psinet.lock names. Its name carries the pin it was built
-    from, so a pin that moves without its tester is refused by name."""
+def locked(prefix, suffix, commit):
+    """The file of the pin psinet.lock names <prefix><pin><suffix>. Its name
+    carries the pin it was built from, so a pin that moves without it is
+    refused by name."""
     files = tomllib.loads((ROOT/"psinet.lock").read_text())["file"]
-    found = [f["name"] for f in files if f["name"].startswith("psitestw-")]
-    require(len(found) == 1, "psinet.lock names one tester, psitestw-<pin>.wasm")
-    require(found[0] == f"psitestw-{commit[:10]}.wasm",
-            f"psinet.lock names {found[0]}, and the pin is {commit[:10]}: build the tester of the pin")
-    path = OUT/"fetched"/found[0]
+    found = [f for f in files if f["name"].startswith(prefix)]
+    require(len(found) == 1, f"psinet.lock names one {prefix}<pin>{suffix}")
+    require(found[0]["name"] == f"{prefix}{commit[:10]}{suffix}",
+            f"psinet.lock names {found[0]['name']}, and the pin is {commit[:10]}: publish that file of the pin")
+    return found[0]
+
+
+def module(commit):
+    """The tester psinet.lock names."""
+    path = OUT/"fetched"/locked("psitestw-", ".wasm", commit)["name"]
     require(path.is_file() and not path.is_symlink(), f"missing {path}: run tools/fetch.sh")
     return path
+
+
+def published(commit):
+    """The folder of the pin's packages psinet.lock names, unpacked."""
+    file = locked("tester-packages-", ".tar.gz", commit)
+    folder = OUT/file["unpack"]
+    require((folder/"index.json").is_file(), f"missing {folder}: run tools/fetch.sh")
+    return file, folder
 
 
 def suites():
@@ -99,7 +129,8 @@ def own(name, commit):
     Home and Supervisor, not on psinet's."""
     path = OWN/(name + ".psi")
     require(path.is_file() and not path.is_symlink(),
-            f"a suite names {name}, which is not a package of the pin, and psinet has built none ({path})")
+            f"a suite names {name}: the pin's packages here hold none of that name, and psinet has built none "
+            f"({path})")
     with zipfile.ZipFile(path) as package:
         meta = json.loads(package.read("meta.json"))
     require(isinstance(meta, dict) and meta.get("name") == name and isinstance(meta.get("depends"), list),
@@ -113,13 +144,13 @@ def own(name, commit):
     return {**meta, "file": name + ".psi", "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "ipfs": handle}
 
 
-def make(folder, commit):
-    packages = OUT/"cache"/commit/"share/psibase/packages"
-    require((packages/"index.json").is_file(), f"missing the pin's packages in {packages}: run tools/build.sh")
+def held(packages, commit):
+    """What a tester holds, of the packages an index.json in `packages`
+    lists: the pin's in the index's order, then psinet's own by name."""
     index = json.loads((packages/"index.json").read_bytes())
     by_name = {}
     for entry in index:
-        require(entry["name"] not in by_name, f"two packages named {entry['name']} in the pin's index")
+        require(entry["name"] not in by_name, f"two packages named {entry['name']} in the index of {packages}")
         by_name[entry["name"]] = entry
     ours = {}
     want, todo = set(), named()
@@ -132,17 +163,50 @@ def make(folder, commit):
         want.add(name)
         todo.extend(d["name"] for d in by_name[name]["depends"])
     require(len(want) <= LIMIT, f"{len(want)} packages: a tester folder holds {LIMIT} at most")
-    folder.mkdir()
-    # The pin's in its index's order, then psinet's own by name.
-    kept = [entry for entry in index if entry["name"] in want] + [ours[name] for name in sorted(ours)]
-    (folder/"index.json").write_text(json.dumps(kept, separators=(",", ":")))
-    shutil.copyfile(module(commit), folder/"psitestw.wasm")
-    for entry in kept:
+    theirs = [entry for entry in index if entry["name"] in want]
+    for entry in theirs:
         require(PACKAGE.fullmatch(entry["file"].removesuffix(".psi")) and entry["file"].endswith(".psi"),
                 f"unexpected package file {entry['file']}")
-        source = OWN if entry["name"] in ours else packages
-        shutil.copyfile(source/entry["file"], folder/entry["file"])
-    return len(kept)
+    return theirs, [ours[name] for name in sorted(ours)]
+
+
+def index_of(entries):
+    return json.dumps(entries, separators=(",", ":")).encode()
+
+
+def make(folder, commit):
+    file, packages = published(commit)
+    theirs, ours = held(packages, commit)
+    folder.mkdir()
+    (folder/"index.json").write_bytes(index_of(theirs + ours))
+    shutil.copyfile(module(commit), folder/"psitestw.wasm")
+    for entry in theirs:
+        shutil.copyfile(packages/entry["file"], folder/entry["file"])
+    for entry in ours:
+        shutil.copyfile(OWN/entry["file"], folder/entry["file"])
+    return file, len(theirs), len(ours)
+
+
+def inputs(archive, built, commit):
+    packages = built/"share/psibase/packages"
+    require((packages/"index.json").is_file() and (built/"BUILT-FROM").is_file(),
+            f"{built} is no package set: it holds share/psibase/packages/index.json and BUILT-FROM")
+    require(archive.name == f"tester-packages-{commit[:10]}.tar.gz",
+            f"the archive of this pin is named tester-packages-{commit[:10]}.tar.gz")
+    theirs, _ = held(packages, commit)
+    members = [("index.json", index_of(theirs)), ("BUILT-FROM", (built/"BUILT-FROM").read_bytes())]
+    for entry in theirs:
+        data = (packages/entry["file"]).read_bytes()
+        require(hashlib.sha256(data).hexdigest() == entry["sha256"],
+                f"{packages/entry['file']} is not the file its index names")
+        members.append((entry["file"], data))
+    with open(archive, "xb") as file, gzip.GzipFile(filename="", mode="wb", fileobj=file, mtime=0) as packed, \
+            tarfile.open(fileobj=packed, mode="w", format=tarfile.USTAR_FORMAT) as tar:
+        for name, data in members:
+            info = tarfile.TarInfo(name)
+            info.size, info.mode = len(data), 0o644
+            tar.addfile(info, io.BytesIO(data))
+    return len(theirs)
 
 
 def install(sdk):
@@ -152,7 +216,7 @@ def install(sdk):
     env = dict(os.environ, PSIDK_HOME=str(sdk.parent))
     with tempfile.TemporaryDirectory(dir=sdk.parent.parent) as scratch:
         made = Path(scratch)/"made"
-        count = make(made, commit)
+        file, theirs, ours = make(made, commit)
         said = subprocess.run([sdk, "tester", "lock", made], env=env, check=True, stdout=subprocess.PIPE).stdout
         handle = json.loads(said)["handle"]
         require(handle == lock["handle"],
@@ -161,13 +225,17 @@ def install(sdk):
         made.rename(Path(scratch)/handle)
         subprocess.run([sdk, "tester", "install", ROOT, "--source", scratch], env=env, check=True)
     subprocess.run([sdk, "tester", "check", ROOT], env=env, check=True)
-    print(f"Tester {handle}: Psibase {commit[:10]}, {count} packages", flush=True)
+    print(f"Tester {handle}: Psibase {commit[:10]}, {theirs} packages of {file['name']} (sha256 {file['sha256']}), "
+          f"{ours} built here", flush=True)
 
 
 def main():
     match sys.argv[1:]:
         case ["make", folder]:
-            print(f"{make(Path(folder), pin())} packages in {folder}")
+            _, theirs, ours = make(Path(folder), pin())
+            print(f"{theirs + ours} packages in {folder}")
+        case ["inputs", archive, built]:
+            print(f"{inputs(Path(archive), Path(built), pin())} packages in {archive}")
         case ["install"]:
             install(runpy.run_path(str(ROOT/"tools/playground.py"))["SDK"])
         case _:

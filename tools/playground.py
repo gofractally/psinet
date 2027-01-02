@@ -150,6 +150,17 @@ def prepare_tester():
     runpy.run_path(str(ROOT/"tools/tester.py"))["install"](SDK)
 
 
+def base_packages(pin):
+    # The pin's packages the chain is made of and those the tester holds are
+    # files of the same sources, and not always the same files: the receipt
+    # says where each came from.
+    manifest = (OUT/"cache"/pin/"MANIFEST").read_text().splitlines()
+    chain, = (line.removeprefix("packages ") for line in manifest if line.startswith("packages "))
+    tester, = (f for f in tomllib.loads((ROOT/"psinet.lock").read_text())["file"]
+               if f["name"].startswith("tester-packages-"))
+    return {"chain": chain, "tester": f"{tester['name']} of psinet.lock, sha256 {tester['sha256']}"}
+
+
 def check_platform_sources(platform, pin, cache):
     # What the installed platform says it is made of, held to the pin and to
     # the recipe here: the git id of each folder it was compiled from and
@@ -1015,7 +1026,7 @@ def main():
             "SDK version mismatch")
     report = validate(apps, pin, packages)
     receipt = {"psinet": git("rev-parse", "HEAD"), "psibase": pin, "recipe": recipe(),
-               "apps": report, "packages": packages}
+               "apps": report, "packages": packages, "basePackages": base_packages(pin)}
     if build:
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
             for name, count in pool.map(suite, apps):
