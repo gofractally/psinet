@@ -20,11 +20,16 @@ fetch() {
     printf '%-9s %s\n' "$dir" "$rev"
 }
 
-fetch chat chat b39046f3157a54b4b5fc39318e7c3367688bc7d2
+fetch chat chat 4cc772d1380386c778e80d71b454529dca1a0eaf
 fetch pit exchange 884616a26da05e1210b5b4ce288211b134f1efa8
-fetch psinet psinet dbf104f6f2e556c7801ee93e331ce1b4a509b7d9
-fetch psibase psibase ba73887420e63c68d4dff4a7f5c1de58258bb6f5
+fetch psinet psinet b769667c36f79b436e50b221f6ac9f451c70d26c
+fetch psibase psibase 2bbf012761c0270ee6eb515d2897bdcd28e66d9e
+fetch psio psio b76ddee25fa5f46735ed90653b3c0eea04903561
 
+pin=$(git -C psio rev-parse HEAD)
+grep -qF "GIT_TAG $pin" psibase/cmake/PsibaseDependencies.cmake
+grep -qF "$pin" psibase/libraries/psibase/kit.toml
+test -s psio/js/src/test/borrowed-bytes.test.ts
 for app in chat pit; do
     pin=$(git -C "$app" rev-parse HEAD)
     test "$(git -C psinet rev-parse "HEAD:apps/$app")" = "$pin"
@@ -35,10 +40,10 @@ for file in lib mesh graph wire; do
 done
 sdk=psibase/packages/user/CommonApi/common/packages/common-lib/src
 for file in public host webrtc pull inventory inventory-schema codec work transport; do
-    test -s "$sdk/rooms/$file.mjs"
+    test -s "$sdk/rooms/$file.ts"
 done
 test -s psibase/packages/local/XRooms/tests/inventory.rs
-test -s "$sdk/../test/rooms-inventory-vectors.mjs"
+test -s "$sdk/../test/rooms-inventory-vectors.ts"
 test -s "$sdk/rooms.ts"
 test -s "$sdk/rooms/wire.ts"
 test -s psibase/packages/user/Home/ui/src/service-streams.ts
@@ -50,4 +55,4 @@ test -s chat/native/view-schema.rs
 test -s chat/ui/src/lib/view-schema.ts
 test -s pit/ui/rooms.ts
 grep -q 'XIntro .*XRooms' psibase/CMakeLists.txt
-echo 'Verified XRooms, default services, SDK, Home, reflected inventory and Chat schemas, Pit and test drivers.'
+echo 'Verified PSIO, XRooms, default services, SDK, Home, reflected inventory and Chat schemas, Pit and test drivers.'
