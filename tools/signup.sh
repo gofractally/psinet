@@ -216,6 +216,15 @@ say "THIS IS A TEST CHAIN'S TOOL: it sends as psi, as fuel and as the producer (
 
 case $token in
     null)
+        # BEFORE ANYTHING IS SENT: can the network's logo be read from the boot
+        # package? The token's icon is set in the transaction after the one
+        # that makes the token, and a run that stopped between the two left a
+        # token made and nothing else (seen on a trial whose Home folder
+        # lacked its branding file). The number given here is not sent; the
+        # icon's handle does not depend on it.
+        python3 -I "$here/set-folder.py" psi-icon \
+            "$top/out/set/share/psibase/packages/Home.psi" 1 > /dev/null ||
+            fail "could not resolve the network logo in the boot package: nothing was sent"
         # Keep action arguments outside nested double quotes. On macOS,
         # /bin/sh can expand the commas of a JSON object inside "$(...)"
         # as separate arguments, leaving just the first field as data.
