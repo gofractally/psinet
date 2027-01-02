@@ -182,8 +182,8 @@ network wants its dock to show of its own apps is the network's to hold.
   (`host-packed.test.ts`). The broker patch now changes one file of the
   pin's tests too (`rust/psibase_broker/tests/live-plugin/src/lib.rs`:
   the callback that test calls).
-- **The pin now:** `0e388c6b8025f6ed0c75dc99e4758736409d22fb` (1 Jan
-  2027, later that morning):
+- **The pin of 1 Jan, later that morning:** `0e388c6b8025f6ed0c75dc99e4758736409d22fb` (1 Jan
+  2027):
   psibase whose vault pages read an account's record by a prepared
   query, where the address of a frozen account answers nothing, where a
   session the key store sets gets its line in the record, without
@@ -220,6 +220,35 @@ network wants its dock to show of its own apps is the network's to hold.
   on this pin (`sites.patch`, `host.patch`; `supervisor/upstream.trees`
   and `broker.trees` name the trees), and `broker.patch` is the same
   bytes. The patches met the pin in no place.
+- **The pin now:** `125e17e9f81b8bee077803a07cf0e9411ae2bd72` (1 Jan
+  2027, evening): psibase where a chain takes a transaction from a
+  browser only from the Supervisor's own pages, so that an app's page
+  sends through Home, and without its Credentials package.
+  FROM THIS PIN ON PSINET CHANGES NOTHING BELOW HOME: the three
+  Supervisor patches are gone, and the Supervisor, CommonApi, Accounts
+  and Tokens of a psinet chain are the base's own packages, byte for
+  byte.
+  Between `0e388c6b80` and it `packages/user/Home` differs in 13 files
+  (`git -C psibase diff --stat 0e388c6b80 125e17e9f8 --
+  packages/user/Home`), and all 13 follow the pin here. Nine are the
+  pin's bytes: `README.md`, `ui/src/intro-link.test.ts`,
+  `ui/src/intro-wire.ts`, and six new files (`ui/e2e/independent.mjs`,
+  `ui/src/proved-send.ts` with its test and its style sheet,
+  `ui/src/worker-updates.ts` with its test). Four carry psinet's changes
+  and the pin's change was joined to each: `ui/src/main.ts`,
+  `ui/src/peer.ts` and `ui/src/pwa.ts` with no line in conflict, and
+  `ui/src/peer.test.ts`, where both had added a group of tests at the
+  end of the file: both groups are kept, psinet's first.
+  CommonApi differs in five files (the page library's `dock.ts`,
+  `rpc.ts` and three tests). psinet holds no copy of CommonApi: the page
+  is compiled with the pin's.
+  TWO THINGS OF THE DOCK CHANGED WITH THE PATCHES GONE. The dock no
+  longer opens a channel to be told of a changed site (`dock-sites`):
+  only the patched Supervisor answered it, so a dock that is open shows
+  a new network identity at its next load. And the account's badge
+  shows a profile photo without a ring around it where Accounts draws
+  none (`ui/src/avatar.ts`): the base's Accounts draws no picture of an
+  account, so the badge without a photo is the letter.
 - **Not copied:** nothing of that folder.
 - **psinet's own file here:** this one.
 - **Why here:** psibase gives the base's dock, and a network may put its

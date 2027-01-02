@@ -22,15 +22,15 @@ const menu = async () => {
     if (!(await page.locator("#panel-me.open").isVisible())) await page.locator("#me").click();
     await page.locator("#me-who").waitFor({ timeout: T });
 };
-const showRobot = () => page.waitForFunction(() => {
+// The account's own badge, with no photo in it: a letter on the base's Accounts, which draws no picture of an account.
+const showBadge = () => page.waitForFunction(() => {
     const badge = document.querySelector("#me-who .avatar");
-    const img = badge?.querySelector("img");
-    return img?.naturalWidth === 48 && !badge.querySelector(".portrait");
+    return !!badge && !badge.querySelector(".portrait") && (badge.textContent.trim().length === 1 || badge.querySelector("img")?.naturalWidth > 0);
 }, undefined, { timeout: T });
 
-await step(p, "Account menu shows a robot, live fuel and a PSI balance", async () => {
+await step(p, "Account menu shows the account's badge, live fuel and a PSI balance", async () => {
     await menu();
-    await showRobot();
+    await showBadge();
     await page.waitForFunction(() => window.__home.billing === "fuel" && typeof window.__home.fuel === "number" && !!window.__home.money, undefined, { timeout: T });
     const status = await page.evaluate(() => ({ fuel: window.__home.fuel, money: window.__home.money, apps: window.__home.store.apps }));
     check(status.apps.includes("fuel") && !status.apps.includes("vserver"), "Wrong default resource app");
@@ -48,7 +48,7 @@ await step(p, "Account menu shows a robot, live fuel and a PSI balance", async (
     return JSON.stringify(status);
 });
 
-await step(p, "Profile picture replaces the robot and removal restores it", async () => {
+await step(p, "Profile picture takes the badge's place and removal restores the badge", async () => {
     await page.goto(HOME + "/@profiles/");
     const profile = page.frameLocator('#stage iframe[data-app="profiles"]');
     const file = await page.evaluate(async () => {
@@ -72,7 +72,7 @@ await step(p, "Profile picture replaces the robot and removal restores it", asyn
     await page.locator("#me").click();
     await profile.locator("#remove-picture").click({ timeout: T });
     await menu();
-    await showRobot();
+    await showBadge();
 });
 
 await step(p, "In a window too short for the whole menu, Sign out stays in sight at its foot", async () => {

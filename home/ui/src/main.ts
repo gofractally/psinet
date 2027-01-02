@@ -137,6 +137,10 @@ import { type May, ADD_IDS, addLands, addRowShown, cantAdd, mayAdd, mountAddFiel
 const CANDIDATES: readonly Named[] = candidateNames(appsOf(names));
 type App = DockApp;
 
+import { proofDesk } from "./proved-send";
+const proofs = proofDesk();
+window.addEventListener("pagehide", () => proofs.forget());
+document.addEventListener("visibilitychange", proofs.check);
 const here = { protocol: location.protocol, host: location.host };
 /**
  * The network's PROVEN name, an account name, where it has one (asked of the supervisor once somebody is signed in).
@@ -403,6 +407,7 @@ const tellShown = () => {
 };
 document.addEventListener("visibilitychange", tellShown);
 const forget = (frame: HTMLIFrameElement | undefined) => {
+    if (frame) proofs.forget(frame);
     const id = frame && pageOfFrame(frame);
     if (id === undefined) return;
     carry?.gone(id);
@@ -1441,6 +1446,11 @@ const settingsRows = (section: SectionId | "role"): (Node | string)[] => {
             ...privacyUi.appRows(apps.map(a => a.app)),
             ...reachRows(),
             ...mediaRows(),
+            ...(who && !rolePath.length ? proofs.rows(who).map(({ app, allow }) =>
+                el("button", { class: "item", type: "button", "data-do": "proof-forget", "data-app": app },
+                    mark(app, appOf(app)?.name ?? app),
+                    el("div", {}, "@"+app+" · Independent signing", el("small", {}, allow ? "Trusted until closed" : "Blocked until closed")),
+                    el("span", {}, allow ? "Revoke" : "Ask again"))) : []),
             ...askRows(),
             ...hostRows(),
             ...(switches ? backgroundRows(el, switches.rows(), switches.said(), named, lines ? signedBeside(el, lines.lines(), lines.said(), named) : undefined) : []),
@@ -1520,6 +1530,7 @@ const drawKeysLine = () => {
 };
 
 const draw = () => {
+    proofs.check();
     const width = widthClass(window.innerWidth);
     document.body.dataset.width = width;
     document.body.dataset.signed = who ? "in" : "out";
@@ -4459,6 +4470,10 @@ document.addEventListener("click", (event) => {
             return void document.querySelector<HTMLElement>('#settings [data-do="store-add-trust"]')?.focus();
         case "store-back":
             return leaveStore();
+        case "proof-forget":
+            if (!event.isTrusted || !who || rolePath.length || !settingsPage.up || !t.closest("#settings") || !t.dataset.app) return;
+            proofs.revoke(t.dataset.app);
+            return settingsUi.draw();
         case "desktop":
             closePanel();
             // (Home is the home screen: the store's list, where it was up, is put away.)
@@ -4737,6 +4752,10 @@ window.addEventListener("message", (event: MessageEvent) => {
     // Known by the window this page made, and by the origin the browser reports: the app's own.
     if (!page || event.origin !== originOf(page.app, here)) return;
     const app = page.app;
+    if (proofs.receive(event, app, page.frame, () => who, () =>
+        !rolePath.length && apart === undefined && !page.asked && shownNow(page) && inDock(app) && !left.has(app) &&
+        !underAsk && !underBackground && !asking && !panel && frames.get(app) === page.frame &&
+        pages.get(page.id)?.frame === page.frame && mayAsk({ asks: asksNow() }, app))) return;
     // What the app's page asks of the supervisor, carried on a channel opened as that app's view (carry.ts).
     // (Only for an account: a visitor's page has nothing carried, though a supervisor's frame is left from an account before.)
     if (who && !page.asked) {
@@ -6134,6 +6153,7 @@ const stopWatches = () => {
 let begun = false;
 const start = (account_: string | null) => {
     if (begun && account_ === who) return;
+    proofs.forget();
     begun = true;
     // Another account (or nobody): nothing of the last one stays loaded, and nothing of its figures stays in the bar.
     unloadAll();
@@ -6243,8 +6263,6 @@ const start = (account_: string | null) => {
     // THE NOTICE of a published key that is not this device's: looked for once the dock has settled, by one read
     // (the rows and the host's marks; the vault is not asked and nothing is sent). Where the supervisor's frame is
     // not there yet, the account's panel reads it when it is opened.
-    // Stop the previous account's watch before asking for this session's snapshot.
-    carry?.watchSites(undefined);
     if (who) window.setTimeout(() => readKeyRows(true), KEY_NOTICE_AFTER_MS);
     // (What the supervisor's frame said was said of the dock as it was: it is asked again, below.)
     device = undefined;
@@ -6328,11 +6346,6 @@ const start = (account_: string | null) => {
         asks: (app) => apart === undefined && dockMayAsk(app, { listed: isListed(app), dock: app === DOCK_APP, onStack: rolePath.length > 0 && roleAuth.includes(app), bills: app === billed.app }),
         device: onDevice,
         hostState: onHostState,
-        siteChanged: (app) => {
-            // A hint never supplies content. On reconnection close any gap by checking both revisions.
-            if (!app || app === "branding") void brand.read(who);
-            if (!app || app === DOCK_APP) pwa.check();
-        },
         // (What the supervisor's frame said that the dock did not take, a question about background transactions on a channel that is not its app's page: said where somebody looking can read it.)
         dropped: (why) => console.warn(`dock: ${why}`),
     });
@@ -6341,12 +6354,7 @@ const start = (account_: string | null) => {
         const at = parse(location.pathname, location.search, location.hash);
         // (Kept in this tab as where they were going: if they come back with an account, new or theirs, it is here.)
         if (at) placeForRound();
-        // A visitor only follows public revisions after a credential-free profile read.
-        void brand.read(null).then((accessible) => {
-            if (!accessible || who) return;
-            carry ??= connect();
-            carry.watchSites(true);
-        });
+        void brand.read(null);
         if (at) show(at.app, at.path, false);
         return;
     }
@@ -6377,7 +6385,6 @@ const start = (account_: string | null) => {
     }
     // WHO THIS DEVICE'S SUPERVISOR SAYS THE DOCK IS: asked now, before any app's page is told anything.
     carry.askDevice();
-    carry.watchSites(false);
     void brand.read(viewer);
     void carry.networkName().then((name) => {
         if (!name) return;

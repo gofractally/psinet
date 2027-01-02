@@ -78,11 +78,23 @@ export function avatarPainter(hooks: Pick<HomeHooks, "pictures" | "rings">) {
         }
         void art.ring(account).then((ring) => {
             if (!current()) return;
-            if (!ring?.svg.startsWith("<svg ") || !Number.isInteger(ring.inside) || ring.inside <= 0 || ring.inside > 10000) return fallback();
-            show(ring.svg);
             const image = new Image();
             image.alt = "";
             image.className = "portrait";
+            if (!ring?.svg.startsWith("<svg ") || !Number.isInteger(ring.inside) || ring.inside <= 0 || ring.inside > 10000) {
+                // No ring is drawn (the base's Accounts draws none): the photo alone, once it has come. Until then,
+                // and where it does not come, the badge stays as it was made.
+                image.style.width = image.style.height = "100%";
+                image.addEventListener("load", () => {
+                    if (!current()) return;
+                    badge.classList.add("coin");
+                    badge.replaceChildren(image);
+                }, { once: true });
+                image.addEventListener("error", fallback, { once: true });
+                image.src = photo;
+                return;
+            }
+            show(ring.svg);
             image.style.width = image.style.height = ring.inside / 100 + "%";
             image.addEventListener("error", () => {
                 if (!current() || image.parentElement !== badge) return;

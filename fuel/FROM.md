@@ -58,8 +58,8 @@ the one place this service is kept and changed.
   `packages/system/VirtualServer` does not differ in any file, and the
   library's billing records (`rust/psibase/src/services/virtual_server.rs`)
   do not differ either. So nothing was brought across for that move.
-- **The pin now:** `0e388c6b8025f6ed0c75dc99e4758736409d22fb` (1 Jan
-  2027, later that morning). Between `7a689e2a41` and it the crates the
+- **The pin of 1 Jan, later that morning:** `0e388c6b8025f6ed0c75dc99e4758736409d22fb` (1 Jan
+  2027). Between `7a689e2a41` and it the crates the
   copies link differ in the comments of two files of `rust/psibase` and in
   nothing else (`src/services/accounts.rs`, `http_server.rs`: they say that
   the address of a frozen account answers nothing);
@@ -70,6 +70,16 @@ the one place this service is kept and changed.
   service is `fuel`, this account's own name (it was `vserver`): the
   pin's `ReservedNames` package names `fuel` and its look-alikes, and
   this package makes `fuel` itself.
+- **The pin now:** `125e17e9f81b8bee077803a07cf0e9411ae2bd72` (1 Jan
+  2027, evening). Between `0e388c6b80` and it `rust/psibase_client_plugin`,
+  `rust/psibase_service`, `rust/psibase_macros` and `rust/cargo-psibase`
+  do not differ in any file. `rust/psibase` differs in three: the source
+  of the terminal tool left the library's folder for its own
+  (`src/main.rs`, now `rust/psibase-cli/src/main.rs`, the same bytes),
+  the description of Credentials is gone (`src/services/credentials.rs`:
+  the pin has no such package), and one test names another file. The
+  library's file of the billing account does not differ. So nothing was
+  changed here for that move.
 - **The pin of 1 Jan, morning:** `7a689e2a4130aceeccf7840d09f354aae29df476` (1 Jan
   2027): psibase WITHOUT its billing app. No package, no build
   file and no list of that tree names `VirtualServer`; the store's default

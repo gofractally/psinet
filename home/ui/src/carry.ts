@@ -232,8 +232,6 @@ export interface Carrier {
     roles(action: "roles-wrap" | "roles-send" | "roles-use" | "roles-render" | "roles-working", as: string, payload: object): Promise<unknown>;
     /** The network's name, as the supervisor says it (its own question of the network, on a channel of the dock's own); undefined: it has none, or could not say. */
     networkName(): Promise<string | undefined>;
-    /** Only Home may watch these public sites. Undefined closes the channel on sign-out. */
-    watchSites(allowGuest: boolean | undefined): void;
     /**
      * Asks the supervisor's frame who the dock is entered as on this device, now. The answer comes to `device`: the
      * frame's own, or the state of its host. A frame that cannot say has said nothing yet. One that says nothing of
@@ -597,8 +595,6 @@ export const carrier = (deps: {
      * concludes it from anything else.
      */
     hostState?(app: string, status: string, session: number | undefined): void;
-    /** Invalidation only. An absent app means that the subscription was (re)established. */
-    siteChanged?(app?: string): void;
     /**
      * The supervisor says that the account's keys which were due to be published with a transaction made here WERE
      * NOT, and why (its own short word); "": they ride one now. The dock says it to the person.
@@ -663,11 +659,6 @@ export const carrier = (deps: {
     };
     /** The dock's own channel to the supervisor (no app's): for the one thing the dock asks for itself. */
     const OWN = "dock";
-    const SITES = "dock-sites";
-    const watched = [DOCK, "branding"];
-    let publicSites: boolean | undefined;
-    const versions = new Map<string, number>();
-    const openSites = () => deps.post({ type: REQUEST, channel: SITES, action: "open", watchSites: watched, allowGuestSites: publicSites });
     let named: ((name: string | undefined) => void) | undefined;
     let naming: Promise<string | undefined> | undefined;
     let ownOpen = false;
@@ -1211,7 +1202,6 @@ export const carrier = (deps: {
                 eraseWaits.delete(id);
                 said({ ok: false, why: "interrupted" });
             }
-            if (frameAnswers && publicSites !== undefined) openSites();
             const names = (frameAnswers = Array.isArray(answers) ? answers.filter((one): one is string => typeof one === "string") : []);
             for (const told of awaitsHello.splice(0)) told(names);
         },
@@ -1276,13 +1266,6 @@ export const carrier = (deps: {
             }
             // (Told once every channel is closed: a query opened again from its end goes on a channel opened anew.)
             for (const [, of] of closed) endLives(of, "the account changed");
-        },
-        watchSites(allowGuest) {
-            if (publicSites === allowGuest) return;
-            if (publicSites !== undefined) deps.post({ type: REQUEST, channel: SITES, action: "close" });
-            versions.clear();
-            publicSites = allowGuest;
-            if (publicSites !== undefined) openSites();
         },
         networkName() {
             return (naming ??= new Promise<string | undefined>((resolve) => {
@@ -1429,19 +1412,6 @@ export const carrier = (deps: {
         back(data) {
             const m = data as { type?: unknown; channel?: unknown; payload?: { kind?: unknown; app?: unknown; request?: unknown } } | null;
             if (!m || m.type !== MESSAGE || typeof m.channel !== "string" || !m.payload || typeof m.payload.kind !== "string") return;
-            if (m.channel === SITES) {
-                const { kind, app, path, block } = m.payload as { kind: string; app?: unknown; path?: unknown; block?: unknown };
-                if (publicSites === undefined || typeof block !== "number" || !Number.isSafeInteger(block) || block < 0) return;
-                if (kind === "sites-ready") {
-                    versions.clear();
-                    return deps.siteChanged?.();
-                }
-                if (kind !== "site-changed" || typeof app !== "string" || !watched.includes(app) || typeof path !== "string") return;
-                if (app === "branding" && path && path !== "/network_logo" && path !== "/network_profile") return;
-                if (block <= (versions.get(app) ?? -1)) return;
-                versions.set(app, block);
-                return deps.siteChanged?.(app);
-            }
             // BACKGROUND TRANSACTIONS, for the dock alone (no page is told any of it). An app submitted one: taken on
             // whichever channel it came, its app read from the message. A question or its end: only on the channel of a
             // page of that same app (`backgroundQuestion`).

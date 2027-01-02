@@ -710,21 +710,17 @@ command. Verify that number against Fuel and the token named psi issued by
 content ID. It requires `@psi` to authorize that action. Omitting the number
 leaves the token unchanged.
 
-The three branding actions update the logo, profile and Sites copy of the logo. The last write
-emits the UI notice. A lone profile write has no such signal. Home verifies
-the content IDs before drawing the new identity and checks again when the
-subscription reconnects. A public guest follows updates only after an
-anonymous profile read succeeds. Pages opened before the listener was
-installed need to load the new code once. The static www page and installed
+The three branding actions update the logo, profile and Sites copy of the logo. Home verifies
+the content IDs before drawing the new identity. A Home that is open read
+the identity when it started: it shows a new one at its next load. (The base's Supervisor tells a page nothing of a changed
+site, and Psinet changes nothing below Home.) The static www page and installed
 PWA assets update when their packages are rebuilt and published.
 
-For a local trial, run the first command and wait for both engines to signal
-readiness before publishing the new profile. The second command checks www,
-its redirect, signing guide and app links. Set `PSINET_HOST` to the local
-hostname and `PLAYWRIGHT_CORE` to the directory with Playwright installed.
+For a local trial, this checks www, its redirect, signing guide and app links.
+Set `PSINET_HOST` to the local hostname and `PLAYWRIGHT_CORE` to the directory
+with Playwright installed.
 
 ```sh
-node tools/test-live-brand.mjs "$PSINET_PORT" home/ui/public/psinet.png
 node tools/test-landing.mjs "$PSINET_PORT"
 ```
 
