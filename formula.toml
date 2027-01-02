@@ -52,7 +52,8 @@
 # `[[site]]`, at the end of this file:
 #   account  the account whose site it is (the chain has the account from
 #            its boot, made by the package)
-#   source   the folder of psinet's own tree that holds the copy
+#   source   the site directory in this checkout
+#   pin      the exact submodule commit for a network site
 #   package  the name of psibase's package, which psinet's keeps: in
 #            psinet's set it stands IN THE PLACE of the base's package of
 #            that name (tools/set-folder.py)
@@ -118,12 +119,12 @@ account = "www"
 package = "Www"
 source = "www"
 
-# The dock: psibase's own (the account home, package Home), copied into
-# psinet's tree, with psinet's own changes laid on the copy (home/FROM.md
-# lists them): what the dock shows of psinet's apps is psinet's to hold.
+# Network dock from gofractally/home, branch psinet. Build at the exact
+# gitlink below and review CommonApi and stock Home in home/upstream.trees.
 [[site]]
 account = "home"
 source = "home"
+pin = "c8e49158d03218a75ef18ce9dba3c41756f68f0c"
 package = "Home"
 place = "packages/user/Home"
 

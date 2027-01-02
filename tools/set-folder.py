@@ -382,6 +382,20 @@ def git(*args):
     return ran.stdout.strip() if ran.returncode == 0 else ""
 
 
+def home_commit():
+    """Require a clean checkout of the network dock before reading its files."""
+    with open(os.path.join(TOP, "formula.toml"), "rb") as f:
+        site, = (s for s in tomllib.load(f)["site"] if s["account"] == "home")
+    pin = site.get("pin", "")
+    if (site["source"] != "home" or not re.fullmatch("[0-9a-f]{40}", pin)
+            or git("ls-tree", "HEAD", "home") != f"160000 commit {pin}\thome"
+            or not os.path.exists(os.path.join(TOP, "home", ".git"))
+            or git("-C", "home", "rev-parse", "HEAD") != pin
+            or git("-C", "home", "status", "--porcelain", "--untracked-files=all")):
+        refuse("Expected clean Home at " + pin + ". Run git submodule update --init home")
+    return pin
+
+
 def pinned_commit():
     with open(os.path.join(TOP, "psibase.lock"), "rb") as f:
         return tomllib.load(f)["pin"]["commit"]
@@ -393,6 +407,8 @@ def own_package(name, account, source, by_name, in_place=False):
     file = os.path.join(OUT, "packages", name + ".psi")
     note = os.path.join(OUT, "packages", name + ".from")
     first = "First: sh tools/accounts.sh %s; sh tools/package.sh %s" % (account, account)
+    if source == "home" or name == "Www":
+        home_commit()
     if source == "apps/invite":
         runpy.run_path(os.path.join(HERE, "invite.py"))["checkout"]()
         first = "First: python3 -I tools/invite.py"
@@ -723,8 +739,10 @@ def check():
 
 def main(args):
     usage = ("usage: python3 -I tools/set-folder.py <folder of the base's packages> "
-             "[<psibase>]   |   check   |   branding-update Home.psi [psi-id]   |   psi-icon Home.psi psi-id")
-    if len(args) == 1 and args[0] == "check":
+             "[<psibase>]   |   check   |   home-commit   |   branding-update Home.psi [psi-id]   |   psi-icon Home.psi psi-id")
+    if args == ["home-commit"]:
+        print(home_commit())
+    elif len(args) == 1 and args[0] == "check":
         check()
     elif len(args) in (2, 3) and args[0] in ("branding-update", "psi-icon"):
         token = None

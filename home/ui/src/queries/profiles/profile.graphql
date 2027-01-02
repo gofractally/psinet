@@ -1,1 +1,0 @@
-query($account: String!) { profile(account: $account) { displayName picture pictureBlock } }

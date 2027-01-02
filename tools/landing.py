@@ -91,7 +91,8 @@ def build(pin, tree):
 
 if __name__ == "__main__":
     lib = runpy.run_path(str(ROOT/"tools/set-folder.py"))
+    lib["home_commit"]()
     rev = lib["git"]("rev-parse", "HEAD:www")
-    if not rev or lib["git"]("status", "--porcelain", "--", "www", "home/ui"):
+    if not rev or lib["git"]("status", "--porcelain", "--", "www"):
         raise SystemExit("Commit the landing page and branding inputs before building")
     build(lib["pinned_commit"](), rev)

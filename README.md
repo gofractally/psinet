@@ -21,9 +21,11 @@ billing, guest access and open development sign-up. Anyone who can reach the
 unsigned producer can act as that producer. Use test identities and assets only.
 
 The node, consensus rules and platform services come from
-[psibase](https://github.com/gofractally/psibase). The network owns `home/`
-and `fuel/`. Other app development happens in the repositories pinned under
-`apps/`. An application change can reuse the verified platform cache.
+[psibase](https://github.com/gofractally/psibase). The network pins [Home](https://github.com/gofractally/home/tree/psinet)
+under `home/` and [Invite](https://github.com/gofractally/invite/tree/psinet)
+under `apps/invite/`. Both submodules follow the `psinet` branch. The
+recorded commits in Git and `formula.toml` select the build. The network
+owns `fuel/`. An application change can reuse the verified platform cache.
 
 For Home's upstream review procedure and browser tests, see
 [Home provenance](home/FROM.md). The package build checks the upstream
@@ -61,7 +63,7 @@ and which `sh tools/test-safe-remove.sh` tries on made-up folders.
 | `apps/` | Standalone applications at their pinned commits |
 | `tools/playground.py` | Build, test and assemble psinet, then boot and verify a local node |
 | `fuel/` | the billing service as the account `fuel`: psibase's own, copied, the name turned |
-| `home/` | the dock (the account `home`): psibase's own, copied, with psinet's own changes laid on it |
+| `home/` | [Home](https://github.com/gofractally/home/tree/psinet) submodule, the network dock |
 | `apps/invite/` | [Invite](https://github.com/gofractally/invite/tree/psinet) submodule, service, query, listing and client |
 | `psibase.lock` | the pin; later also the sha256 of each file of an official package set |
 | `formula.toml` | the accounts of the network, in order: account, source, pin, special acts |
@@ -670,7 +672,11 @@ of the page, and went red on a planted fault: `fuel/FROM.md`, "Its tests".
 `tools/test-fuel-package.py` checks the actions, listing files, modules and page.
 The network sets the Fuel defaults after package initialization.
 
-**Home.** The network keeps its changes to the dock under `home/`.
+**Home.** Run `git submodule update --init home apps/invite` to review both
+signup components. Develop shared Home code on the `psibase` branch and
+network changes on `psinet` in the Home repository. Move each submodule
+and its formula pin together after reviewing the change. Build from the
+recorded commits, without `--remote`.
 `tools/site-package.sh home` builds the page and takes the other package
 members from the pinned Home package. The set builder checks that this
 replacement retains the base package metadata. The dock asks Transact which

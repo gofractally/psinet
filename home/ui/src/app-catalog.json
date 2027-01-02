@@ -1,8 +1,0 @@
-{
-  "names": {
-    "tokens": "Tokens",
-    "fuel": "Fuel",
-    "invite": "Invite"
-  },
-  "start": ["tokens", "ipfs", "profiles", "invite", "$billing", "accounts", "auth-sig"]
-}

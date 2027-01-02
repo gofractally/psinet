@@ -8,8 +8,7 @@
 # A page source that spells the address `/graphql` (or the string `graphql` alone, which is
 # the address without its slash), or calls a helper that sends a GraphQL request for it.
 # The count of a file is all of them together.
-# home/ui (a page)
-home/ui/src/roles-hooks.ts 1
+# The Home submodule has its own list in home-direct-graphql-known.txt.
 
 # == plugins that send GraphQL text ==
 # A plugin source that sends GraphQL text itself: a call of the old plugin library's sender,

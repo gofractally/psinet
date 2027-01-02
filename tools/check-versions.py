@@ -86,7 +86,18 @@ def uses_platform(source, pin):
 
 
 def check(base=None):
-    current = versions((ROOT / "formula.toml").read_text(encoding="utf-8"), "formula.toml")
+    text = (ROOT / "formula.toml").read_text(encoding="utf-8")
+    current = versions(text, "formula.toml")
+    formula = tomllib.loads(text)
+    # A site inherits the platform version. Its identity is the gitlink.
+    for kind, name, source in (("site", "home", "home"), ("native", "invite", "apps/invite")):
+        for app in formula.get(kind, []):
+            if app["account"] != name:
+                continue
+            pin = app.get("pin", "")
+            if (app.get("source") != source or not re.fullmatch("[0-9a-f]{40}", pin)
+                    or git("ls-tree", "HEAD", source).strip() != f"160000 commit {pin}\t{source}"):
+                raise SystemExit(f"check-versions: {source} gitlink differs from formula.toml")
     lock = ROOT/"platform.lock"
     selected = json.loads(lock.read_bytes()) if lock.is_file() else None
     failures = {}

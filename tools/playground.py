@@ -196,7 +196,9 @@ def inputs(prepare):
             require(links.get(src) == app["pin"], f"stale pin for {src}")
     require(apps, "empty Playground profile")
     pin = tomllib.loads(Path("psibase.lock").read_text())["pin"]["commit"]
-    modules = {"psibase": pin}
+    home, = (s for s in formula["site"] if s["account"] == "home")
+    require(home["source"] == "home", "unexpected network Home path")
+    modules = {"psibase": pin, "home": home["pin"]}
     for a in apps + formula["native"]:
         name, src = a["account"], a["source"]
         require(re.fullmatch("[a-z][a-z0-9-]*", name) and re.fullmatch("apps/[a-z0-9-]+", src),
@@ -212,14 +214,13 @@ def inputs(prepare):
         require((Path(path)/".git").exists() and git("-C", path, "rev-parse", "HEAD") == commit
                 and not git("-C", path, "status", "--porcelain"), f"{path} is not clean at {commit}")
     runpy.run_path(str(ROOT/"tools/check-versions.py"))["check"]()
-    # Psinet's own pages and plugins ask /graphql themselves only where its list says they still
-    # do, and the list only shrinks: the pin's own check (psibase/tools/direct-graphql/README.md),
-    # held to tools/direct-graphql-known.txt. An app repository is its own tree and is not read.
-    known = run(sys.executable, "-I", "psibase/tools/check-direct-graphql.py", ".", "--pages", ".", "--built", "site",
-                "--known", "tools/direct-graphql-known.txt", check=False, stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT, text=True)
-    require(known.returncode == 0,
-            "direct GraphQL use is not what tools/direct-graphql-known.txt says:\n" + known.stdout)
+    # git ls-files stops at a gitlink. Audit the dock in its own checkout
+    # so moving the files cannot silently drop the network Home checks.
+    for folder, known in ((".", "direct-graphql-known.txt"), ("home", "home-direct-graphql-known.txt")):
+        result = run(sys.executable, "-I", "psibase/tools/check-direct-graphql.py", folder,
+                     "--pages", ".", "--built", "site", "--known", "tools/" + known,
+                     check=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        require(result.returncode == 0, f"direct GraphQL use differs from tools/{known}:\n" + result.stdout)
     if prepare:
         prepare_providers(apps, links)
     # The SDK app service graph is checked on verified mounts before

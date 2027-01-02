@@ -106,6 +106,23 @@ class Versions(unittest.TestCase):
         (self.root / "formula.toml").write_text(row("b", "0.1.1"))
         self.assertEqual(self.cli("--base", base).returncode, 0)
 
+    def test_site_pin_must_match_a_gitlink(self):
+        initial = self.commit(row())
+        self.git("update-index", "--add", "--cacheinfo", "160000," + initial + ",home")
+        self.git("commit", "-qm", "Home gitlink")
+        formula = self.root / "formula.toml"
+        site = '[[site]]\naccount="home"\nsource="home"\npin="' + initial + '"\n'
+        formula.write_text(row() + site)
+        self.check()
+        formula.write_text(row() + site.replace(initial, "0" * 40))
+        with self.assertRaisesRegex(SystemExit, "home gitlink"):
+            self.check()
+        formula.write_text(row() + site)
+        self.git("rm", "--cached", "home")
+        self.git("commit", "-qm", "drop gitlink")
+        with self.assertRaisesRegex(SystemExit, "home gitlink"):
+            self.check()
+
     def test_new_sdk_account_and_non_sdk_rows(self):
         fuel = '[[account]]\naccount = "fuel"\nsource = "fuel"\n'
         self.commit(fuel + row().replace("[[account]]", "[[catalog.account]]"))

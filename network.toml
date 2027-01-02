@@ -54,7 +54,7 @@ declares the package. The producers' app for approvals is the part `producers-ap
 says = "home"
 base = "ProdDefault"
 packages = ["Home"]
-note = "psibase:packages/user/Home. Names no package outside Minimal. Also in DevDefault."
+note = "The network builds the psinet branch of gofractally/home at the pinned home/ submodule commit."
 
 [part.profile]
 says = "profile"

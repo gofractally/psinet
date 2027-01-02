@@ -1,5 +1,5 @@
 #!/bin/sh
-# Makes the package of a SITE psinet holds a copy of: a package of psibase
+# Makes the package of a pinned Psinet SITE: a package of psibase
 # that is a site and no service of its own tree (the dock, `Home`), with
 # psinet's copy of its page compiled in the place of psibase's. The package
 # keeps psibase's name, so in psinet's set it stands IN THE PLACE of the
@@ -8,8 +8,8 @@
 #   tools/site-package.sh <account>
 #   tools/site-package.sh <account> --as-the-pin
 #
-# WHICH. A table `[[site]]` of formula.toml: the account, the folder of
-# psinet's own tree that holds the copy (`source`), the package's name
+# WHICH. A table `[[site]]` of formula.toml: the account, its directory
+# in this checkout (`source`), the package's name
 # (`package`), and the folder of the pinned psibase tree the copy was made
 # from (`place`).
 #
@@ -165,8 +165,14 @@ sh "$here/page-tree.sh" check > /dev/null 2>&1 ||
 if [ -n "$as_the_pin" ]; then
     tree_now=as-the-pin
 else
-    tree_now=$(git -C "$top" rev-parse --verify -q "HEAD:$source") ||
-        refuse "psinet's commit holds no folder $source"
+    if [ "$source" = home ]; then
+        tree_now=$(python3 -I "$here/set-folder.py" home-commit) || exit 1
+        repo=$top/home
+    else
+        tree_now=$(git -C "$top" rev-parse --verify -q "HEAD:$source") ||
+            refuse "psinet's commit holds no folder $source"
+        repo=$top
+    fi
     [ -z "$(git -C "$top" status --porcelain -- "$source")" ] ||
         refuse "$source/ holds a change that is not committed. Commit it first"
     [ -f "$top/$source/ui/package.json" ] || refuse "$source holds no page (ui/package.json)"
@@ -186,7 +192,7 @@ else
     # Every part this tool does not build must be the pin's, as the two
     # commits hold it: psibase's build leaves files in the copy of the pin.
     for part in client-plugin site-settings postinstall.json; do
-        ours=$(git -C "$top" rev-parse --verify -q "HEAD:$source/$part")
+        ours=$(git -C "$repo" rev-parse --verify -q "$tree_now:$part")
         pins=$(git -C "$top/psibase" rev-parse --verify -q "$pin:$place/$part")
         [ "$ours" = "$pins" ] ||
             refuse "$source/$part is not the pin's $place/$part. This tool compiles the page" \
@@ -205,7 +211,8 @@ if [ -n "$as_the_pin" ]; then
     cp -R "$src/$place" "$tree/$place" || refuse "could not put the pin's $place in the page tree"
 else
     mkdir -p "$tree/$place" &&
-        git -C "$top" archive "HEAD:$source" | tar -x -C "$tree/$place" ||
+        git -C "$repo" archive "$tree_now" --output="$aside/$account.$stamp.tar" &&
+        tar -xf "$aside/$account.$stamp.tar" -C "$tree/$place" && rm "$aside/$account.$stamp.tar" ||
         refuse "could not put $source, as psinet's commit holds it, at $tree/$place"
     if [ "$source" = home ]; then
         billing=packages/system/Fuel/client-plugin

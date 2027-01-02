@@ -1,0 +1,2 @@
+# Pinned network Home. Paths are relative to the Home submodule.
+ui/src/roles-hooks.ts 1
